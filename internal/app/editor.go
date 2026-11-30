@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"finallyshell/internal/config"
+	"finallyshell/internal/icons"
 	"finallyshell/internal/serial"
 	"finallyshell/internal/sshx"
 	"finallyshell/internal/widgets"
@@ -49,15 +50,16 @@ const (
 	editorSerial   = "serial"
 	editorTelnet   = "telnet"
 	editorADB      = "adb"
+	editorWSL      = "wsl"
+	editorRDP      = "rdp"
+	editorVNC      = "vnc"
 	editorTerminal = "terminal"
 	editorProxy    = "proxy"
 	editorTunnels  = "tunnels"
 	editorJump     = "jump"
 )
 
-// editorProtocols are the protocols the editor offers at its top. SSH and
-// Redis are the ones it configures; the others are there for the protocols
-// to come, and say they are not supported yet.
+// editorProtocols are the protocols the editor offers at its top.
 var editorProtocols = []struct {
 	id   string
 	name func() string
@@ -65,11 +67,12 @@ var editorProtocols = []struct {
 	{editorSSH, func() string { return "SSH" }},
 	{editorRedis, locales.ProtocolRedis},
 	{editorObject, locales.ProtocolObject},
-	{"rdp", func() string { return "RDP" }},
-	{"vnc", func() string { return "VNC" }},
+	{editorRDP, locales.ProtocolRDP},
+	{editorVNC, locales.ProtocolVNC},
 	{editorSerial, locales.ProtocolSerial},
 	{editorTelnet, func() string { return "Telnet" }},
 	{editorADB, func() string { return "ADB" }},
+	{editorWSL, func() string { return "WSL" }},
 }
 
 // editorField names a field of the editor that can be wrong.
@@ -84,6 +87,9 @@ const (
 	fieldSeeds
 	fieldDB
 	fieldSerialPort
+	fieldDesktopSize
+	fieldWSLUser
+	fieldWSLDir
 )
 
 // page is the editor's page that shows f.
@@ -101,6 +107,8 @@ func (f editorField) page() string {
 		return editorObject
 	case f == fieldSerialPort:
 		return editorSerial
+	case f == fieldDesktopSize:
+		return editorRDP
 	}
 	return editorSSH
 }
@@ -176,6 +184,26 @@ type connEditor struct {
 	adbPairing  bool
 	adbPairMsg  string
 	adbPairErr  bool
+
+	// The RDP page's fields (editor_desktop.go): the domain, the size of
+	// the desktop as typed, and how many screens it is made of.
+	domain    string
+	rdpWidth  string
+	rdpHeight string
+	screens   string
+
+	// The WSL page's fields: the distribution, its account and folder,
+	// and a command to run before its shell. distros is what wsl.exe
+	// listed when the page opened.
+	wslDistro, wslUser, wslDir, wslCommand string
+	wslDistros                             []string
+	wslLoading                             bool
+
+	// show tells which password fields show what they hold; focusPassword
+	// is the one to take the keyboard again in the next frame, after its
+	// eye toggled it.
+	show          map[string]bool
+	focusPassword string
 
 	// readingSecret is set while the host's saved password, or
 	// passphrase, is read from the credential store into the fields.
@@ -266,6 +294,27 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 			ed.adbMode, ed.adbDevice = cfg.Mode, cfg.Device
 			ed.port = strconv.Itoa(h.PortOr5555())
 			ed.auth = config.AuthPassword
+		} else if h.IsRDP() {
+			cfg := h.RDPConfig()
+			ed.port = strconv.Itoa(h.PortOr3389())
+			ed.user, ed.auth = h.User, config.AuthPassword
+			if strings.TrimSpace(ed.user) == "" {
+				ed.user = "Administrator"
+			}
+			ed.domain = cfg.Domain
+			ed.rdpWidth, ed.rdpHeight = strconv.Itoa(cfg.Width), strconv.Itoa(cfg.Height)
+			ed.password = a.passwords[h.ID]
+		} else if h.IsWSL() {
+			cfg := h.WSLConfig()
+			ed.auth = config.AuthPassword
+			ed.wslDistro, ed.wslUser = cfg.Distro, cfg.User
+			ed.wslDir, ed.wslCommand = cfg.Directory, cfg.Command
+			a.loadWSLDistros(ed)
+		} else if h.IsVNC() {
+			ed.port = strconv.Itoa(h.PortOr5900())
+			ed.auth = config.AuthPassword
+			ed.screens = strconv.Itoa(h.VNCConfig().Screens)
+			ed.password = a.passwords[h.ID]
 		} else if h.IsObject() {
 			p := h.ObjectProvider()
 			ed.objectProvider = p.ID
@@ -314,6 +363,13 @@ func validTermType(s string) bool {
 	})
 }
 
+// isDefaultPort tells whether the port typed is one of the protocols'
+// own, which the editor replaces with the chosen protocol's.
+func isDefaultPort(port string, defaults ...string) bool {
+	port = strings.TrimSpace(port)
+	return slices.Contains(defaults, port)
+}
+
 // problems are what is wrong with the fields, said in the language shown.
 func (ed *connEditor) problems() map[editorField]string {
 	errs := map[editorField]string{}
@@ -327,6 +383,14 @@ func (ed *connEditor) problems() map[editorField]string {
 	}
 	if ed.protocol == editorADB {
 		ed.adbProblems(errs)
+		return errs
+	}
+	if ed.protocol == editorRDP || ed.protocol == editorVNC {
+		ed.desktopProblems(errs)
+		return errs
+	}
+	if ed.protocol == editorWSL {
+		ed.wslProblems(errs)
 		return errs
 	}
 	if ed.protocol == editorObject {
@@ -370,6 +434,12 @@ func (ed *connEditor) pageOf(f editorField) string {
 		return editorTelnet
 	case editorADB:
 		return editorADB
+	case editorRDP:
+		return editorRDP
+	case editorVNC:
+		return editorVNC
+	case editorWSL:
+		return editorWSL
 	}
 	return f.page()
 }
@@ -382,7 +452,7 @@ func (a *App) saveEditor() {
 	ed.checked = true
 	if errs := ed.problems(); len(errs) > 0 {
 		first, here := "", false
-		for _, f := range append([]editorField{fieldAddr, fieldPort, fieldUser, fieldKeyPath, fieldTermType, fieldSeeds, fieldDB, fieldSerialPort}, proxyFieldOrder...) {
+		for _, f := range append([]editorField{fieldAddr, fieldPort, fieldUser, fieldKeyPath, fieldTermType, fieldSeeds, fieldDB, fieldSerialPort, fieldDesktopSize, fieldWSLUser, fieldWSLDir}, proxyFieldOrder...) {
 			if errs[f] != "" {
 				first = cmp.Or(first, ed.pageOf(f))
 				here = here || ed.pageOf(f) == ed.nav.Page
@@ -416,8 +486,14 @@ func (a *App) saveEditor() {
 		a.saveTelnet(h, ed)
 	case editorADB:
 		a.saveADB(h, ed)
+	case editorRDP:
+		a.saveRDP(h, ed)
+	case editorVNC:
+		a.saveVNC(h, ed)
+	case editorWSL:
+		a.saveWSL(h, ed)
 	default:
-		h.Protocol, h.Redis, h.Object, h.Serial, h.ADB = "", nil, nil, nil, nil
+		h.Protocol, h.Redis, h.Object, h.Serial, h.ADB, h.RDP, h.VNC, h.WSL = "", nil, nil, nil, nil, nil, nil, nil
 		port, _ := strconv.Atoi(strings.TrimSpace(ed.port))
 		h.Name, h.Addr, h.Port, h.Notes = strings.TrimSpace(ed.name), strings.TrimSpace(ed.addr), port, ed.notes
 		h.User, h.Auth = strings.TrimSpace(ed.user), ed.auth
@@ -491,7 +567,8 @@ func (a *App) protocolRow(c *ui.Context, ed *connEditor) {
 		for _, p := range editorProtocols {
 			active := p.id == ed.protocol
 			supported := p.id == editorSSH || p.id == editorRedis || p.id == editorObject ||
-				p.id == editorSerial || p.id == editorTelnet || p.id == editorADB
+				p.id == editorSerial || p.id == editorTelnet || p.id == editorADB ||
+				p.id == editorRDP || p.id == editorVNC || p.id == editorWSL
 			pill := ui.Row(c).Height(26).Padding(0, 14).Radius(13).
 				AlignItems(ui.Center).Justify(ui.Center)
 			if active {
@@ -533,11 +610,15 @@ func (a *App) chooseProtocol(ed *connEditor, id string) {
 	switch {
 	case id == editorRedis && strings.TrimSpace(ed.port) == "22":
 		ed.port = "6379"
-	case id == editorTelnet && (strings.TrimSpace(ed.port) == "22" || strings.TrimSpace(ed.port) == "6379"):
+	case id == editorRDP && isDefaultPort(ed.port, "22", "23", "6379", "5900"):
+		ed.port = "3389"
+	case id == editorVNC && isDefaultPort(ed.port, "22", "23", "6379", "3389"):
+		ed.port = "5900"
+	case id == editorTelnet && isDefaultPort(ed.port, "22", "6379", "3389", "5900"):
 		ed.port = "23"
-	case id == editorADB && (strings.TrimSpace(ed.port) == "22" || strings.TrimSpace(ed.port) == "23" || strings.TrimSpace(ed.port) == "6379"):
+	case id == editorADB && isDefaultPort(ed.port, "22", "23", "6379", "3389", "5900"):
 		ed.port = strconv.Itoa(config.ADBPort)
-	case id == editorSSH && (strings.TrimSpace(ed.port) == "6379" || strings.TrimSpace(ed.port) == "23"):
+	case id == editorSSH && isDefaultPort(ed.port, "6379", "23", "3389", "5900"):
 		ed.port = "22"
 	}
 	// A serial port starts as a console's: 115200, 8 data bits, no parity,
@@ -561,6 +642,25 @@ func (a *App) chooseProtocol(ed *connEditor, id string) {
 	}
 	if id == editorObject && strings.TrimSpace(ed.endpoint) == "" {
 		ed.setObjectProvider(config.ObjectProviderOf(ed.objectProvider))
+	}
+	// A desktop starts at the size of the app's own, and an RDP account
+	// starts as the Windows administrator's rather than SSH's root.
+	if id == editorRDP {
+		if user := strings.TrimSpace(ed.user); user == "" || user == "root" {
+			ed.user = "Administrator"
+		}
+		if strings.TrimSpace(ed.rdpWidth) == "" {
+			ed.rdpWidth = strconv.Itoa(config.RDPDefaultWidth)
+		}
+		if strings.TrimSpace(ed.rdpHeight) == "" {
+			ed.rdpHeight = strconv.Itoa(config.RDPDefaultHeight)
+		}
+	}
+	if id == editorVNC && strings.TrimSpace(ed.screens) == "" {
+		ed.screens = "1"
+	}
+	if id == editorWSL && len(ed.wslDistros) == 0 {
+		a.loadWSLDistros(ed)
 	}
 }
 
@@ -602,13 +702,21 @@ func (a *App) editorView(c *ui.Context) {
 		main = widgets.NavPage{ID: editorTelnet, Hidden: true, Title: locales.EditorPageTelnet, View: func(c *ui.Context) { a.telnetPage(c, ed, errs, input) }}
 	case editorADB:
 		main = widgets.NavPage{ID: editorADB, Hidden: true, Title: locales.EditorPageADB, View: func(c *ui.Context) { a.adbPage(c, ed, errs, input) }}
+	case editorRDP:
+		main = widgets.NavPage{ID: editorRDP, Hidden: true, Title: locales.EditorPageRDP, View: func(c *ui.Context) { a.rdpPage(c, ed, errs, input) }}
+	case editorVNC:
+		main = widgets.NavPage{ID: editorVNC, Hidden: true, Title: locales.EditorPageVNC, View: func(c *ui.Context) { a.vncPage(c, ed, errs, input) }}
+	case editorWSL:
+		main = widgets.NavPage{ID: editorWSL, Hidden: true, Title: locales.EditorPageWSL, View: func(c *ui.Context) { a.wslPage(c, ed, errs, input) }}
 	}
 	pages := []widgets.NavPage{main}
 	// A serial port and a Telnet server have no shell of their own to
 	// configure and nothing to tunnel: their page is all there is. An
-	// object storage is the same, though its shell would be a terminal.
+	// object storage is the same, though its shell would be a terminal;
+	// a desktop has no shell, proxy or tunnels either.
 	if ed.protocol != editorObject && ed.protocol != editorSerial &&
-		ed.protocol != editorTelnet && ed.protocol != editorADB {
+		ed.protocol != editorTelnet && ed.protocol != editorADB &&
+		ed.protocol != editorRDP && ed.protocol != editorVNC && ed.protocol != editorWSL {
 		pages = append(pages,
 			widgets.NavPage{ID: editorTerminal, Title: locales.EditorPageTerminal, View: func(c *ui.Context) { a.terminalPage(c, ed, errs, input) }},
 			widgets.NavPage{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
@@ -636,6 +744,49 @@ func (a *App) editorView(c *ui.Context) {
 	if submit && a.editor == ed {
 		a.saveEditor()
 	}
+}
+
+// passwordField is a field of a password, with an eye that shows and hides
+// what it holds. key names the field in the editor, so that each password
+// has its own eye.
+func (a *App) passwordField(c *ui.Context, ed *connEditor, key, label string, value *string, input func(ui.Element) ui.Element) ui.Element {
+	show := ed.show[key]
+	return ui.Field(c, label, func() {
+		ui.Row(c).Grow(1).Gap(6).AlignItems(ui.Center).Children(func() {
+			field := ui.TextInput(c, value).Grow(1).MinWidth(0)
+			if !show {
+				field.Password()
+			}
+			input(field)
+			if ed.focusPassword == key {
+				field.AutoFocus()
+				ed.focusPassword = ""
+			}
+			eye := ui.Box(c).Size(26, 26).Center().Radius(4).Shrink(0).
+				Label(locales.ShowPassword()).Tooltip(locales.ShowPassword()).Cursor(ui.CursorPointer)
+			if show {
+				eye.Label(locales.HidePassword()).Tooltip(locales.HidePassword())
+			}
+			if eye.Hovered() {
+				eye.Background(theme.Text.Alpha(0.07))
+			}
+			eye.Children(func() {
+				name := "eye"
+				if show {
+					name = "eye-off"
+				}
+				ui.Icon(c, icons.Get(name)).FontSize(15).TextColor(theme.TextMuted)
+			})
+			if eye.Clicked() {
+				if ed.show == nil {
+					ed.show = map[string]bool{}
+				}
+				ed.show[key] = !show
+				ed.focusPassword = key
+				a.redraw()
+			}
+		})
+	})
 }
 
 // sshPage is the editor's first page: the address, how to log in, and
@@ -681,13 +832,11 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 						}
 					})
 				}).Error(errs[fieldKeyPath])
-				ui.Field(c, locales.FieldPassphrase(), func() {
-					input(ui.TextInput(c, &ed.passphrase).Password().Placeholder(locales.PassphrasePlaceholder()))
+				a.passwordField(c, ed, "passphrase", locales.FieldPassphrase(), &ed.passphrase, func(e ui.Element) ui.Element {
+					return input(e.Placeholder(locales.PassphrasePlaceholder()))
 				})
 			default:
-				ui.Field(c, locales.FieldPassword(), func() {
-					input(ui.TextInput(c, &ed.password).Password())
-				})
+				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
 			}
 			if ed.auth != config.AuthAgent {
 				a.rememberField(c, &ed.remember, ed.auth == config.AuthKey)

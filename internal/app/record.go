@@ -157,7 +157,7 @@ func (c *recordConn) Resize(cols, rows int) error {
 
 // recordMenu is the recording items of a session's context menu.
 func (a *App) recordMenu(m *ui.Menu, s *Session) {
-	if s.isLocal() || s.isRedis() || s.status != statusConnected {
+	if s.isLocal() || s.isRedis() || s.isDesktop() || s.status != statusConnected {
 		return
 	}
 	if a.recording(s) {

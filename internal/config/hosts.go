@@ -50,8 +50,9 @@ type Host struct {
 	KeyPath string   `json:"keyPath,omitempty"`
 
 	// Protocol is how the host is reached: "" or ProtocolSSH for SSH, as
-	// every host before the key was, ProtocolRedis for a Redis server.
-	// Read it with ProtocolOrDefault.
+	// every host before the key was, ProtocolRedis for a Redis server,
+	// ProtocolRDP or ProtocolVNC for a desktop. Read it with
+	// ProtocolOrDefault.
 	Protocol string `json:"protocol,omitempty"`
 	// Object holds the storage's fields when Protocol is ProtocolObject.
 	Object *ObjectSettings `json:"object,omitempty"`
@@ -62,6 +63,12 @@ type Host struct {
 	Serial *SerialSettings `json:"serial,omitempty"`
 	// ADB holds how the device is reached when Protocol is ProtocolADB.
 	ADB *ADBSettings `json:"adb,omitempty"`
+	// RDP holds the desktop's fields when Protocol is ProtocolRDP.
+	RDP *RDPSettings `json:"rdp,omitempty"`
+	// VNC holds the desktop's fields when Protocol is ProtocolVNC.
+	VNC *VNCSettings `json:"vnc,omitempty"`
+	// WSL holds the distribution's fields when Protocol is ProtocolWSL.
+	WSL *WSLSettings `json:"wsl,omitempty"`
 
 	// Folder is the ID of the folder the host is in, "" for the top level.
 	Folder string `json:"folder,omitempty"`
@@ -179,6 +186,27 @@ func (h *Host) Target() string {
 	if h.IsTelnet() {
 		return h.AddrPort(23)
 	}
+	if h.IsWSL() {
+		c := h.WSLConfig()
+		name := c.Distro
+		if name == "" {
+			name = "WSL"
+		}
+		if c.User != "" {
+			return c.User + "@" + name
+		}
+		return name
+	}
+	if h.IsRDP() {
+		s := h.AddrPort(RDPPort)
+		if h.User != "" {
+			return h.User + "@" + s
+		}
+		return s
+	}
+	if h.IsVNC() {
+		return h.AddrPort(VNCPort)
+	}
 	if h.IsRedis() {
 		if h.Redis != nil && h.Redis.Cluster {
 			seeds := h.RedisSeeds()
@@ -230,6 +258,18 @@ func (h *Host) Clone() *Host {
 	if h.Serial != nil {
 		s := *h.Serial
 		c.Serial = &s
+	}
+	if h.RDP != nil {
+		s := *h.RDP
+		c.RDP = &s
+	}
+	if h.VNC != nil {
+		s := *h.VNC
+		c.VNC = &s
+	}
+	if h.WSL != nil {
+		s := *h.WSL
+		c.WSL = &s
 	}
 	c.Tunnels = slices.Clone(h.Tunnels)
 	c.MonitorIfaces = slices.Clone(h.MonitorIfaces)

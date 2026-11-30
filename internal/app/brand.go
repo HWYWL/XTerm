@@ -62,6 +62,8 @@ func (a *App) hostIcon(c *ui.Context, h *config.Host, size float32, color ui.Col
 			glyph = "network"
 		case h != nil && h.IsADB():
 			glyph = "plug"
+		case h != nil && h.IsDesktop():
+			glyph = "app-window"
 		}
 		ui.Icon(c, icons.Get(glyph)).FontSize(size).TextColor(color.Alpha(0.75))
 		return

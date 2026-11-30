@@ -434,6 +434,10 @@ func (a *App) View(c *ui.Context) {
 // the terminal alone in full screen or with the left column hidden.
 func (a *App) workspace(c *ui.Context) {
 	if a.fullScreen.on {
+		if s := a.current(); s != nil && s.isDesktop() && s.status == statusConnected && s.desktop().bmp != nil {
+			a.desktopFull(c, s)
+			return
+		}
 		if s := a.current(); s.isPanelTab() {
 			a.panelArea(c, s)
 		} else {
@@ -500,10 +504,11 @@ func (a *App) mainArea(c *ui.Context) {
 // monitor on the right, the right column holds it too, on top, over the
 // panel when that is there.
 func (a *App) mainContent(c *ui.Context) {
-	// A Redis tab shows its command line alone, and a serial or Telnet tab
-	// its terminal: the panel's tabs, the monitor and the rest are the
-	// shell's, which these protocols have not.
-	if s := a.current(); s.isRedis() || s.isRaw() {
+	// A Redis tab shows its command line alone, a serial or Telnet tab
+	// its terminal, and an RDP or VNC tab its desktop: the panel's tabs,
+	// the monitor and the rest are the shell's, which these protocols
+	// have not.
+	if s := a.current(); s.isRedis() || s.isRaw() || s.isDesktop() {
 		a.terminalArea(c)
 		return
 	}
@@ -641,7 +646,7 @@ func (a *App) openSessionIn(tab *Session, h *config.Host) {
 	// wants one; its proxy's and jump hosts' are asked for as SSH's are
 	// (redis_session.go). A directory of this machine has no secret at
 	// all, and an object storage's key is its own, asked for once.
-	local := (h.IsObject() && h.ObjectProvider().Local) || h.IsSerial() || h.IsTelnet() || h.IsADB()
+	local := (h.IsObject() && h.ObjectProvider().Local) || h.IsSerial() || h.IsTelnet() || h.IsADB() || h.IsWSL()
 	if !local {
 		if a.readChainSecrets(h, func() { a.openSessionIn(tab, h) }) {
 			return
@@ -649,6 +654,11 @@ func (a *App) openSessionIn(tab *Session, h *config.Host) {
 		need := a.missingSecret(h)
 		if h.IsRedis() {
 			need = a.chainSecret(h)
+		}
+		if h.IsVNC() {
+			// A VNC server may ask for no password: an empty one is a
+			// connection, not a prompt.
+			need = nil
 		}
 		if need != nil {
 			a.askSecret(need, func() { a.openSessionIn(tab, h) })
@@ -677,6 +687,10 @@ func (a *App) reconnect(s *Session) {
 	// window of its own.
 	for _, p := range s.panes.panes() {
 		p.keepHistory()
+	}
+	if s.isWSL() {
+		a.connectWSL(s)
+		return
 	}
 	if s.isLocal() { // its program again, in the same tab
 		a.connectLocal(s)

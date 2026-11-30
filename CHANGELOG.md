@@ -9,6 +9,30 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.5.0
+
+### English
+
+- RDP and VNC now run on the ported motty client stack: RDP gains GFX, RemoteFX and ClearCodec, NLA and TLS, extended keys and held-key repeat; VNC gains ZRLE, Hextile, RRE and Raw, plus RSA-AES and Apple Remote Desktop authentication.
+- Desktop tabs enter the system's full screen with floating controls, split a wide desktop into screens automatically, and offer fit, 1:1, refresh, Ctrl+Alt+Del and disconnect.
+- RDP asks for 1920×1080 by default, with 1280×720, 1600×900, 2560×1440 and 3840×2160 in a menu instead of two free-form fields.
+- Clipboard text is shared with RDP and VNC; files copied on this computer can be pasted directly into a remote Windows Explorer, with a Paste action and a Send file picker.
+- Password and passphrase fields have an eye that shows or hides what they hold.
+- A new WSL host type lists installed distributions and takes a Linux user, starting folder and startup command; its shell reuses the SSH system monitor for CPU, memory, disks, traffic and processes.
+- The RDP and VNC System page shows connection state, encryption, connected time, resolution, frame rate, frame count, encoding, clipboard support and traffic charts; RDP adds round-trip latency.
+- Fixes: RDP no longer reports failure when the remote locks, VNC colours are right, and desktop frames and input are stable.
+
+### 简体中文
+
+- RDP 和 VNC 改用移植的 motty 客户端栈：RDP 支持 GFX、RemoteFX、ClearCodec、NLA/TLS、扩展键和长按重复；VNC 支持 ZRLE、Hextile、RRE、Raw，以及 RSA-AES 和 Apple Remote Desktop 认证。
+- 桌面标签页可以进入系统整屏，带悬浮控制条，宽桌面会自动拆成多块屏幕，并提供适应窗口、1:1、刷新、Ctrl+Alt+Del 和断开连接。
+- RDP 默认请求 1920×1080，桌面大小改成下拉菜单：1280×720、1600×900、1920×1080、2560×1440、3840×2160，不再手填两个输入框。
+- 文本剪贴板在 RDP、VNC 与电脑之间同步；本机复制的文件可以直接粘贴到远端 Windows 资源管理器，也可以点“粘贴”或“发送文件”。
+- 密码和私钥密码输入框加了小眼睛，可以显示或隐藏内容。
+- 新增 WSL 主机类型：列出已安装发行版，可选 Linux 用户、起始目录和启动命令；它的系统页复用 SSH 监控，显示 CPU、内存、磁盘、流量和进程。
+- RDP 和 VNC 的“系统”页显示连接状态、加密、连接时长、分辨率、帧率、画面帧数、编码、剪贴板能力和流量曲线；RDP 另有往返延迟。
+- 修复：远端锁屏时 RDP 不再显示失败，VNC 颜色正确，桌面画面和输入稳定。
+
 ## 0.4.0
 
 ### English

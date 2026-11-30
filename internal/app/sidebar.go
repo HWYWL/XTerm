@@ -35,14 +35,19 @@ func (a *App) monitorPanel(c *ui.Context) {
 			a.telnetPanel(c, s)
 		case s.isADB():
 			a.adbPanel(c, s)
+		case s.isDesktop():
+			a.desktopPanel(c, s)
+		case s.isWSL():
+			a.serverView(c, s)
 		case s.isLocal():
 			a.localMonitor(c)
 		default:
 			a.serverView(c, s)
 		}
 	})
-	// The parts the menu shows are the SSH page's: a Redis page has its own.
-	if s == nil || !s.isRedis() {
+	// The parts the menu shows are the SSH page's: a Redis page has its own,
+	// and a desktop none.
+	if s == nil || (!s.isRedis() && !s.isDesktop()) {
 		panel.ContextMenu(a.monitorMenu)
 	}
 }
@@ -64,7 +69,11 @@ func (a *App) serverView(c *ui.Context, s *Session) {
 					ip = s.Host.Addr
 				}
 			}
-			ui.Text(c, "IP "+ip).SingleLine().MinWidth(0)
+			label := "IP " + ip
+			if s != nil && s.isWSL() {
+				label = "WSL: " + s.Host.Target()
+			}
+			ui.Text(c, label).SingleLine().MinWidth(0)
 			ui.Spacer(c)
 			ui.Row(c).Gap(0).AlignItems(ui.Center).Shrink(0).Children(func() {
 				if s != nil {
@@ -78,10 +87,16 @@ func (a *App) serverView(c *ui.Context, s *Session) {
 						ui.Icon(c, icons.Get("copy")).FontSize(12).TextColor(theme.Accent)
 					})
 					if cp.Clicked() {
-						a.copyToClipboard(c, ip)
+						if s != nil && s.isWSL() {
+							a.copyToClipboard(c, s.Host.Target())
+						} else {
+							a.copyToClipboard(c, ip)
+						}
 					}
 				}
-				a.sysInfoButton(c, s)
+				if s == nil || !s.isWSL() {
+					a.sysInfoButton(c, s)
+				}
 			})
 		})
 		// A shell that went to another host, as a jump host's menu does,
@@ -98,7 +113,7 @@ func (a *App) serverView(c *ui.Context, s *Session) {
 		case s == nil:
 		case s.status != statusConnected:
 			widgets.Muted(c, s.statusText())
-		case !execAllowed(s.Host):
+		case !execAllowed(s.Host) && !s.isWSL():
 			widgets.Muted(c, locales.MonitorOff())
 		case !s.stats.OK:
 			widgets.Muted(c, locales.ReadingServerInfo())
@@ -484,14 +499,14 @@ func (a *App) sessionRow(c *ui.Context, s *Session, active bool) (closed bool) {
 			// In a tab of its own, though a new tab is selected.
 			a.duplicateSession(s)
 		}
-		if m.Item(locales.NewConnectionThrough()).Disabled(s.isLocal() || s.isRedis()).Chosen() &&
-			!s.isLocal() && !s.isRedis() {
+		if m.Item(locales.NewConnectionThrough()).Disabled(s.isLocal() || s.isRedis() || s.isDesktop()).Chosen() &&
+			!s.isLocal() && !s.isRedis() && !s.isDesktop() {
 			a.newConnectionThrough(s.Host)
 		}
 		if m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).Chosen() {
 			a.disconnectSession(s)
 		}
-		diag := s.status != statusConnected || s.isLocal() || s.isRedis()
+		diag := s.status != statusConnected || s.isLocal() || s.isRedis() || s.isDesktop()
 		if m.Item(locales.DiagTitle()).Disabled(diag).Chosen() && !diag {
 			a.openDiag(s)
 		}

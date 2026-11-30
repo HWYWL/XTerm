@@ -1,11 +1,14 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"slices"
 
 	"finallyshell/internal/icons"
+	"finallyshell/internal/monitor"
 	"finallyshell/internal/widgets"
+	"finallyshell/internal/wsl"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
@@ -61,6 +64,9 @@ func (s *Session) isLocal() bool { return s != nil && s.local }
 // historyID is the key of s's command bar history: its host's ID, or
 // localHistoryID for a local terminal.
 func (s *Session) historyID() string {
+	if s.isWSL() {
+		return s.Host.ID
+	}
 	if s.isLocal() {
 		return localHistoryID
 	}
@@ -117,8 +123,14 @@ func (a *App) openLocalPane(s *Session, p *pane) (*terminal.Terminal, error) {
 	if err != nil {
 		return nil, &localStartError{program: a.settings.LocalShell, err: err}
 	}
+	return a.openLocalPaneCommand(s, p, cmd, nil)
+}
+
+// openLocalPaneCommand starts cmd in p, with env added to its environment.
+func (a *App) openLocalPaneCommand(s *Session, p *pane, cmd, env []string) (*terminal.Terminal, error) {
 	opts := a.terminalOptions(nil)
 	opts.Command = cmd
+	opts.Env = env
 	// The banner of the status says that the program exited: the
 	// terminal's own line would sit above the history a terminal started
 	// again keeps.
@@ -134,7 +146,7 @@ func (a *App) openLocalPane(s *Session, p *pane) (*terminal.Terminal, error) {
 	// Not when the tab ended it itself, as it disconnects, closes or
 	// starts again: that terminal is gone from the pane already.
 	opts.OnExit = func(int) { a.post(func() { a.paneExited(s, p) }) }
-	term, err = terminal.New(opts)
+	term, err := terminal.New(opts)
 	if err != nil {
 		program := "shell"
 		if len(cmd) > 0 {
@@ -147,9 +159,61 @@ func (a *App) openLocalPane(s *Session, p *pane) (*terminal.Terminal, error) {
 	return term, nil
 }
 
+// connectWSL starts s's WSL distribution in a terminal, in each of its
+// panes, as a local terminal starts its program.
+func (a *App) connectWSL(s *Session) {
+	s.end()
+	s.local = true
+	if s.panes.root == nil {
+		s.panes.reset(newPane())
+	}
+	cfg := s.Host.WSLConfig()
+	s.stats = monitor.Stats{}
+	if s.cancel != nil {
+		s.cancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.ctx, s.cancel = ctx, cancel
+	settings := wsl.Settings{Distro: cfg.Distro, User: cfg.User, Directory: cfg.Directory, Command: cfg.Command}
+	cmd, env, err := wsl.ShellCommand(settings)
+	if err != nil {
+		s.status, s.err = statusFailed, &localStartError{program: "wsl.exe", err: err}
+		return
+	}
+	for _, p := range s.panes.panes() {
+		p.title = ""
+		term, err := a.openLocalPaneCommand(s, p, cmd, env)
+		if err != nil {
+			s.status, s.err = statusFailed, err
+			return
+		}
+		p.term = term
+		s.panes.opened(p)
+	}
+	s.panes.refocus = true
+	s.status, s.err = statusConnected, nil
+	// WSL has no separate monitor switch: its tab always polls the
+	// distribution, including hosts saved before that was true.
+	{
+		go monitor.RunWSL(ctx, func(ctx context.Context, script string) (string, error) {
+			return wsl.RunScript(ctx, settings, script)
+		}, monitor.Interval, func(st monitor.Stats) {
+			a.post(func() {
+				if ctx.Err() == nil {
+					s.stats = st
+				}
+			})
+		})
+	}
+	a.showMonitorOfConnection()
+}
+
 // target is where s's shell runs, as lists of sessions say it under or
 // beside its name: its host's user@address, or "This computer".
 func (s *Session) target() string {
+	if s.isWSL() {
+		return "WSL: " + s.Host.Target()
+	}
 	if s.isLocal() {
 		return locales.LocalThisComputer()
 	}

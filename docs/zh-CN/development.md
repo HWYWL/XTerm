@@ -41,6 +41,12 @@ go test ./...
 FINALLYSHELL_TEST_SSH=user:password@127.0.0.1:22 go test ./internal/app -run SSH -v
 ```
 
+RDP 的连接、第一帧和桌面显示用同样的方式测，密码为空时写成 `user:@host:port`：
+
+```sh
+FINALLYSHELL_TEST_RDP=Administrator:@172.16.10.70:3389 go test ./internal/app -run RDP -v
+```
+
 隧道的测试（`internal/sshx` 的 `TestTunnels`、`internal/app` 的 `TestSSHTunnels`）也用这个变量。服务器要在本机（远程隧道的端口从本机去连），并允许 TCP 转发（`AllowTcpForwarding yes`）。不设变量时它们用进程内的测试服务器（`internal/sshtest`）。
 
 ## 提交前的检查
@@ -172,6 +178,12 @@ internal/
   cloudsync/         通过用户自己的存储同步：crypto.go 加密文件（Argon2id、AES-256-GCM），merge.go 做三方合并，sync.go 读取、合并、写回（冲突时重试）；gist.go、webdav.go、s3.go 是各个服务（s3.go 手写 SigV4 签名），remotehttp.go 是它们共用的 HTTP 代码
   importer/          读其他客户端的连接：importer.go 是来源列表（readers）、读出的连接和问题、文本解码（UTF-8、UTF-16、GB18030）、判重、按文件夹导入；finalshell.go 找 FinalShell 的目录、读 conn 里的连接和文件夹；xshell.go 找 Xshell 的 Sessions 文件夹、读 .xsh 会话文件和 .xts 导出文件；securecrt.go 找 SecureCRT 的配置目录、读它 Sessions 文件夹里的 .ini 文件；mobaxterm.go 找 MobaXterm.ini、读里面的书签段，以及 .mxtsessions 和 .moba 导出文件；sshconfig.go 读 OpenSSH 的 ~/.ssh/config（Host 块和通配模式、Include、ProxyJump）；table.go 读 CSV 文件或 .xlsx 第一个工作表里的服务器列表，.xlsx 由自己写的 xlsx.go 读（archive/zip 和 encoding/xml，有防 zip 炸弹的限制）；testdata 是编造的样例
   sshx/              SSH 连接、认证、known_hosts、给终端用的 Conn；proxy.go 是经过 SOCKS5、HTTP CONNECT 和跳板机连接；forward.go 是端口转发（-L/-R/-D）和 SOCKS5 服务端
+  wsl/               WSL：发行版发现、参数校验和 wsl.exe 启动命令
+  vnc/               应用适配层：把 internal/desktop/vnc 接到桌面视图
+  rdp/               应用适配层：把 internal/desktop/rdp 接到桌面视图
+  desktop/           远程桌面公共接口、帧缓冲，以及移植自 motty 的 RDP/VNC 会话
+  rdpcore/           移植自 motty 的纯 Go RDP 客户端（MIT，见其 LICENSE）
+  rfb/               移植自 motty 的纯 Go RFB/VNC 客户端
   termenc/           终端的连接在服务器的编码（GBK、Big5……）和终端读的 UTF-8 之间转换
   sshtest/           测试用的进程内 SSH 服务器：密码登录、记下读到内容的空 shell、端口转发、MaxSessions 限制，StartSFTP 还提供 SFTP（本机文件系统）
   monitor/           服务器状态采集和解析；net.go 是每个网卡的网速和历史，以及选中网卡的合计；netstat.go 是网络页的 socket（ss，或 /proc/net 和 /proc/<pid>/fd）、速度和行；trace.go 是通过 exec 通道的路由追踪（NextTrace 的 RAW 输出、traceroute、tracepath）；shelldir.go 从 /proc 读连接上的一个 shell（连接上有几个时，读哪个由 ShellPick 指定）：它的目录和前台程序；agents.go 判断程序是哪个编程智能体
@@ -193,6 +205,8 @@ internal/
     runcmd.go        远程命令窗口：选主机、写脚本、运行，输出带回界面
     remotecmd.go     一次性的远程执行：复用会话的通道，或按保存的密码连一次，超时与 stderr 的合并
     session.go       一个会话：连接、终端、监控、SFTP；错误信息的翻译
+    desktop.go       RDP/VNC 会话：连接、帧缓冲、工具栏、鼠标和键盘，以及左栏的连接信息
+    desktopkeys.go   桌面会话的按键表：PC 扫描码、X11 keysym 和它输入的字
     sidebar.go       左侧：监控面板、竖向会话列表
     sessiontabs.go   终端上方的横向会话标签行：每个会话一个标签、关闭按钮、最右边新开标签页的“+”，放不下时横向滚动
     sidebarhide.go   隐藏和显示整个左侧栏：标签行最左端的按钮、菜单项和设置

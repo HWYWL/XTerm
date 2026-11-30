@@ -70,12 +70,12 @@ func (a *App) setTarget(m targetMode) {
 }
 
 // targetSessions are the sessions a send target could hold, which Choose
-// sessions lists: each row that is a session of its own, not a new tab
-// nor a panel row, local terminals included.
+// sessions lists: each row that is a session of its own, not a new tab,
+// a panel row or a desktop, local terminals included.
 func (a *App) targetSessions() []*Session {
 	var out []*Session
 	for _, s := range a.sessions {
-		if !s.isNewTab() {
+		if !s.isNewTab() && !s.isDesktop() {
 			out = append(out, s)
 		}
 	}

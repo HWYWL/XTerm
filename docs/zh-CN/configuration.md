@@ -95,6 +95,49 @@ XTerm 把主机和设置存在普通的 JSON 文件里。密码从不写进去�
 
 没有 `proxy` 就是直接连接。代理密码也不写进文件，和主机密码一样存在凭据存储里（见[密码存在哪里](#密码存在哪里)）。
 
+### WSL
+
+`protocol` 为 `wsl` 的主机在本机启动 WSL，不需要地址和端口：
+
+```json
+{
+  "id": "h5", "name": "Ubuntu", "protocol": "wsl",
+  "wsl": {"distro": "Ubuntu-24.04", "user": "me", "directory": "/home/me", "command": "cd ~/project"},
+  "noMonitor": true
+}
+```
+
+`distro` 留空使用默认发行版；`directory` 必须是绝对 Linux 路径；`command` 在登录 shell 前运行一次。
+
+### 桌面（RDP、VNC）
+
+`protocol` 为 `rdp` 或 `vnc` 的主机显示桌面，而不是终端：
+
+- `rdp` 的端口默认 3389，`vnc` 的默认 5900；`user` 和 `auth` 是 RDP 的登录账号，VNC 不用用户名。
+- `rdp` 字段只有 RDP 有：`width`、`height` 是向服务器要的桌面大小，默认 1920×1080；`domain` 是账号所在的域，本地账号留空。
+- `vnc` 字段只有 VNC 有：`screens` 是服务器把几块屏幕拼成一块画面，默认 1（1–4）；设成实际的块数后，工具栏可以在“全部桌面”和各块屏幕之间切换。
+
+```json
+{
+  "id": "h3", "name": "win", "addr": "10.0.0.20", "port": 3389,
+  "user": "Administrator", "auth": "password", "protocol": "rdp",
+  "rdp": {"width": 1920, "height": 1080, "domain": "CORP"},
+  "noMonitor": true
+}
+```
+
+VNC 的桌面没有大小字段，画面由服务器决定：
+
+```json
+{
+  "id": "h4", "name": "mac", "addr": "10.0.0.21", "port": 5900,
+  "auth": "password", "protocol": "vnc", "vnc": {"screens": 2},
+  "noMonitor": true
+}
+```
+
+桌面没有代理、隧道和跳板机；密码和其他主机一样存在凭据存储里，不写进文件。
+
 ### 文件夹、已删除的主机和其他字段
 
 - `auth` 是主机的登录方式：`password`（密码）、`key`（私钥，私钥文件在 `keyPath`）或 `agent`：用 [settings.json](#settingsjson) 里 `sshAgent` 地址上的 SSH Agent 里的私钥登录，不保存密码或私钥密码。不支持 SSH Agent 的旧版本把 `agent` 当作 `password`：同步到旧版本的主机在那里会要求输入密码，在那里保存后就变成密码主机。

@@ -217,9 +217,8 @@ func (a *App) proxyPage(c *ui.Context, ed *connEditor, errs map[editorField]stri
 				input(ui.TextInput(c, &pf.user).Placeholder(locales.ProxyUserPlaceholder()))
 			})
 			if strings.TrimSpace(pf.user) != "" {
-				ui.Field(c, locales.FieldPassword(), func() {
-					input(ui.TextInput(c, &pf.password).Password())
-				}).Description(a.rememberNote(ed.remember))
+				a.passwordField(c, ed, "proxy-password", locales.FieldPassword(), &pf.password, input).
+					Description(a.rememberNote(ed.remember))
 			}
 		case config.ProxyJump:
 			choices := jumpChoices(pf.hosts, ed.id)

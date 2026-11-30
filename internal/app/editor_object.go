@@ -93,9 +93,7 @@ func (a *App) objectPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 				ui.Field(c, locales.FieldAccessKey(), func() {
 					input(ui.TextInput(c, &ed.accessKey))
 				}).Error(errs[fieldAccessKey])
-				ui.Field(c, locales.FieldSecretKey(), func() {
-					input(ui.TextInput(c, &ed.password).Password())
-				})
+				a.passwordField(c, ed, "password", locales.FieldSecretKey(), &ed.password, input)
 				a.rememberField(c, &ed.remember, false)
 			}
 			ui.Field(c, locales.FieldObjectRoot(), func() {
@@ -158,7 +156,7 @@ func (ed *connEditor) objectProblems(errs map[editorField]string) {
 func (a *App) saveObject(h *config.Host, ed *connEditor) {
 	p := config.ObjectProviderOf(ed.objectProvider)
 	h.Protocol = config.ProtocolObject
-	h.Redis, h.Serial, h.ADB = nil, nil, nil
+	h.Redis, h.Serial, h.ADB, h.RDP, h.VNC, h.WSL = nil, nil, nil, nil, nil, nil
 	h.Name, h.Notes = strings.TrimSpace(ed.name), ed.notes
 	h.Addr, h.Port, h.User, h.KeyPath = "", 0, "", ""
 	h.Auth = config.AuthPassword

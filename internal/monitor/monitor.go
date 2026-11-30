@@ -375,3 +375,38 @@ func parseSpeeds(s string) map[string]float64 {
 	}
 	return speeds
 }
+
+// RunWSL polls a WSL distribution through run, which runs a shell script
+// in it, and sends what it reads to publish. The distribution is Linux,
+// so the server's script and parser apply as they are.
+func RunWSL(ctx context.Context, run func(context.Context, string) (string, error), interval time.Duration, publish func(Stats)) {
+	var (
+		st        Stats
+		prevIdle  uint64
+		prevTotal uint64
+		net       netState
+	)
+	tick := time.NewTicker(interval)
+	defer tick.Stop()
+	for {
+		start := time.Now()
+		cctx, cancel := context.WithTimeout(ctx, scriptTimeout)
+		out, err := run(cctx, statsScript)
+		cancel()
+		st.Latency = time.Since(start)
+		st.LatHist = pushHist(st.LatHist, float64(st.Latency.Microseconds())/1000)
+		if err == nil {
+			parts := strings.Split(out, sep+"\n")
+			if len(parts) >= 6 && strings.TrimSpace(parts[0]) != "" {
+				st.OK = true
+				parseLinux(&st, parts, &net, &prevIdle, &prevTotal, time.Now())
+			}
+		}
+		publish(cloneStats(st))
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}

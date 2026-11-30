@@ -28,6 +28,10 @@ func (a *App) terminalArea(c *ui.Context) {
 		if s.status != statusConnected {
 			a.statusBanner(c, s)
 		}
+		if s.isDesktop() {
+			a.desktopView(c, s)
+			return
+		}
 		if s.term() != nil {
 			a.paneArea(c, s)
 			if s.isRaw() {
@@ -82,6 +86,9 @@ func (a *App) statusBanner(c *ui.Context, s *Session) {
 			}
 			if s.status != statusConnecting && ui.Button(c, locales.Reconnect()).Clicked() {
 				a.reconnect(s)
+			}
+			if s.status != statusConnecting && s.isDesktop() && ui.Button(c, locales.EditConnection()).Clicked() {
+				a.editConnection(s.Host)
 			}
 		})
 		// A device on a cable has no ADB server yet: platform-tools is a

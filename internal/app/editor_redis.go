@@ -50,9 +50,7 @@ func (a *App) redisPage(c *ui.Context, ed *connEditor, errs map[editorField]stri
 			})
 		})
 		ui.Fieldset(c, locales.SectionAuth(), func() {
-			ui.Field(c, locales.FieldPassword(), func() {
-				input(ui.TextInput(c, &ed.password).Password())
-			})
+			a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
 			a.rememberField(c, &ed.remember, false)
 		})
 	})
@@ -92,7 +90,7 @@ func (ed *connEditor) redisProblems(errs map[editorField]string) {
 // host's.
 func (a *App) saveRedis(h *config.Host, ed *connEditor) {
 	h.Protocol = config.ProtocolRedis
-	h.Object, h.Serial, h.ADB = nil, nil, nil
+	h.Object, h.Serial, h.ADB, h.RDP, h.VNC, h.WSL = nil, nil, nil, nil, nil, nil
 	if h.Redis == nil {
 		h.Redis = &config.RedisSettings{}
 	}

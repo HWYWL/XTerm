@@ -126,7 +126,7 @@ func (ed *connEditor) adbProblems(errs map[editorField]string) {
 func (a *App) saveADB(h *config.Host, ed *connEditor) {
 	mode := ed.adbModeOrDefault()
 	h.Protocol = config.ProtocolADB
-	h.Redis, h.Object, h.Serial = nil, nil, nil
+	h.Redis, h.Object, h.Serial, h.RDP, h.VNC, h.WSL = nil, nil, nil, nil, nil, nil
 	h.Name, h.Notes = strings.TrimSpace(ed.name), ed.notes
 	h.User, h.Auth, h.KeyPath = "", config.AuthPassword, ""
 	h.NoMonitor = true

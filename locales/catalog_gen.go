@@ -17665,3 +17665,833 @@ func AiDefaultSystemPrompt() string { return In(i18n.Locale()).AiDefaultSystemPr
 func (msgs Messages) AiDefaultSystemPrompt() string {
 	return Catalog.Format(msgs.locale, "aiDefaultSystemPrompt", nil)
 }
+
+// ProtocolRDP says "RDP"
+// in the language the app shows.
+func ProtocolRDP() string { return In(i18n.Locale()).ProtocolRDP() }
+
+// ProtocolRDP says "RDP"
+// in the language of msgs.
+func (msgs Messages) ProtocolRDP() string {
+	return Catalog.Format(msgs.locale, "protocolRDP", nil)
+}
+
+// ProtocolVNC says "VNC"
+// in the language the app shows.
+func ProtocolVNC() string { return In(i18n.Locale()).ProtocolVNC() }
+
+// ProtocolVNC says "VNC"
+// in the language of msgs.
+func (msgs Messages) ProtocolVNC() string {
+	return Catalog.Format(msgs.locale, "protocolVNC", nil)
+}
+
+// EditorPageRDP says "RDP"
+// in the language the app shows.
+func EditorPageRDP() string { return In(i18n.Locale()).EditorPageRDP() }
+
+// EditorPageRDP says "RDP"
+// in the language of msgs.
+func (msgs Messages) EditorPageRDP() string {
+	return Catalog.Format(msgs.locale, "editorPageRDP", nil)
+}
+
+// EditorPageVNC says "VNC"
+// in the language the app shows.
+func EditorPageVNC() string { return In(i18n.Locale()).EditorPageVNC() }
+
+// EditorPageVNC says "VNC"
+// in the language of msgs.
+func (msgs Messages) EditorPageVNC() string {
+	return Catalog.Format(msgs.locale, "editorPageVNC", nil)
+}
+
+// FieldDomain says "Domain"
+// in the language the app shows.
+func FieldDomain() string { return In(i18n.Locale()).FieldDomain() }
+
+// FieldDomain says "Domain"
+// in the language of msgs.
+func (msgs Messages) FieldDomain() string {
+	return Catalog.Format(msgs.locale, "fieldDomain", nil)
+}
+
+// FieldDesktopSize says "Desktop size"
+// in the language the app shows.
+func FieldDesktopSize() string { return In(i18n.Locale()).FieldDesktopSize() }
+
+// FieldDesktopSize says "Desktop size"
+// in the language of msgs.
+func (msgs Messages) FieldDesktopSize() string {
+	return Catalog.Format(msgs.locale, "fieldDesktopSize", nil)
+}
+
+// RdpLoginHint says "The account signs in on the server; NLA is used when the server offers it."
+// in the language the app shows.
+func RdpLoginHint() string { return In(i18n.Locale()).RdpLoginHint() }
+
+// RdpLoginHint says "The account signs in on the server; NLA is used when the server offers it."
+// in the language of msgs.
+func (msgs Messages) RdpLoginHint() string {
+	return Catalog.Format(msgs.locale, "rdpLoginHint", nil)
+}
+
+// VncSRPOnly says "This VNC server asks for TightVNC 4 SRP-6a authentication only. In TightVNC Server, enable the traditional VNC passwo…"
+// in the language the app shows.
+func VncSRPOnly() string { return In(i18n.Locale()).VncSRPOnly() }
+
+// VncSRPOnly says "This VNC server asks for TightVNC 4 SRP-6a authentication only. In TightVNC Server, enable the traditional VNC passwo…"
+// in the language of msgs.
+func (msgs Messages) VncSRPOnly() string {
+	return Catalog.Format(msgs.locale, "vncSRPOnly", nil)
+}
+
+// VncLoginHint says "The password is the VNC server's own; leave it empty for a server that asks for none."
+// in the language the app shows.
+func VncLoginHint() string { return In(i18n.Locale()).VncLoginHint() }
+
+// VncLoginHint says "The password is the VNC server's own; leave it empty for a server that asks for none."
+// in the language of msgs.
+func (msgs Messages) VncLoginHint() string {
+	return Catalog.Format(msgs.locale, "vncLoginHint", nil)
+}
+
+// ErrDesktopSize says "The desktop must be 320 to 8192 pixels on each side."
+// in the language the app shows.
+func ErrDesktopSize() string { return In(i18n.Locale()).ErrDesktopSize() }
+
+// ErrDesktopSize says "The desktop must be 320 to 8192 pixels on each side."
+// in the language of msgs.
+func (msgs Messages) ErrDesktopSize() string {
+	return Catalog.Format(msgs.locale, "errDesktopSize", nil)
+}
+
+// DesktopFit says "Fit"
+// in the language the app shows.
+func DesktopFit() string { return In(i18n.Locale()).DesktopFit() }
+
+// DesktopFit says "Fit"
+// in the language of msgs.
+func (msgs Messages) DesktopFit() string {
+	return Catalog.Format(msgs.locale, "desktopFit", nil)
+}
+
+// DesktopActual says "1:1"
+// in the language the app shows.
+func DesktopActual() string { return In(i18n.Locale()).DesktopActual() }
+
+// DesktopActual says "1:1"
+// in the language of msgs.
+func (msgs Messages) DesktopActual() string {
+	return Catalog.Format(msgs.locale, "desktopActual", nil)
+}
+
+// DesktopCtrlAltDel says "Ctrl+Alt+Del"
+// in the language the app shows.
+func DesktopCtrlAltDel() string { return In(i18n.Locale()).DesktopCtrlAltDel() }
+
+// DesktopCtrlAltDel says "Ctrl+Alt+Del"
+// in the language of msgs.
+func (msgs Messages) DesktopCtrlAltDel() string {
+	return Catalog.Format(msgs.locale, "desktopCtrlAltDel", nil)
+}
+
+// DesktopFullScreen says "Full screen"
+// in the language the app shows.
+func DesktopFullScreen() string { return In(i18n.Locale()).DesktopFullScreen() }
+
+// DesktopFullScreen says "Full screen"
+// in the language of msgs.
+func (msgs Messages) DesktopFullScreen() string {
+	return Catalog.Format(msgs.locale, "desktopFullScreen", nil)
+}
+
+// DesktopExitFullScreen says "Exit full screen"
+// in the language the app shows.
+func DesktopExitFullScreen() string { return In(i18n.Locale()).DesktopExitFullScreen() }
+
+// DesktopExitFullScreen says "Exit full screen"
+// in the language of msgs.
+func (msgs Messages) DesktopExitFullScreen() string {
+	return Catalog.Format(msgs.locale, "desktopExitFullScreen", nil)
+}
+
+// DesktopAllScreens says "All screens"
+// in the language the app shows.
+func DesktopAllScreens() string { return In(i18n.Locale()).DesktopAllScreens() }
+
+// DesktopAllScreens says "All screens"
+// in the language of msgs.
+func (msgs Messages) DesktopAllScreens() string {
+	return Catalog.Format(msgs.locale, "desktopAllScreens", nil)
+}
+
+// DesktopScreen says "Screen {n}"
+// in the language the app shows.
+func DesktopScreen(n int) string { return In(i18n.Locale()).DesktopScreen(n) }
+
+// DesktopScreen says "Screen {n}"
+// in the language of msgs.
+func (msgs Messages) DesktopScreen(n int) string {
+	return Catalog.Format(msgs.locale, "desktopScreen", map[string]any{"n": n})
+}
+
+// DesktopPaste says "Paste"
+// in the language the app shows.
+func DesktopPaste() string { return In(i18n.Locale()).DesktopPaste() }
+
+// DesktopPaste says "Paste"
+// in the language of msgs.
+func (msgs Messages) DesktopPaste() string {
+	return Catalog.Format(msgs.locale, "desktopPaste", nil)
+}
+
+// DesktopSendFile says "Send file"
+// in the language the app shows.
+func DesktopSendFile() string { return In(i18n.Locale()).DesktopSendFile() }
+
+// DesktopSendFile says "Send file"
+// in the language of msgs.
+func (msgs Messages) DesktopSendFile() string {
+	return Catalog.Format(msgs.locale, "desktopSendFile", nil)
+}
+
+// DesktopConnected says "Connected"
+// in the language the app shows.
+func DesktopConnected() string { return In(i18n.Locale()).DesktopConnected() }
+
+// DesktopConnected says "Connected"
+// in the language of msgs.
+func (msgs Messages) DesktopConnected() string {
+	return Catalog.Format(msgs.locale, "desktopConnected", nil)
+}
+
+// DesktopRefresh says "Refresh"
+// in the language the app shows.
+func DesktopRefresh() string { return In(i18n.Locale()).DesktopRefresh() }
+
+// DesktopRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) DesktopRefresh() string {
+	return Catalog.Format(msgs.locale, "desktopRefresh", nil)
+}
+
+// DesktopScreens says "Screens"
+// in the language the app shows.
+func DesktopScreens() string { return In(i18n.Locale()).DesktopScreens() }
+
+// DesktopScreens says "Screens"
+// in the language of msgs.
+func (msgs Messages) DesktopScreens() string {
+	return Catalog.Format(msgs.locale, "desktopScreens", nil)
+}
+
+// DesktopDisconnect says "Disconnect"
+// in the language the app shows.
+func DesktopDisconnect() string { return In(i18n.Locale()).DesktopDisconnect() }
+
+// DesktopDisconnect says "Disconnect"
+// in the language of msgs.
+func (msgs Messages) DesktopDisconnect() string {
+	return Catalog.Format(msgs.locale, "desktopDisconnect", nil)
+}
+
+// DesktopBitmap says "Bitmap"
+// in the language the app shows.
+func DesktopBitmap() string { return In(i18n.Locale()).DesktopBitmap() }
+
+// DesktopBitmap says "Bitmap"
+// in the language of msgs.
+func (msgs Messages) DesktopBitmap() string {
+	return Catalog.Format(msgs.locale, "desktopBitmap", nil)
+}
+
+// DesktopStats says "Performance"
+// in the language the app shows.
+func DesktopStats() string { return In(i18n.Locale()).DesktopStats() }
+
+// DesktopStats says "Performance"
+// in the language of msgs.
+func (msgs Messages) DesktopStats() string {
+	return Catalog.Format(msgs.locale, "desktopStats", nil)
+}
+
+// DesktopStatus says "State"
+// in the language the app shows.
+func DesktopStatus() string { return In(i18n.Locale()).DesktopStatus() }
+
+// DesktopStatus says "State"
+// in the language of msgs.
+func (msgs Messages) DesktopStatus() string {
+	return Catalog.Format(msgs.locale, "desktopStatus", nil)
+}
+
+// DesktopOK says "OK"
+// in the language the app shows.
+func DesktopOK() string { return In(i18n.Locale()).DesktopOK() }
+
+// DesktopOK says "OK"
+// in the language of msgs.
+func (msgs Messages) DesktopOK() string {
+	return Catalog.Format(msgs.locale, "desktopOK", nil)
+}
+
+// DesktopSize says "Remote size"
+// in the language the app shows.
+func DesktopSize() string { return In(i18n.Locale()).DesktopSize() }
+
+// DesktopSize says "Remote size"
+// in the language of msgs.
+func (msgs Messages) DesktopSize() string {
+	return Catalog.Format(msgs.locale, "desktopSize", nil)
+}
+
+// DesktopFPS says "Frame rate"
+// in the language the app shows.
+func DesktopFPS() string { return In(i18n.Locale()).DesktopFPS() }
+
+// DesktopFPS says "Frame rate"
+// in the language of msgs.
+func (msgs Messages) DesktopFPS() string {
+	return Catalog.Format(msgs.locale, "desktopFPS", nil)
+}
+
+// DesktopFrames says "Frames"
+// in the language the app shows.
+func DesktopFrames() string { return In(i18n.Locale()).DesktopFrames() }
+
+// DesktopFrames says "Frames"
+// in the language of msgs.
+func (msgs Messages) DesktopFrames() string {
+	return Catalog.Format(msgs.locale, "desktopFrames", nil)
+}
+
+// DesktopEncoding says "Encoding"
+// in the language the app shows.
+func DesktopEncoding() string { return In(i18n.Locale()).DesktopEncoding() }
+
+// DesktopEncoding says "Encoding"
+// in the language of msgs.
+func (msgs Messages) DesktopEncoding() string {
+	return Catalog.Format(msgs.locale, "desktopEncoding", nil)
+}
+
+// ShowPassword says "Show password"
+// in the language the app shows.
+func ShowPassword() string { return In(i18n.Locale()).ShowPassword() }
+
+// ShowPassword says "Show password"
+// in the language of msgs.
+func (msgs Messages) ShowPassword() string {
+	return Catalog.Format(msgs.locale, "showPassword", nil)
+}
+
+// HidePassword says "Hide password"
+// in the language the app shows.
+func HidePassword() string { return In(i18n.Locale()).HidePassword() }
+
+// HidePassword says "Hide password"
+// in the language of msgs.
+func (msgs Messages) HidePassword() string {
+	return Catalog.Format(msgs.locale, "hidePassword", nil)
+}
+
+// EditorPageWSL says "WSL"
+// in the language the app shows.
+func EditorPageWSL() string { return In(i18n.Locale()).EditorPageWSL() }
+
+// EditorPageWSL says "WSL"
+// in the language of msgs.
+func (msgs Messages) EditorPageWSL() string {
+	return Catalog.Format(msgs.locale, "editorPageWSL", nil)
+}
+
+// FieldWSLDistro says "Distribution"
+// in the language the app shows.
+func FieldWSLDistro() string { return In(i18n.Locale()).FieldWSLDistro() }
+
+// FieldWSLDistro says "Distribution"
+// in the language of msgs.
+func (msgs Messages) FieldWSLDistro() string {
+	return Catalog.Format(msgs.locale, "fieldWSLDistro", nil)
+}
+
+// FieldWSLDirectory says "Start folder"
+// in the language the app shows.
+func FieldWSLDirectory() string { return In(i18n.Locale()).FieldWSLDirectory() }
+
+// FieldWSLDirectory says "Start folder"
+// in the language of msgs.
+func (msgs Messages) FieldWSLDirectory() string {
+	return Catalog.Format(msgs.locale, "fieldWSLDirectory", nil)
+}
+
+// FieldWSLCommand says "Command"
+// in the language the app shows.
+func FieldWSLCommand() string { return In(i18n.Locale()).FieldWSLCommand() }
+
+// FieldWSLCommand says "Command"
+// in the language of msgs.
+func (msgs Messages) FieldWSLCommand() string {
+	return Catalog.Format(msgs.locale, "fieldWSLCommand", nil)
+}
+
+// WslDefaultDistro says "Default distribution"
+// in the language the app shows.
+func WslDefaultDistro() string { return In(i18n.Locale()).WslDefaultDistro() }
+
+// WslDefaultDistro says "Default distribution"
+// in the language of msgs.
+func (msgs Messages) WslDefaultDistro() string {
+	return Catalog.Format(msgs.locale, "wslDefaultDistro", nil)
+}
+
+// WslHint says "Runs wsl.exe on this computer: no host or port is involved."
+// in the language the app shows.
+func WslHint() string { return In(i18n.Locale()).WslHint() }
+
+// WslHint says "Runs wsl.exe on this computer: no host or port is involved."
+// in the language of msgs.
+func (msgs Messages) WslHint() string {
+	return Catalog.Format(msgs.locale, "wslHint", nil)
+}
+
+// WslUserHint says "The Linux account in that distribution; empty runs its default user."
+// in the language the app shows.
+func WslUserHint() string { return In(i18n.Locale()).WslUserHint() }
+
+// WslUserHint says "The Linux account in that distribution; empty runs its default user."
+// in the language of msgs.
+func (msgs Messages) WslUserHint() string {
+	return Catalog.Format(msgs.locale, "wslUserHint", nil)
+}
+
+// WslDirectoryHint says "An absolute Linux path, such as /home/me; empty starts in ~."
+// in the language the app shows.
+func WslDirectoryHint() string { return In(i18n.Locale()).WslDirectoryHint() }
+
+// WslDirectoryHint says "An absolute Linux path, such as /home/me; empty starts in ~."
+// in the language of msgs.
+func (msgs Messages) WslDirectoryHint() string {
+	return Catalog.Format(msgs.locale, "wslDirectoryHint", nil)
+}
+
+// WslCommandHint says "Runs once before the login shell; leave empty for just the shell."
+// in the language the app shows.
+func WslCommandHint() string { return In(i18n.Locale()).WslCommandHint() }
+
+// WslCommandHint says "Runs once before the login shell; leave empty for just the shell."
+// in the language of msgs.
+func (msgs Messages) WslCommandHint() string {
+	return Catalog.Format(msgs.locale, "wslCommandHint", nil)
+}
+
+// WslNotInstalled says "WSL is not installed on this computer."
+// in the language the app shows.
+func WslNotInstalled() string { return In(i18n.Locale()).WslNotInstalled() }
+
+// WslNotInstalled says "WSL is not installed on this computer."
+// in the language of msgs.
+func (msgs Messages) WslNotInstalled() string {
+	return Catalog.Format(msgs.locale, "wslNotInstalled", nil)
+}
+
+// WslNoneFound says "No distribution was found; the default distribution will be used."
+// in the language the app shows.
+func WslNoneFound() string { return In(i18n.Locale()).WslNoneFound() }
+
+// WslNoneFound says "No distribution was found; the default distribution will be used."
+// in the language of msgs.
+func (msgs Messages) WslNoneFound() string {
+	return Catalog.Format(msgs.locale, "wslNoneFound", nil)
+}
+
+// WslRefresh says "Refresh"
+// in the language the app shows.
+func WslRefresh() string { return In(i18n.Locale()).WslRefresh() }
+
+// WslRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) WslRefresh() string {
+	return Catalog.Format(msgs.locale, "wslRefresh", nil)
+}
+
+// FieldWSLNamePlaceholder says "WSL Ubuntu"
+// in the language the app shows.
+func FieldWSLNamePlaceholder() string { return In(i18n.Locale()).FieldWSLNamePlaceholder() }
+
+// FieldWSLNamePlaceholder says "WSL Ubuntu"
+// in the language of msgs.
+func (msgs Messages) FieldWSLNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "fieldWSLNamePlaceholder", nil)
+}
+
+// FieldWSLUserPlaceholder says "Linux user (optional)"
+// in the language the app shows.
+func FieldWSLUserPlaceholder() string { return In(i18n.Locale()).FieldWSLUserPlaceholder() }
+
+// FieldWSLUserPlaceholder says "Linux user (optional)"
+// in the language of msgs.
+func (msgs Messages) FieldWSLUserPlaceholder() string {
+	return Catalog.Format(msgs.locale, "fieldWSLUserPlaceholder", nil)
+}
+
+// FieldWSLCommandPlaceholder says "e.g. cd ~/project"
+// in the language the app shows.
+func FieldWSLCommandPlaceholder() string { return In(i18n.Locale()).FieldWSLCommandPlaceholder() }
+
+// FieldWSLCommandPlaceholder says "e.g. cd ~/project"
+// in the language of msgs.
+func (msgs Messages) FieldWSLCommandPlaceholder() string {
+	return Catalog.Format(msgs.locale, "fieldWSLCommandPlaceholder", nil)
+}
+
+// ErrWSLUser says "A Linux user name cannot contain spaces, quotes, slashes or control characters."
+// in the language the app shows.
+func ErrWSLUser() string { return In(i18n.Locale()).ErrWSLUser() }
+
+// ErrWSLUser says "A Linux user name cannot contain spaces, quotes, slashes or control characters."
+// in the language of msgs.
+func (msgs Messages) ErrWSLUser() string {
+	return Catalog.Format(msgs.locale, "errWSLUser", nil)
+}
+
+// ErrWSLDirectory says "The start folder must be an absolute Linux path, beginning with /."
+// in the language the app shows.
+func ErrWSLDirectory() string { return In(i18n.Locale()).ErrWSLDirectory() }
+
+// ErrWSLDirectory says "The start folder must be an absolute Linux path, beginning with /."
+// in the language of msgs.
+func (msgs Messages) ErrWSLDirectory() string {
+	return Catalog.Format(msgs.locale, "errWSLDirectory", nil)
+}
+
+// DesktopEncodingVNC says "Auto (ZRLE / Hextile / Raw)"
+// in the language the app shows.
+func DesktopEncodingVNC() string { return In(i18n.Locale()).DesktopEncodingVNC() }
+
+// DesktopEncodingVNC says "Auto (ZRLE / Hextile / Raw)"
+// in the language of msgs.
+func (msgs Messages) DesktopEncodingVNC() string {
+	return Catalog.Format(msgs.locale, "desktopEncodingVNC", nil)
+}
+
+// DesktopEncodingRDP says "GFX / RemoteFX / Bitmap"
+// in the language the app shows.
+func DesktopEncodingRDP() string { return In(i18n.Locale()).DesktopEncodingRDP() }
+
+// DesktopEncodingRDP says "GFX / RemoteFX / Bitmap"
+// in the language of msgs.
+func (msgs Messages) DesktopEncodingRDP() string {
+	return Catalog.Format(msgs.locale, "desktopEncodingRDP", nil)
+}
+
+// DesktopMonitorConnection says "Connection"
+// in the language the app shows.
+func DesktopMonitorConnection() string { return In(i18n.Locale()).DesktopMonitorConnection() }
+
+// DesktopMonitorConnection says "Connection"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorConnection() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorConnection", nil)
+}
+
+// DesktopMonitorPicture says "Picture"
+// in the language the app shows.
+func DesktopMonitorPicture() string { return In(i18n.Locale()).DesktopMonitorPicture() }
+
+// DesktopMonitorPicture says "Picture"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorPicture() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorPicture", nil)
+}
+
+// DesktopMonitorTraffic says "Traffic"
+// in the language the app shows.
+func DesktopMonitorTraffic() string { return In(i18n.Locale()).DesktopMonitorTraffic() }
+
+// DesktopMonitorTraffic says "Traffic"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorTraffic() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorTraffic", nil)
+}
+
+// DesktopMonitorState says "State"
+// in the language the app shows.
+func DesktopMonitorState() string { return In(i18n.Locale()).DesktopMonitorState() }
+
+// DesktopMonitorState says "State"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorState() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorState", nil)
+}
+
+// DesktopMonitorTarget says "Target"
+// in the language the app shows.
+func DesktopMonitorTarget() string { return In(i18n.Locale()).DesktopMonitorTarget() }
+
+// DesktopMonitorTarget says "Target"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorTarget() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorTarget", nil)
+}
+
+// DesktopMonitorEncrypted says "Encrypted"
+// in the language the app shows.
+func DesktopMonitorEncrypted() string { return In(i18n.Locale()).DesktopMonitorEncrypted() }
+
+// DesktopMonitorEncrypted says "Encrypted"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorEncrypted() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorEncrypted", nil)
+}
+
+// DesktopMonitorDuration says "Duration"
+// in the language the app shows.
+func DesktopMonitorDuration() string { return In(i18n.Locale()).DesktopMonitorDuration() }
+
+// DesktopMonitorDuration says "Duration"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorDuration() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorDuration", nil)
+}
+
+// DesktopMonitorReason says "Reason"
+// in the language the app shows.
+func DesktopMonitorReason() string { return In(i18n.Locale()).DesktopMonitorReason() }
+
+// DesktopMonitorReason says "Reason"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorReason() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorReason", nil)
+}
+
+// DesktopMonitorFPS says "Frame rate"
+// in the language the app shows.
+func DesktopMonitorFPS() string { return In(i18n.Locale()).DesktopMonitorFPS() }
+
+// DesktopMonitorFPS says "Frame rate"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorFPS() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorFPS", nil)
+}
+
+// DesktopMonitorFrames says "Frames"
+// in the language the app shows.
+func DesktopMonitorFrames() string { return In(i18n.Locale()).DesktopMonitorFrames() }
+
+// DesktopMonitorFrames says "Frames"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorFrames() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorFrames", nil)
+}
+
+// DesktopMonitorEncoding says "Encoding"
+// in the language the app shows.
+func DesktopMonitorEncoding() string { return In(i18n.Locale()).DesktopMonitorEncoding() }
+
+// DesktopMonitorEncoding says "Encoding"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorEncoding() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorEncoding", nil)
+}
+
+// DesktopMonitorFrozenLabel says "Updates"
+// in the language the app shows.
+func DesktopMonitorFrozenLabel() string { return In(i18n.Locale()).DesktopMonitorFrozenLabel() }
+
+// DesktopMonitorFrozenLabel says "Updates"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorFrozenLabel() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorFrozenLabel", nil)
+}
+
+// DesktopMonitorDown says "Down"
+// in the language the app shows.
+func DesktopMonitorDown() string { return In(i18n.Locale()).DesktopMonitorDown() }
+
+// DesktopMonitorDown says "Down"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorDown() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorDown", nil)
+}
+
+// DesktopMonitorUp says "Up"
+// in the language the app shows.
+func DesktopMonitorUp() string { return In(i18n.Locale()).DesktopMonitorUp() }
+
+// DesktopMonitorUp says "Up"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorUp() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorUp", nil)
+}
+
+// DesktopMonitorRTT says "RTT"
+// in the language the app shows.
+func DesktopMonitorRTT() string { return In(i18n.Locale()).DesktopMonitorRTT() }
+
+// DesktopMonitorRTT says "RTT"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorRTT() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorRTT", nil)
+}
+
+// DesktopMonitorClipboard says "Clipboard"
+// in the language the app shows.
+func DesktopMonitorClipboard() string { return In(i18n.Locale()).DesktopMonitorClipboard() }
+
+// DesktopMonitorClipboard says "Clipboard"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorClipboard() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorClipboard", nil)
+}
+
+// DesktopMonitorClipboardText says "Text only"
+// in the language the app shows.
+func DesktopMonitorClipboardText() string { return In(i18n.Locale()).DesktopMonitorClipboardText() }
+
+// DesktopMonitorClipboardText says "Text only"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorClipboardText() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorClipboardText", nil)
+}
+
+// DesktopMonitorClipboardValue says "Text + files"
+// in the language the app shows.
+func DesktopMonitorClipboardValue() string { return In(i18n.Locale()).DesktopMonitorClipboardValue() }
+
+// DesktopMonitorClipboardValue says "Text + files"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorClipboardValue() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorClipboardValue", nil)
+}
+
+// DesktopMonitorYes says "Yes"
+// in the language the app shows.
+func DesktopMonitorYes() string { return In(i18n.Locale()).DesktopMonitorYes() }
+
+// DesktopMonitorYes says "Yes"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorYes() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorYes", nil)
+}
+
+// DesktopMonitorNo says "No"
+// in the language the app shows.
+func DesktopMonitorNo() string { return In(i18n.Locale()).DesktopMonitorNo() }
+
+// DesktopMonitorNo says "No"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorNo() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorNo", nil)
+}
+
+// DesktopMonitorLive says "Live"
+// in the language the app shows.
+func DesktopMonitorLive() string { return In(i18n.Locale()).DesktopMonitorLive() }
+
+// DesktopMonitorLive says "Live"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorLive() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorLive", nil)
+}
+
+// DesktopMonitorFrozen says "No update for {n}s"
+// in the language the app shows.
+func DesktopMonitorFrozen(n int) string { return In(i18n.Locale()).DesktopMonitorFrozen(n) }
+
+// DesktopMonitorFrozen says "No update for {n}s"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorFrozen(n int) string {
+	return Catalog.Format(msgs.locale, "desktopMonitorFrozen", map[string]any{"n": n})
+}
+
+// DesktopMonitorAuth says "Authentication"
+// in the language the app shows.
+func DesktopMonitorAuth() string { return In(i18n.Locale()).DesktopMonitorAuth() }
+
+// DesktopMonitorAuth says "Authentication"
+// in the language of msgs.
+func (msgs Messages) DesktopMonitorAuth() string {
+	return Catalog.Format(msgs.locale, "desktopMonitorAuth", nil)
+}
+
+// DesktopAuthNone says "None"
+// in the language the app shows.
+func DesktopAuthNone() string { return In(i18n.Locale()).DesktopAuthNone() }
+
+// DesktopAuthNone says "None"
+// in the language of msgs.
+func (msgs Messages) DesktopAuthNone() string {
+	return Catalog.Format(msgs.locale, "desktopAuthNone", nil)
+}
+
+// DesktopAuthVNC says "VNC password"
+// in the language the app shows.
+func DesktopAuthVNC() string { return In(i18n.Locale()).DesktopAuthVNC() }
+
+// DesktopAuthVNC says "VNC password"
+// in the language of msgs.
+func (msgs Messages) DesktopAuthVNC() string {
+	return Catalog.Format(msgs.locale, "desktopAuthVNC", nil)
+}
+
+// FieldScreens says "Screens"
+// in the language the app shows.
+func FieldScreens() string { return In(i18n.Locale()).FieldScreens() }
+
+// FieldScreens says "Screens"
+// in the language of msgs.
+func (msgs Messages) FieldScreens() string {
+	return Catalog.Format(msgs.locale, "fieldScreens", nil)
+}
+
+// DesktopClickToType says "Click the screen to type"
+// in the language the app shows.
+func DesktopClickToType() string { return In(i18n.Locale()).DesktopClickToType() }
+
+// DesktopClickToType says "Click the screen to type"
+// in the language of msgs.
+func (msgs Messages) DesktopClickToType() string {
+	return Catalog.Format(msgs.locale, "desktopClickToType", nil)
+}
+
+// DesktopNoPanel says "A desktop session has no side panel."
+// in the language the app shows.
+func DesktopNoPanel() string { return In(i18n.Locale()).DesktopNoPanel() }
+
+// DesktopNoPanel says "A desktop session has no side panel."
+// in the language of msgs.
+func (msgs Messages) DesktopNoPanel() string {
+	return Catalog.Format(msgs.locale, "desktopNoPanel", nil)
+}
+
+// DesktopPanelTitle says "Desktop"
+// in the language the app shows.
+func DesktopPanelTitle() string { return In(i18n.Locale()).DesktopPanelTitle() }
+
+// DesktopPanelTitle says "Desktop"
+// in the language of msgs.
+func (msgs Messages) DesktopPanelTitle() string {
+	return Catalog.Format(msgs.locale, "desktopPanelTitle", nil)
+}
+
+// DesktopPanelProtocol says "Protocol"
+// in the language the app shows.
+func DesktopPanelProtocol() string { return In(i18n.Locale()).DesktopPanelProtocol() }
+
+// DesktopPanelProtocol says "Protocol"
+// in the language of msgs.
+func (msgs Messages) DesktopPanelProtocol() string {
+	return Catalog.Format(msgs.locale, "desktopPanelProtocol", nil)
+}
+
+// DesktopPanelSize says "Resolution"
+// in the language the app shows.
+func DesktopPanelSize() string { return In(i18n.Locale()).DesktopPanelSize() }
+
+// DesktopPanelSize says "Resolution"
+// in the language of msgs.
+func (msgs Messages) DesktopPanelSize() string {
+	return Catalog.Format(msgs.locale, "desktopPanelSize", nil)
+}

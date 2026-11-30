@@ -26,7 +26,7 @@
 
 | 模块 | 它替你做的事 |
 |---|---|
-| **连接** | 主窗口里就有连接树，双击开会话；支持 SOCKS5 / HTTP 代理与跳板机（`ssh -J`，可多级，能检测环路），跳板机也可以单独一页来选。对象存储也能当主机连：阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 Kodo、AWS S3、Google Cloud、Azure Blob、MinIO、RustFS 和本地目录，连上就是它的文件管理器。串口（`COM3`、`/dev/ttyUSB0`）、Telnet 服务器和 ADB 设备（USB 或局域网）也是主机，连上就是终端。从 FinalShell、Xshell、SecureCRT、MobaXterm、`~/.ssh/config`、CSV/Excel 导入连接，也能把连接导出成 JSON。 |
+| **连接** | 主窗口里就有连接树，双击开会话；支持 SOCKS5 / HTTP 代理与跳板机（`ssh -J`，可多级，能检测环路），跳板机也可以单独一页来选。对象存储也能当主机连：阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 Kodo、AWS S3、Google Cloud、Azure Blob、MinIO、RustFS 和本地目录，连上就是它的文件管理器。串口（`COM3`、`/dev/ttyUSB0`）、Telnet 服务器、ADB 设备（USB 或局域网）、RDP 桌面和 VNC 桌面也是主机，连上就是终端或桌面。从 FinalShell、Xshell、SecureCRT、MobaXterm、`~/.ssh/config`、CSV/Excel 导入连接，也能把连接导出成 JSON。 |
 | **终端** | Ghostty 的 libghostty-vt：分屏、查找、选中即复制、几百套配色、背景图片、连字、GBK/GB18030/Big5/Shift_JIS 等编码转换、可改的退格键与快捷键。 |
 | **文件** | SFTP 面板跟着终端的 `cd` 走；拖进来就上传，三个传输并行、可续、可打包 tar.gz；内置编辑器有语法高亮、查找替换、多光标、折叠，编码和换行符原样保存。 |
 | **监控** | 负载、CPU、内存、磁盘、网速与延迟两张曲线卡片，每 2 秒刷新；进程页可排序筛选，进程详情里一路显示**因果链**——从 init 到目标的每一层父进程与风险提示；网络页看谁在监听、谁连着、各自身份与归属地。 |
@@ -83,7 +83,16 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.4.0 <sub>最新</sub>
+### v0.5.0 <sub>最新</sub>
+
+- RDP 和 VNC 改用移植的 motty 客户端栈：RDP 支持 GFX/RemoteFX/ClearCodec、NLA/TLS、扩展键和长按；VNC 支持 ZRLE/Hextile/RRE/Raw、RSA-AES 和 Apple 认证。
+- 桌面全屏是系统整屏，带悬浮控制条和宽桌面自动分屏；RDP 桌面大小改成 1280×720 到 3840×2160 的下拉，默认 1920×1080。
+- 文本剪贴板双向同步，RDP 文件可以直接复制粘贴到远端资源管理器。
+- 新增 WSL 连接类型，并复用 SSH 的 CPU、内存、磁盘、流量和进程监控。
+- 密码框有小眼睛；RDP/VNC 的系统页增加帧率、流量、延迟等仪表与曲线。
+
+<details>
+<summary><b>v0.4.0</b></summary>
 
 - 可以把 Android 设备当作主机来连接：通过本机的 ADB 服务走 USB，或者在局域网里用“无线调试”，配对（TLS 1.3 + SPAKE2）由应用自己完成；USB 需要 platform-tools 时，页面上可以直接下载。
 - ADB 标签页就是设备的 shell，窗口大小会同步给设备的 pty；分屏时每一格有自己的 shell。
@@ -93,6 +102,8 @@ XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本�
 - AI 助手可以像在 SSH 主机上一样在设备上执行命令。
 - “选项 › 关于”显示本项目的开源地址，并为更新失败准备“从 GitHub 下载”按钮。
 - 重命名、新建和删除的弹窗不再把后面的窗口压暗。
+
+</details>
 
 <details>
 <summary><b>v0.3.3</b></summary>
@@ -166,7 +177,7 @@ XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本�
 
 **主机和密码存在哪里？** 主机与设置是用户配置目录里的 JSON（macOS 在 `~/Library/Application Support/XTerm`，Windows 在 `%AppData%\XTerm`，Linux 在 `~/.config/XTerm`），密码在系统钥匙串里，服务名是 `xterm`。
 
-**支持 Telnet、RDP、串口或 ADB 吗？** Telnet、串口和 ADB 都支持：串口用本机的 `COM3`、`/dev/ttyUSB0`，可以设波特率、数据位、校验位和停止位；Telnet 是明文协议，登录在连上后的终端里做，左栏“系统”页显示链路状态、ECHO / SGA / LINEMODE 协商、NOP 心跳、收发流量和 IAC 协议计数；ADB 可以连 USB 设备或局域网里的设备（默认端口 5555），连上就是设备上的 shell。RDP 和 VNC 还不支持。
+**支持 Telnet、RDP、VNC、串口或 ADB 吗？** 都支持：Telnet、串口和 ADB 连上就是终端；串口用本机的 `COM3`、`/dev/ttyUSB0`，可以设波特率、数据位、校验位和停止位；Telnet 是明文协议，登录在连上后的终端里做，左栏“系统”页显示链路状态、ECHO / SGA / LINEMODE 协商、NOP 心跳、收发流量和 IAC 协议计数；ADB 可以连 USB 设备或局域网里的设备（默认端口 5555），连上就是设备上的 shell。RDP（默认 3389）和 VNC（默认 5900）连上就是桌面，可以切换“适应窗口 / 1:1”、进入全屏、发送 `Ctrl+Alt+Del`，键盘和鼠标/滚轮都直接操作远端；VNC 在编辑器里填服务器的显示器数量后，工具栏可以在“全部桌面”和各块屏幕之间切换；RDP 跟随 QuickTerm 的做法只请求一块稳定的虚拟屏幕。
 
 ## 从源码构建
 

@@ -666,9 +666,8 @@ func TestEditorPages(t *testing.T) {
 	}
 }
 
-// The editor offers the protocols at its top: SSH, Redis and the object
-// storages, which it configures, and the protocols to come, which choose
-// nothing yet.
+// The editor offers the protocols at its top, and each chooses its own
+// page: the desktop ones have no shell's pages beside it.
 func TestEditorProtocols(t *testing.T) {
 	a, p := testApp(t)
 	a.newConnection()
@@ -684,13 +683,21 @@ func TestEditorProtocols(t *testing.T) {
 	if err := tt.Click(locales.EditorPageTerminal()); err != nil {
 		t.Fatal(err)
 	}
-	for _, pill := range []string{"RDP", "VNC"} {
-		if err := tt.Click(pill); err != nil {
+	// A desktop is configured on its own page, and the pages of a shell go
+	// away.
+	for _, p := range []struct{ id, pill string }{{editorRDP, "RDP"}, {editorVNC, "VNC"}} {
+		if err := tt.Click(p.pill); err != nil {
 			t.Fatal(err)
 		}
-		if a.editor.nav.Page != editorTerminal || a.editor.protocol != editorSSH {
-			t.Errorf("%s chose the page %q, protocol %q", pill, a.editor.nav.Page, a.editor.protocol)
+		if a.editor.nav.Page != p.id || a.editor.protocol != p.id {
+			t.Errorf("%s chose the page %q, protocol %q", p.pill, a.editor.nav.Page, a.editor.protocol)
 		}
+		if tt.HasText(locales.EditorPageProxy()) || tt.HasText(locales.EditorPageTerminal()) {
+			t.Errorf("the shell's pages of %s; texts %q", p.pill, tt.Texts())
+		}
+	}
+	if err := tt.Click("SSH"); err != nil {
+		t.Fatal(err)
 	}
 	// A serial port and a Telnet server are configured on their own pages,
 	// and the pages of a shell go away.

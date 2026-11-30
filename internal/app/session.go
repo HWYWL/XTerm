@@ -16,6 +16,7 @@ import (
 	"finallyshell/internal/remotefs"
 	"finallyshell/internal/sshx"
 	"finallyshell/internal/termenc"
+	"finallyshell/internal/vnc"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
@@ -95,6 +96,8 @@ type Session struct {
 	// raw is a serial or Telnet session's console bar: the line to send,
 	// and the timestamps' switch (rawsession.go).
 	raw *rawConsole
+	// desk is an RDP or VNC session's screen (desktop.go).
+	desk *desktopState
 	// serial is a serial session's meter: the bytes, frames, errors and
 	// pins its System page shows (serialmeter.go), and telnet a Telnet
 	// session's: the link, the traffic and the IAC commands
@@ -164,6 +167,13 @@ func (s *Session) isObject() bool { return s != nil && s.Host.IsObject() }
 func (s *Session) isSerial() bool { return s != nil && s.Host.IsSerial() }
 func (s *Session) isTelnet() bool { return s != nil && s.Host.IsTelnet() }
 func (s *Session) isADB() bool    { return s != nil && s.Host.IsADB() }
+func (s *Session) isRDP() bool    { return s != nil && s.Host.IsRDP() }
+func (s *Session) isVNC() bool    { return s != nil && s.Host.IsVNC() }
+func (s *Session) isWSL() bool    { return s != nil && s.Host.IsWSL() }
+
+// isDesktop tells whether s shows a desktop, RDP or VNC, rather than a
+// terminal (desktop.go).
+func (s *Session) isDesktop() bool { return s.isRDP() || s.isVNC() }
 
 // isRaw tells whether s's terminal is the connection itself, a serial port
 // or a Telnet server, rather than a shell an SSH server opened.
@@ -172,7 +182,7 @@ func (s *Session) isRaw() bool { return s.isSerial() || s.isTelnet() }
 // isDirect tells whether s holds its connection of its own, a serial port,
 // a Telnet server or a device's ADB shell, rather than channels of an SSH
 // client: it has no server to monitor, no files, and no shell to follow.
-func (s *Session) isDirect() bool { return s.isRaw() || s.isADB() }
+func (s *Session) isDirect() bool { return s.isRaw() || s.isADB() || s.isDesktop() }
 
 // jumpedFrom tells whether a program of s's shell went to another host, as
 // ssh does from a jump host's menu: the terminal then shows a session the
@@ -198,6 +208,9 @@ func (s *Session) label() string {
 	if s.name != "" {
 		return s.name
 	}
+	if s.isWSL() {
+		return s.Host.Title()
+	}
 	if s.isLocal() {
 		return locales.LocalTerminal()
 	}
@@ -209,6 +222,10 @@ func (s *Session) label() string {
 // credential store when the app has not read it yet. A password the
 // server refuses opens the prompt (loginFailed).
 func (a *App) connect(s *Session, secret string) {
+	if s.isWSL() {
+		a.connectWSL(s)
+		return
+	}
 	if s.isRedis() {
 		a.connectRedis(s, secret)
 		return
@@ -227,6 +244,10 @@ func (a *App) connect(s *Session, secret string) {
 	}
 	if s.isADB() {
 		a.connectADB(s)
+		return
+	}
+	if s.isDesktop() {
+		a.connectDesktop(s)
 		return
 	}
 	if s.cancel != nil {
@@ -561,6 +582,9 @@ func (s *Session) disconnect() {
 	if s.adb != nil {
 		s.adb.detach()
 	}
+	if s.desk != nil {
+		s.desk.close()
+	}
 	for _, p := range s.panes.panes() {
 		p.stopFollower()
 	}
@@ -648,6 +672,8 @@ func describeError(err error) string {
 		return locales.ErrNeedPassphrase()
 	case errors.Is(err, sshx.ErrNoAuth):
 		return locales.ErrNoAuth()
+	case errors.Is(err, vnc.ErrSRPOnly):
+		return locales.VncSRPOnly()
 	case errors.Is(err, x509.IncorrectPasswordError):
 		return locales.ErrWrongPassphrase()
 	case errors.As(err, &keyFile):

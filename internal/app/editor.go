@@ -580,35 +580,37 @@ var termTypes = []string{"xterm-256color", "xterm", "xterm-color", "vt100", "vt2
 // not supported yet, muted and saying so.
 func (a *App) protocolRow(c *ui.Context, ed *connEditor) {
 	ui.ScrollHorizontal(c).Padding(10, 14).Children(func() {
-		ui.Row(c).Padding(3).Radius(14).Gap(2).AlignItems(ui.Center).
-			Background(theme.Surface).Border(1, theme.Border).Children(func() {
-			for _, p := range editorProtocols {
-				active := p.id == ed.protocol
-				supported := p.id == editorSSH || p.id == editorRedis || p.id == editorObject ||
-					p.id == editorSerial || p.id == editorTelnet || p.id == editorADB ||
-					p.id == editorRDP || p.id == editorVNC || p.id == editorWSL
-				pill := ui.Row(c).Height(26).Padding(0, 10).Radius(11).
-					AlignItems(ui.Center).Justify(ui.Center)
-				if active {
-					pill.Background(theme.Background).Border(1, theme.Border)
-				}
-				pill.Children(func() {
-					text := ui.Text(c, protocolTabName(p)).FontSize(12).SingleLine()
+		ui.Row(c).FillWidth().Justify(ui.Center).Children(func() {
+			ui.Row(c).Padding(3).Radius(14).Gap(2).AlignItems(ui.Center).
+				Background(theme.Surface).Border(1, theme.Border).Children(func() {
+				for _, p := range editorProtocols {
+					active := p.id == ed.protocol
+					supported := p.id == editorSSH || p.id == editorRedis || p.id == editorObject ||
+						p.id == editorSerial || p.id == editorDatabase || p.id == editorTelnet || p.id == editorADB ||
+						p.id == editorRDP || p.id == editorVNC || p.id == editorWSL
+					pill := ui.Row(c).Height(26).Padding(0, 10).Radius(11).
+						AlignItems(ui.Center).Justify(ui.Center)
 					if active {
-						text.TextColor(theme.Text).FontWeight(600)
-					} else if supported {
-						text.TextColor(theme.TextMuted)
-					} else {
-						text.TextColor(theme.TextMuted.Alpha(0.6))
+						pill.Background(theme.Background).Border(1, theme.Border)
 					}
-				})
-				if !supported {
-					pill.Tooltip(locales.ProtocolUnsupported())
+					pill.Children(func() {
+						text := ui.Text(c, protocolTabName(p)).FontSize(12).SingleLine()
+						if active {
+							text.TextColor(theme.Text).FontWeight(600)
+						} else if supported {
+							text.TextColor(theme.TextMuted)
+						} else {
+							text.TextColor(theme.TextMuted.Alpha(0.6))
+						}
+					})
+					if !supported {
+						pill.Tooltip(locales.ProtocolUnsupported())
+					}
+					if supported && pill.Cursor(ui.CursorPointer).Clicked() {
+						a.chooseProtocol(ed, p.id)
+					}
 				}
-				if supported && pill.Cursor(ui.CursorPointer).Clicked() {
-					a.chooseProtocol(ed, p.id)
-				}
-			}
+			})
 		})
 	})
 }

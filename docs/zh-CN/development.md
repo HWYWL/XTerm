@@ -21,7 +21,7 @@
 
 ## 运行
 
-XTerm 需要 Go 1.27.3+。界面用 [MyGo](https://github.com/egoist/mygo) 的原生 UI，终端是 MyGo 的 terminal 插件，底层是 libghostty-vt，运行时加载，所以不需要 cgo。
+XTerm 需要 Go 1.27.3+。CI 的 Actions 脚本使用 Node.js 26.14.0（只用于 GitHub Actions，应用本身不需要 Node.js）。界面用 [MyGo](https://github.com/egoist/mygo) 的原生 UI，终端是 MyGo 的 terminal 插件，底层是 libghostty-vt，运行时加载，所以不需要 cgo。
 
 ```sh
 go tool mygo dev     # 开发模式，改代码自动重启

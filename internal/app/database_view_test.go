@@ -15,9 +15,10 @@ func TestDatabaseEditor(t *testing.T) {
 	a, p := testApp(t)
 	a.newConnection()
 	tt := editorWindow(t, a, p)
-	a.chooseProtocol(a.editor, editorMySQL)
+	a.chooseProtocol(a.editor, editorDatabase)
+	a.editor.dbKind = config.ProtocolMySQL
 	tt.Frame()
-	for _, text := range []string{locales.EditorPageMySQL(), locales.FieldDatabase()} {
+	for _, text := range []string{locales.EditorPageDatabase(), locales.FieldDatabase()} {
 		if !tt.HasText(text) {
 			t.Errorf("no %q; texts %q", text, tt.Texts())
 		}

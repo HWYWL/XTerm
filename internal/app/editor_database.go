@@ -13,13 +13,30 @@ import (
 // databasePage is the editor's page of a MySQL or PostgreSQL server: its
 // address, login and the database to open.
 func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	mysql := ed.protocol == editorMySQL
-	_ = mysql
+	kinds := []string{locales.DatabaseKindMySQL(), locales.DatabaseKindPostgres()}
+	values := []string{config.ProtocolMySQL, config.ProtocolPostgres}
+	chosen := kinds[0]
+	if ed.dbKind == config.ProtocolPostgres {
+		chosen = kinds[1]
+	}
 	ui.Form(c, func() {
 		ui.Fieldset(c, locales.SectionGeneral(), func() {
 			ui.Field(c, locales.FieldName(), func() {
 				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
+			ui.Field(c, locales.FieldDatabaseKind(), func() {
+				if ui.Select(c, &chosen, kinds).Width(200).Changed() {
+					old := ed.dbKind
+					ed.dbKind = values[indexOfString(kinds, chosen)]
+					if old != ed.dbKind && isDefaultPort(ed.port, "3306", "5432") {
+						if ed.dbKind == config.ProtocolPostgres {
+							ed.port = "5432"
+						} else {
+							ed.port = "3306"
+						}
+					}
+				}
+			}).Description(locales.DatabaseKindHint())
 			ui.Field(c, locales.FieldHost(), func() {
 				input(ui.TextInput(c, &ed.addr).Placeholder("db.example.com").AutoFocus())
 			}).Description(locales.DatabaseHostHint()).Error(errs[fieldAddr])
@@ -47,6 +64,15 @@ func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]s
 	})
 }
 
+func indexOfString(list []string, value string) int {
+	for i, s := range list {
+		if s == value {
+			return i
+		}
+	}
+	return 0
+}
+
 func (ed *connEditor) databaseProblems(errs map[editorField]string) {
 	if strings.TrimSpace(ed.addr) == "" {
 		errs[fieldAddr] = locales.ErrHostRequired()
@@ -60,11 +86,9 @@ func (ed *connEditor) databaseProblems(errs map[editorField]string) {
 }
 
 func (a *App) saveDatabase(h *config.Host, ed *connEditor) {
-	h.Protocol = ed.protocol
-	if ed.protocol == editorPostgres {
+	h.Protocol = config.ProtocolMySQL
+	if ed.dbKind == config.ProtocolPostgres {
 		h.Protocol = config.ProtocolPostgres
-	} else {
-		h.Protocol = config.ProtocolMySQL
 	}
 	h.Redis, h.Object, h.ADB, h.RDP, h.VNC, h.WSL, h.Serial = nil, nil, nil, nil, nil, nil, nil
 	h.Name, h.Notes = strings.TrimSpace(ed.name), ed.notes

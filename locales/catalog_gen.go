@@ -18976,6 +18976,66 @@ func (msgs Messages) DatabaseNoPanel() string {
 	return Catalog.Format(msgs.locale, "databaseNoPanel", nil)
 }
 
+// ProtocolDatabase says "Database"
+// in the language the app shows.
+func ProtocolDatabase() string { return In(i18n.Locale()).ProtocolDatabase() }
+
+// ProtocolDatabase says "Database"
+// in the language of msgs.
+func (msgs Messages) ProtocolDatabase() string {
+	return Catalog.Format(msgs.locale, "protocolDatabase", nil)
+}
+
+// EditorPageDatabase says "Database"
+// in the language the app shows.
+func EditorPageDatabase() string { return In(i18n.Locale()).EditorPageDatabase() }
+
+// EditorPageDatabase says "Database"
+// in the language of msgs.
+func (msgs Messages) EditorPageDatabase() string {
+	return Catalog.Format(msgs.locale, "editorPageDatabase", nil)
+}
+
+// DatabaseKindMySQL says "MySQL"
+// in the language the app shows.
+func DatabaseKindMySQL() string { return In(i18n.Locale()).DatabaseKindMySQL() }
+
+// DatabaseKindMySQL says "MySQL"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindMySQL() string {
+	return Catalog.Format(msgs.locale, "databaseKindMySQL", nil)
+}
+
+// DatabaseKindPostgres says "PostgreSQL"
+// in the language the app shows.
+func DatabaseKindPostgres() string { return In(i18n.Locale()).DatabaseKindPostgres() }
+
+// DatabaseKindPostgres says "PostgreSQL"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindPostgres() string {
+	return Catalog.Format(msgs.locale, "databaseKindPostgres", nil)
+}
+
+// FieldDatabaseKind says "Database type"
+// in the language the app shows.
+func FieldDatabaseKind() string { return In(i18n.Locale()).FieldDatabaseKind() }
+
+// FieldDatabaseKind says "Database type"
+// in the language of msgs.
+func (msgs Messages) FieldDatabaseKind() string {
+	return Catalog.Format(msgs.locale, "fieldDatabaseKind", nil)
+}
+
+// DatabaseKindHint says "Choose the database engine; more engines can be added here."
+// in the language the app shows.
+func DatabaseKindHint() string { return In(i18n.Locale()).DatabaseKindHint() }
+
+// DatabaseKindHint says "Choose the database engine; more engines can be added here."
+// in the language of msgs.
+func (msgs Messages) DatabaseKindHint() string {
+	return Catalog.Format(msgs.locale, "databaseKindHint", nil)
+}
+
 // FieldScreens says "Screens"
 // in the language the app shows.
 func FieldScreens() string { return In(i18n.Locale()).FieldScreens() }

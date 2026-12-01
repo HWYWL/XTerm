@@ -48,8 +48,7 @@ const (
 	editorRedis    = "redis"
 	editorObject   = "object"
 	editorSerial   = "serial"
-	editorMySQL    = "mysql"
-	editorPostgres = "postgres"
+	editorDatabase = "database"
 	editorTelnet   = "telnet"
 	editorADB      = "adb"
 	editorWSL      = "wsl"
@@ -72,8 +71,7 @@ var editorProtocols = []struct {
 	{editorRDP, locales.ProtocolRDP},
 	{editorVNC, locales.ProtocolVNC},
 	{editorSerial, locales.ProtocolSerial},
-	{editorMySQL, locales.ProtocolMySQL},
-	{editorPostgres, locales.ProtocolPostgres},
+	{editorDatabase, locales.ProtocolDatabase},
 	{editorTelnet, func() string { return "Telnet" }},
 	{editorADB, func() string { return "ADB" }},
 	{editorWSL, func() string { return "WSL" }},
@@ -129,6 +127,7 @@ type connEditor struct {
 
 	name, addr, port, notes string
 	dbName                  string
+	dbKind                  string // "mysql" or "postgres"
 	auth                    config.AuthKind
 	user                    string
 	password                string
@@ -385,7 +384,7 @@ func (ed *connEditor) problems() map[editorField]string {
 		ed.serialProblems(errs)
 		return errs
 	}
-	if ed.protocol == editorMySQL || ed.protocol == editorPostgres {
+	if ed.protocol == editorDatabase {
 		ed.databaseProblems(errs)
 		return errs
 	}
@@ -442,8 +441,8 @@ func (ed *connEditor) pageOf(f editorField) string {
 	switch ed.protocol {
 	case editorSerial:
 		return editorSerial
-	case editorMySQL, editorPostgres:
-		return ed.protocol
+	case editorDatabase:
+		return editorDatabase
 	case editorTelnet:
 		return editorTelnet
 	case editorADB:
@@ -497,7 +496,7 @@ func (a *App) saveEditor() {
 		a.saveObject(h, ed)
 	case editorSerial:
 		a.saveSerial(h, ed)
-	case editorMySQL, editorPostgres:
+	case editorDatabase:
 		a.saveDatabase(h, ed)
 	case editorTelnet:
 		a.saveTelnet(h, ed)
@@ -653,11 +652,17 @@ func (a *App) chooseProtocol(ed *connEditor, id string) {
 	}
 	// A serial port starts as a console's: 115200, 8 data bits, no parity,
 	// one stop bit.
-	if id == editorMySQL && isDefaultPort(ed.port, "22", "23", "3306", "5432", "6379", "3389", "5900") {
-		ed.port = "3306"
-	}
-	if id == editorPostgres && isDefaultPort(ed.port, "22", "23", "3306", "5432", "6379", "3389", "5900") {
-		ed.port = "5432"
+	if id == editorDatabase {
+		if ed.dbKind == "" {
+			ed.dbKind = config.ProtocolMySQL
+		}
+		if isDefaultPort(ed.port, "22", "23", "3306", "5432", "6379", "3389", "5900") {
+			if ed.dbKind == config.ProtocolPostgres {
+				ed.port = "5432"
+			} else {
+				ed.port = "3306"
+			}
+		}
 	}
 	if id == editorSerial {
 		if ed.serialPorts == nil {
@@ -734,10 +739,8 @@ func (a *App) editorView(c *ui.Context) {
 		main = widgets.NavPage{ID: editorObject, Hidden: true, Title: locales.EditorPageObject, View: func(c *ui.Context) { a.objectPage(c, ed, errs, input) }}
 	case editorSerial:
 		main = widgets.NavPage{ID: editorSerial, Hidden: true, Title: locales.EditorPageSerial, View: func(c *ui.Context) { a.serialPage(c, ed, errs, input) }}
-	case editorMySQL:
-		main = widgets.NavPage{ID: editorMySQL, Hidden: true, Title: locales.EditorPageMySQL, View: func(c *ui.Context) { a.databasePage(c, ed, errs, input) }}
-	case editorPostgres:
-		main = widgets.NavPage{ID: editorPostgres, Hidden: true, Title: locales.EditorPagePostgres, View: func(c *ui.Context) { a.databasePage(c, ed, errs, input) }}
+	case editorDatabase:
+		main = widgets.NavPage{ID: editorDatabase, Hidden: true, Title: locales.EditorPageDatabase, View: func(c *ui.Context) { a.databasePage(c, ed, errs, input) }}
 	case editorTelnet:
 		main = widgets.NavPage{ID: editorTelnet, Hidden: true, Title: locales.EditorPageTelnet, View: func(c *ui.Context) { a.telnetPage(c, ed, errs, input) }}
 	case editorADB:
@@ -755,7 +758,7 @@ func (a *App) editorView(c *ui.Context) {
 	// object storage is the same, though its shell would be a terminal;
 	// a desktop has no shell, proxy or tunnels either.
 	if ed.protocol != editorObject && ed.protocol != editorSerial &&
-		ed.protocol != editorMySQL && ed.protocol != editorPostgres &&
+		ed.protocol != editorDatabase &&
 		ed.protocol != editorTelnet && ed.protocol != editorADB &&
 		ed.protocol != editorRDP && ed.protocol != editorVNC && ed.protocol != editorWSL {
 		pages = append(pages,

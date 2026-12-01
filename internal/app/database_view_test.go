@@ -70,6 +70,8 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	s.databaseStateInit()
 	s.dbState.tables = []string{"orders", "users"}
 	s.dbState.loaded = true
+	s.dbState.views = []string{"active_users"}
+	s.dbState.collations, s.dbState.users = 12, 3
 	s.dbState.columns = []string{"id", "name"}
 	s.dbState.rows = [][]string{{"1", "alice"}, {"2", "bob"}}
 	s.dbState.message = "2 rows"
@@ -78,6 +80,15 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	p.tt = tt
 	tt.Frame()
 	saveShot(t, tt, "database-console-en.png")
+	st := &s.dbState
+	st.query, st.selFrom, st.selTo = "SELECT 1; SELECT 2;", 0, 9
+	if got := selectedSQL(st); got != "SELECT 1;" {
+		t.Errorf("selected SQL %q", got)
+	}
+	st.selFrom, st.selTo = 0, 0
+	if selectedSQL(st) != "" {
+		t.Error("an empty selection produced SQL")
+	}
 }
 
 // Editing a saved database opens the Database page, not SSH.

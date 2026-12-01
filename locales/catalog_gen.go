@@ -19036,6 +19036,76 @@ func (msgs Messages) DatabaseKindHint() string {
 	return Catalog.Format(msgs.locale, "databaseKindHint", nil)
 }
 
+// DatabaseRunSelection says "Run selection"
+// in the language the app shows.
+func DatabaseRunSelection() string { return In(i18n.Locale()).DatabaseRunSelection() }
+
+// DatabaseRunSelection says "Run selection"
+// in the language of msgs.
+func (msgs Messages) DatabaseRunSelection() string {
+	return Catalog.Format(msgs.locale, "databaseRunSelection", nil)
+}
+
+// DatabaseLoading says "Loading…"
+// in the language the app shows.
+func DatabaseLoading() string { return In(i18n.Locale()).DatabaseLoading() }
+
+// DatabaseLoading says "Loading…"
+// in the language of msgs.
+func (msgs Messages) DatabaseLoading() string {
+	return Catalog.Format(msgs.locale, "databaseLoading", nil)
+}
+
+// DatabaseDefault says "(default)"
+// in the language the app shows.
+func DatabaseDefault() string { return In(i18n.Locale()).DatabaseDefault() }
+
+// DatabaseDefault says "(default)"
+// in the language of msgs.
+func (msgs Messages) DatabaseDefault() string {
+	return Catalog.Format(msgs.locale, "databaseDefault", nil)
+}
+
+// DatabaseServerObjects says "Server objects"
+// in the language the app shows.
+func DatabaseServerObjects() string { return In(i18n.Locale()).DatabaseServerObjects() }
+
+// DatabaseServerObjects says "Server objects"
+// in the language of msgs.
+func (msgs Messages) DatabaseServerObjects() string {
+	return Catalog.Format(msgs.locale, "databaseServerObjects", nil)
+}
+
+// DatabaseCollations says "Collations"
+// in the language the app shows.
+func DatabaseCollations() string { return In(i18n.Locale()).DatabaseCollations() }
+
+// DatabaseCollations says "Collations"
+// in the language of msgs.
+func (msgs Messages) DatabaseCollations() string {
+	return Catalog.Format(msgs.locale, "databaseCollations", nil)
+}
+
+// DatabaseUsers says "Users"
+// in the language the app shows.
+func DatabaseUsers() string { return In(i18n.Locale()).DatabaseUsers() }
+
+// DatabaseUsers says "Users"
+// in the language of msgs.
+func (msgs Messages) DatabaseUsers() string {
+	return Catalog.Format(msgs.locale, "databaseUsers", nil)
+}
+
+// DatabaseViews says "Views"
+// in the language the app shows.
+func DatabaseViews() string { return In(i18n.Locale()).DatabaseViews() }
+
+// DatabaseViews says "Views"
+// in the language of msgs.
+func (msgs Messages) DatabaseViews() string {
+	return Catalog.Format(msgs.locale, "databaseViews", nil)
+}
+
 // FieldScreens says "Screens"
 // in the language the app shows.
 func FieldScreens() string { return In(i18n.Locale()).FieldScreens() }

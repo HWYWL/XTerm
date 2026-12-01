@@ -58,10 +58,11 @@ func (a *App) aiDatabaseTables(s *Session) string {
 	if !s.dbState.loaded {
 		a.dbLoadTables(s)
 	}
-	if len(s.dbState.tables) == 0 {
+	names := append(append([]string{}, s.dbState.tables...), s.dbState.views...)
+	if len(names) == 0 {
 		return "(no tables)"
 	}
-	return strings.Join(s.dbState.tables, "\n")
+	return strings.Join(names, "\n")
 }
 
 // aiDatabaseQuery runs sql if it is read-only, on a goroutine of its own,

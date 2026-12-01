@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/x509"
+	"database/sql"
 	"errors"
 	"io"
 	"net"
@@ -71,6 +72,11 @@ type Session struct {
 	redisInBytes  uint64
 	redisOutBytes uint64
 	redisNetAt    time.Time
+
+	// db is the database a MySQL or PostgreSQL host opens, and dbState
+	// the SQL console's query and last result (database_view.go).
+	db      *sql.DB
+	dbState databaseState
 
 	// object is the storage an object host shows, and objects the state
 	// of its file panel (object_session.go, objectpanel.go).
@@ -164,12 +170,13 @@ func (s *Session) isObject() bool { return s != nil && s.Host.IsObject() }
 // isSerial tells whether s is a device on a serial port, isTelnet a server
 // reached over Telnet and isADB a device reached over ADB: their terminal
 // is the connection itself (rawsession.go, adb_session.go).
-func (s *Session) isSerial() bool { return s != nil && s.Host.IsSerial() }
-func (s *Session) isTelnet() bool { return s != nil && s.Host.IsTelnet() }
-func (s *Session) isADB() bool    { return s != nil && s.Host.IsADB() }
-func (s *Session) isRDP() bool    { return s != nil && s.Host.IsRDP() }
-func (s *Session) isVNC() bool    { return s != nil && s.Host.IsVNC() }
-func (s *Session) isWSL() bool    { return s != nil && s.Host.IsWSL() }
+func (s *Session) isSerial() bool   { return s != nil && s.Host.IsSerial() }
+func (s *Session) isTelnet() bool   { return s != nil && s.Host.IsTelnet() }
+func (s *Session) isADB() bool      { return s != nil && s.Host.IsADB() }
+func (s *Session) isRDP() bool      { return s != nil && s.Host.IsRDP() }
+func (s *Session) isVNC() bool      { return s != nil && s.Host.IsVNC() }
+func (s *Session) isWSL() bool      { return s != nil && s.Host.IsWSL() }
+func (s *Session) isDatabase() bool { return s != nil && s.Host.IsDatabase() }
 
 // isDesktop tells whether s shows a desktop, RDP or VNC, rather than a
 // terminal (desktop.go).
@@ -182,7 +189,7 @@ func (s *Session) isRaw() bool { return s.isSerial() || s.isTelnet() }
 // isDirect tells whether s holds its connection of its own, a serial port,
 // a Telnet server or a device's ADB shell, rather than channels of an SSH
 // client: it has no server to monitor, no files, and no shell to follow.
-func (s *Session) isDirect() bool { return s.isRaw() || s.isADB() || s.isDesktop() }
+func (s *Session) isDirect() bool { return s.isRaw() || s.isADB() || s.isDesktop() || s.isDatabase() }
 
 // jumpedFrom tells whether a program of s's shell went to another host, as
 // ssh does from a jump host's menu: the terminal then shows a session the
@@ -232,6 +239,10 @@ func (a *App) connect(s *Session, secret string) {
 	}
 	if s.isObject() {
 		a.connectObject(s, secret)
+		return
+	}
+	if s.isDatabase() {
+		a.connectDatabase(s, secret)
 		return
 	}
 	if s.isSerial() {
@@ -562,6 +573,10 @@ func (s *Session) disconnect() {
 	if s.redisStats != nil {
 		s.redisStats.Close()
 		s.redisStats = nil
+	}
+	if s.db != nil {
+		s.db.Close()
+		s.db = nil
 	}
 	s.object = nil
 	if s.sftp != nil {

@@ -69,6 +69,9 @@ type Host struct {
 	VNC *VNCSettings `json:"vnc,omitempty"`
 	// WSL holds the distribution's fields when Protocol is ProtocolWSL.
 	WSL *WSLSettings `json:"wsl,omitempty"`
+	// Database holds the database to open when Protocol is ProtocolMySQL
+	// or ProtocolPostgres.
+	Database *DatabaseSettings `json:"database,omitempty"`
 
 	// Folder is the ID of the folder the host is in, "" for the top level.
 	Folder string `json:"folder,omitempty"`
@@ -156,6 +159,9 @@ func (h *Host) Title() string {
 	if h.Name != "" {
 		return h.Name
 	}
+	if h.IsDatabase() {
+		return h.AddrPort(h.DatabasePort())
+	}
 	if h.IsSerial() {
 		return h.SerialPort().Port
 	}
@@ -182,6 +188,9 @@ func (h *Host) Target() string {
 		}
 		return o.Bucket
 	}
+	if h.IsDatabase() {
+		return h.AddrPort(h.DatabasePort())
+	}
 	if h.IsSerial() {
 		return h.SerialPort().Port
 	}
@@ -190,6 +199,13 @@ func (h *Host) Target() string {
 	}
 	if h.IsTelnet() {
 		return h.AddrPort(23)
+	}
+	if h.IsDatabase() {
+		t := h.AddrPort(h.DatabasePort())
+		if name := h.DatabaseName(); name != "" {
+			t += "/" + name
+		}
+		return t
 	}
 	if h.IsWSL() {
 		c := h.WSLConfig()
@@ -275,6 +291,10 @@ func (h *Host) Clone() *Host {
 	if h.WSL != nil {
 		s := *h.WSL
 		c.WSL = &s
+	}
+	if h.Database != nil {
+		d := *h.Database
+		c.Database = &d
 	}
 	c.Tunnels = slices.Clone(h.Tunnels)
 	c.MonitorIfaces = slices.Clone(h.MonitorIfaces)

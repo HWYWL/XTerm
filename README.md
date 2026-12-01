@@ -26,7 +26,7 @@
 
 | 模块 | 它替你做的事 |
 |---|---|
-| **连接** | 主窗口里就有连接树，双击开会话；支持 SOCKS5 / HTTP 代理与跳板机（`ssh -J`，可多级，能检测环路），跳板机也可以单独一页来选。对象存储也能当主机连：阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 Kodo、AWS S3、Google Cloud、Azure Blob、MinIO、RustFS 和本地目录，连上就是它的文件管理器。串口（`COM3`、`/dev/ttyUSB0`）、Telnet 服务器、ADB 设备（USB 或局域网）、RDP 桌面和 VNC 桌面也是主机，连上就是终端或桌面。从 FinalShell、Xshell、SecureCRT、MobaXterm、`~/.ssh/config`、CSV/Excel 导入连接，也能把连接导出成 JSON。 |
+| **连接** | 主窗口里就有连接树，双击开会话；支持 SOCKS5 / HTTP 代理与跳板机（`ssh -J`，可多级，能检测环路），跳板机也可以单独一页来选。对象存储也能当主机连：阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 Kodo、AWS S3、Google Cloud、Azure Blob、MinIO、RustFS 和本地目录，连上就是它的文件管理器。串口（`COM3`、`/dev/ttyUSB0`）、Telnet 服务器、ADB 设备（USB 或局域网）、MySQL/PostgreSQL 数据库、RDP 桌面和 VNC 桌面也是主机，连上就是终端或桌面。从 FinalShell、Xshell、SecureCRT、MobaXterm、`~/.ssh/config`、CSV/Excel 导入连接，也能把连接导出成 JSON。 |
 | **终端** | Ghostty 的 libghostty-vt：分屏、查找、选中即复制、几百套配色、背景图片、连字、GBK/GB18030/Big5/Shift_JIS 等编码转换、可改的退格键与快捷键。 |
 | **文件** | SFTP 面板跟着终端的 `cd` 走；拖进来就上传，三个传输并行、可续、可打包 tar.gz；内置编辑器有语法高亮、查找替换、多光标、折叠，编码和换行符原样保存。 |
 | **监控** | 负载、CPU、内存、磁盘、网速与延迟两张曲线卡片，每 2 秒刷新；进程页可排序筛选，进程详情里一路显示**因果链**——从 init 到目标的每一层父进程与风险提示；网络页看谁在监听、谁连着、各自身份与归属地。 |
@@ -83,11 +83,21 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.6.1 <sub>最新</sub>
+### v0.6.2 <sub>最新</sub>
+
+- 新增 MySQL 和 PostgreSQL 主机类型，连上后就是 SQL 控制台。
+- 左侧浏览表，中间编辑 SQL，底部显示结果表格；支持多条语句和 AI 只读查询。
+- AI 助手可以列出表结构并执行只读 SQL，写操作仍在控制台里由用户运行。
+
+<details>
+<summary><b>v0.6.1</b></summary>
+
 
 - 新增 Windows arm64 和 Windows amd64/arm64 免安装包；macOS 分开构建 arm64/amd64。
 - 发布前强制检查六个平台的签名更新清单，避免更新检查 404。
 - 更新签名密钥已更换；0.6.0 安装的副本需要手动安装一次 0.6.1。
+
+</details>
 
 <details>
 <summary><b>v0.6.0</b></summary>

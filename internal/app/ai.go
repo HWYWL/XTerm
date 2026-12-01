@@ -169,7 +169,7 @@ func (a *App) aiClient() (*ai.Client, string) {
 // aiToolsEnabled says whether the assistant may use tools on the session:
 // it is connected, and the options allow commands.
 func (a *App) aiToolsEnabled(s *Session) bool {
-	return a.settings.AI.ExecTool() && s != nil && (s.client != nil || s.isADB())
+	return a.settings.AI.ExecTool() && s != nil && (s.client != nil || s.isADB() || s.isDatabase())
 }
 
 // aiAsk sends prompt as the next question of s's conversation.
@@ -310,6 +310,16 @@ func (a *App) aiNextCall(s *Session) {
 	call := st.callQueue[0]
 	st.callQueue = st.callQueue[1:]
 	switch call.Function.Name {
+	case "list_database_tables":
+		a.aiDatabaseTablesResult(s, call)
+	case "run_read_query":
+		sqlText := aiArgument(call, "sql")
+		if sqlText == "" {
+			a.aiToolResult(s, call, "SQL 为空。")
+			a.aiNextCall(s)
+			return
+		}
+		a.aiDatabaseQuery(s, call, sqlText)
 	case "exec_command":
 		cmd := aiArgument(call, "command")
 		if cmd == "" {
@@ -525,6 +535,9 @@ func (a *App) aiSystem(s *Session) string {
 			sys += "\n\n[终端当前屏幕内容]\n" + text
 		}
 	}
+	if s != nil && s.isDatabase() && cfg.ExecTool() {
+		sys += a.aiDatabaseSystem(s)
+	}
 	if s != nil && (s.client != nil || s.isADB()) && cfg.ExecTool() {
 		host := s.label()
 		sys += "\n\n[当前环境] 用户已通过 SSH 连接主机「" + host + "」。" +
@@ -558,6 +571,9 @@ func (a *App) aiTerminalText(s *Session) string {
 func (a *App) aiTools(s *Session) []ai.Tool {
 	if !a.aiToolsEnabled(s) {
 		return nil
+	}
+	if s.isDatabase() {
+		return a.aiDatabaseTools()
 	}
 	return []ai.Tool{
 		{Type: "function", Function: ai.ToolFunc{

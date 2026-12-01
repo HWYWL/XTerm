@@ -7534,21 +7534,21 @@ func (msgs Messages) RedisNoMeaning() string {
 	return Catalog.Format(msgs.locale, "redisNoMeaning", nil)
 }
 
-// ProtocolObject says "Object storage"
+// ProtocolObject says "Storage"
 // in the language the app shows.
 func ProtocolObject() string { return In(i18n.Locale()).ProtocolObject() }
 
-// ProtocolObject says "Object storage"
+// ProtocolObject says "Storage"
 // in the language of msgs.
 func (msgs Messages) ProtocolObject() string {
 	return Catalog.Format(msgs.locale, "protocolObject", nil)
 }
 
-// EditorPageObject says "Object storage"
+// EditorPageObject says "Storage"
 // in the language the app shows.
 func EditorPageObject() string { return In(i18n.Locale()).EditorPageObject() }
 
-// EditorPageObject says "Object storage"
+// EditorPageObject says "Storage"
 // in the language of msgs.
 func (msgs Messages) EditorPageObject() string {
 	return Catalog.Format(msgs.locale, "editorPageObject", nil)
@@ -7734,11 +7734,11 @@ func (msgs Messages) ErrObjectLocalRequired() string {
 	return Catalog.Format(msgs.locale, "errObjectLocalRequired", nil)
 }
 
-// ObjectNoPanel says "Object storage has no bottom panel"
+// ObjectNoPanel says "Storage has no bottom panel"
 // in the language the app shows.
 func ObjectNoPanel() string { return In(i18n.Locale()).ObjectNoPanel() }
 
-// ObjectNoPanel says "Object storage has no bottom panel"
+// ObjectNoPanel says "Storage has no bottom panel"
 // in the language of msgs.
 func (msgs Messages) ObjectNoPanel() string {
 	return Catalog.Format(msgs.locale, "objectNoPanel", nil)
@@ -18586,11 +18586,11 @@ func (msgs Messages) OptionTermEffectsNote() string {
 	return Catalog.Format(msgs.locale, "optionTermEffectsNote", nil)
 }
 
-// ProtocolObjectShort says "Object"
+// ProtocolObjectShort says "Storage"
 // in the language the app shows.
 func ProtocolObjectShort() string { return In(i18n.Locale()).ProtocolObjectShort() }
 
-// ProtocolObjectShort says "Object"
+// ProtocolObjectShort says "Storage"
 // in the language of msgs.
 func (msgs Messages) ProtocolObjectShort() string {
 	return Catalog.Format(msgs.locale, "protocolObjectShort", nil)
@@ -18824,6 +18824,156 @@ func FindRegex() string { return In(i18n.Locale()).FindRegex() }
 // in the language of msgs.
 func (msgs Messages) FindRegex() string {
 	return Catalog.Format(msgs.locale, "findRegex", nil)
+}
+
+// ProtocolMySQL says "MySQL"
+// in the language the app shows.
+func ProtocolMySQL() string { return In(i18n.Locale()).ProtocolMySQL() }
+
+// ProtocolMySQL says "MySQL"
+// in the language of msgs.
+func (msgs Messages) ProtocolMySQL() string {
+	return Catalog.Format(msgs.locale, "protocolMySQL", nil)
+}
+
+// ProtocolPostgres says "PostgreSQL"
+// in the language the app shows.
+func ProtocolPostgres() string { return In(i18n.Locale()).ProtocolPostgres() }
+
+// ProtocolPostgres says "PostgreSQL"
+// in the language of msgs.
+func (msgs Messages) ProtocolPostgres() string {
+	return Catalog.Format(msgs.locale, "protocolPostgres", nil)
+}
+
+// EditorPageMySQL says "MySQL"
+// in the language the app shows.
+func EditorPageMySQL() string { return In(i18n.Locale()).EditorPageMySQL() }
+
+// EditorPageMySQL says "MySQL"
+// in the language of msgs.
+func (msgs Messages) EditorPageMySQL() string {
+	return Catalog.Format(msgs.locale, "editorPageMySQL", nil)
+}
+
+// EditorPagePostgres says "PostgreSQL"
+// in the language the app shows.
+func EditorPagePostgres() string { return In(i18n.Locale()).EditorPagePostgres() }
+
+// EditorPagePostgres says "PostgreSQL"
+// in the language of msgs.
+func (msgs Messages) EditorPagePostgres() string {
+	return Catalog.Format(msgs.locale, "editorPagePostgres", nil)
+}
+
+// FieldDatabase says "Database"
+// in the language the app shows.
+func FieldDatabase() string { return In(i18n.Locale()).FieldDatabase() }
+
+// FieldDatabase says "Database"
+// in the language of msgs.
+func (msgs Messages) FieldDatabase() string {
+	return Catalog.Format(msgs.locale, "fieldDatabase", nil)
+}
+
+// DatabaseHostHint says "Host name or IP of the database server."
+// in the language the app shows.
+func DatabaseHostHint() string { return In(i18n.Locale()).DatabaseHostHint() }
+
+// DatabaseHostHint says "Host name or IP of the database server."
+// in the language of msgs.
+func (msgs Messages) DatabaseHostHint() string {
+	return Catalog.Format(msgs.locale, "databaseHostHint", nil)
+}
+
+// DatabaseNameHint says "The database to open; empty uses the server default."
+// in the language the app shows.
+func DatabaseNameHint() string { return In(i18n.Locale()).DatabaseNameHint() }
+
+// DatabaseNameHint says "The database to open; empty uses the server default."
+// in the language of msgs.
+func (msgs Messages) DatabaseNameHint() string {
+	return Catalog.Format(msgs.locale, "databaseNameHint", nil)
+}
+
+// DatabaseRun says "Run"
+// in the language the app shows.
+func DatabaseRun() string { return In(i18n.Locale()).DatabaseRun() }
+
+// DatabaseRun says "Run"
+// in the language of msgs.
+func (msgs Messages) DatabaseRun() string {
+	return Catalog.Format(msgs.locale, "databaseRun", nil)
+}
+
+// DatabaseTables says "Tables"
+// in the language the app shows.
+func DatabaseTables() string { return In(i18n.Locale()).DatabaseTables() }
+
+// DatabaseTables says "Tables"
+// in the language of msgs.
+func (msgs Messages) DatabaseTables() string {
+	return Catalog.Format(msgs.locale, "databaseTables", nil)
+}
+
+// DatabaseReload says "Reload"
+// in the language the app shows.
+func DatabaseReload() string { return In(i18n.Locale()).DatabaseReload() }
+
+// DatabaseReload says "Reload"
+// in the language of msgs.
+func (msgs Messages) DatabaseReload() string {
+	return Catalog.Format(msgs.locale, "databaseReload", nil)
+}
+
+// DatabaseNoTables says "No tables"
+// in the language the app shows.
+func DatabaseNoTables() string { return In(i18n.Locale()).DatabaseNoTables() }
+
+// DatabaseNoTables says "No tables"
+// in the language of msgs.
+func (msgs Messages) DatabaseNoTables() string {
+	return Catalog.Format(msgs.locale, "databaseNoTables", nil)
+}
+
+// DatabaseResult says "%d rows · %s"
+// in the language the app shows.
+func DatabaseResult() string { return In(i18n.Locale()).DatabaseResult() }
+
+// DatabaseResult says "%d rows · %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseResult() string {
+	return Catalog.Format(msgs.locale, "databaseResult", nil)
+}
+
+// DatabaseAffected says "%d rows affected"
+// in the language the app shows.
+func DatabaseAffected() string { return In(i18n.Locale()).DatabaseAffected() }
+
+// DatabaseAffected says "%d rows affected"
+// in the language of msgs.
+func (msgs Messages) DatabaseAffected() string {
+	return Catalog.Format(msgs.locale, "databaseAffected", nil)
+}
+
+// DatabaseDone says "Done"
+// in the language the app shows.
+func DatabaseDone() string { return In(i18n.Locale()).DatabaseDone() }
+
+// DatabaseDone says "Done"
+// in the language of msgs.
+func (msgs Messages) DatabaseDone() string {
+	return Catalog.Format(msgs.locale, "databaseDone", nil)
+}
+
+// DatabaseNoPanel says "A database has no bottom panel"
+// in the language the app shows.
+func DatabaseNoPanel() string { return In(i18n.Locale()).DatabaseNoPanel() }
+
+// DatabaseNoPanel says "A database has no bottom panel"
+// in the language of msgs.
+func (msgs Messages) DatabaseNoPanel() string {
+	return Catalog.Format(msgs.locale, "databaseNoPanel", nil)
 }
 
 // FieldScreens says "Screens"

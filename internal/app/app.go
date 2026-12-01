@@ -443,7 +443,9 @@ func (a *App) workspace(c *ui.Context) {
 			a.desktopFull(c, s)
 			return
 		}
-		if s := a.current(); s.isPanelTab() {
+		if s := a.current(); s.isDatabase() {
+			a.databaseArea(c, s)
+		} else if s.isPanelTab() {
 			a.panelArea(c, s)
 		} else {
 			a.terminalArea(c)
@@ -515,6 +517,12 @@ func (a *App) mainContent(c *ui.Context) {
 	// have not.
 	if s := a.current(); s.isRedis() || s.isRaw() || s.isDesktop() {
 		a.terminalArea(c)
+		return
+	}
+	// A database shows its SQL console and result grid: no terminal and no
+	// panel of the shell's tabs.
+	if s := a.current(); s.isDatabase() {
+		a.databaseArea(c, s)
 		return
 	}
 	// An object storage shows its files: it has no terminal to put them

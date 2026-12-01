@@ -9,7 +9,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   version:
@@ -82,6 +86,8 @@ jobs:
   publish:
     needs: [version, build, build-macos]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -108,6 +114,10 @@ jobs:
             \( -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*setup*.exe' \
                -o -name 'install.*' -o -name 'SHA256SUMS' -o -name 'update-*.json' -o -name '*.delta' \
                -o -name '*.dmg' \) -print0)
-          git tag -f "v$version"
-          git push origin "v$version"
-          gh release create "v$version" "${files[@]}" --title "$version" --notes-file release-notes.md
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::no release files were downloaded"
+            exit 1
+          fi
+          # gh creates the tag at this commit; a separate git push needs
+          # tag permissions that the workflow token may not have.
+          gh release create "v$version" "${files[@]}"             --target "$GITHUB_SHA" --title "v$version" --notes-file release-notes.md

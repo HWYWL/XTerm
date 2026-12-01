@@ -53,7 +53,7 @@
 | 系统 | 文件 |
 |---|---|
 | macOS（Apple 芯片 / Intel） | `xterm-<版本>-arm64.dmg` / `xterm-<版本>-amd64.dmg` |
-| Windows（x64） | `xterm-setup-<版本>-amd64.exe`，或免安装的 `.zip` |
+| Windows（x64 / ARM64） | `xterm-setup-<版本>-amd64.exe` / `xterm-setup-<版本>-arm64.exe`；免安装版是 `xterm-<版本>-windows-<架构>-portable.zip`，解压后直接运行 `XTerm.exe` |
 | Debian、Ubuntu（x64 / ARM64） | `xterm_<版本>_amd64.deb` / `xterm_<版本>_arm64.deb` |
 | 其他 Linux（x64 / ARM64） | `xterm-<版本>-linux-<架构>.tar.gz`，解压后 `sh install.sh` 装到 `~/.local` |
 

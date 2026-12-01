@@ -113,7 +113,7 @@ sh site/build.sh && python3 -m http.server -d _site
 
 1. 算版本号（`go run ./tools/release version`）：`CHANGELOG.md` 最新的一节，比上一个 `v*` tag 新的时候就是要发布的版本。这个版本已经打过 tag 时没有要发布的，workflow 到这里结束。这一节比上一个 tag 旧、有标题不是版本号、或者缺英文或中文部分时失败，这时什么都还没编译。
 2. 跑和 PR 一样的检查（`.github/workflows/ci.yml`：`go vet`、`go test -race`）。
-3. 编译 Windows amd64、Linux amd64/arm64 和 macOS universal：Windows 安装程序用 Ubuntu runner 上 apt 安装的 NSIS，Linux 交叉编译，macOS 在 macOS runner 上做 ad hoc 签名并生成 dmg。编译时设置 `MYGO_UPDATER_PRIVATE_KEY`，写出更新包、增量更新和 `update-*.json` 清单；版本号只在 runner 里写进 `mygo.json`，main 上的不改。
+3. 编译 Windows amd64/arm64、Linux amd64/arm64 和 macOS arm64/amd64，并为两个 Windows 架构各生成一个免安装 portable zip：Windows 安装程序和 portable zip 在 Ubuntu runner 上生成（NSIS、zip），Linux 交叉编译，macOS 在 macOS runner 上做 ad hoc 签名并生成 dmg。每个平台都会生成自己的 `update-*.json`，缺少签名密钥时构建直接失败，避免发布后更新检查 404。编译时设置 `MYGO_UPDATER_PRIVATE_KEY`，写出更新包、增量更新和 `update-*.json` 清单；版本号只在 runner 里写进 `mygo.json`，main 上的不改。
 4. 打 tag `v<版本>`，发布 GitHub Release，附上安装包、更新文件、`SHA256SUMS`、许可证和安装说明。发布说明来自 `CHANGELOG.md` 的这一节。
 
 也可以在 Actions 里手动运行 `release` workflow。`production` 分支不再参与发布，发布以 main 上的版本提交为准。

@@ -40,8 +40,37 @@ jobs:
   build:
     needs: version
     if: needs.version.outputs.version != ''
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin/arm64
+            os: macos-latest
+            mac: true
+            portable: false
+          - platform: darwin/amd64
+            os: macos-latest
+            mac: true
+            portable: false
+          - platform: windows/amd64
+            os: ubuntu-latest
+            mac: false
+            portable: true
+          - platform: windows/arm64
+            os: ubuntu-latest
+            mac: false
+            portable: true
+          - platform: linux/amd64
+            os: ubuntu-latest
+            mac: false
+            portable: false
+          - platform: linux/arm64
+            os: ubuntu-latest
+            mac: false
+            portable: false
+    runs-on: ${{ matrix.os }}
     env:
+      VERSION: ${{ needs.version.outputs.version }}
       MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -49,42 +78,40 @@ jobs:
         with:
           go-version: "1.27.3"
           cache: true
-      - name: Install NSIS
-        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Install packaging tools
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y nsis zip
       - name: Download native terminal library
         run: go run ./tools/natives
-      - name: Build Windows and Linux packages
-        run: go tool mygo build -platform linux/amd64,linux/arm64,windows/amd64 -o dist/release
+      - name: Build
+        shell: bash
+        run: |
+          if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
+            echo "::error::MYGO_UPDATER_PRIVATE_KEY is missing: an unsigned release would leave update checks at 404"
+            exit 1
+          fi
+          if [ "${{ matrix.mac }}" = "true" ]; then
+            go tool mygo build -platform "${{ matrix.platform }}" -sign - -skip-notarize -o dist/release
+          else
+            go tool mygo build -platform "${{ matrix.platform }}" -o dist/release
+          fi
+      - name: Make portable Windows archive
+        if: matrix.portable
+        shell: bash
+        run: |
+          platform="${{ matrix.platform }}"
+          dir="dist/release/${platform//\//-}"
+          name="xterm-${VERSION}-${platform//\//-}-portable.zip"
+          cd "$dir"
+          zip -q -r "../$name" XTerm.exe ghostty-vt.dll icon.png icon.svg .mygo-files
       - uses: actions/upload-artifact@v4
         with:
-          name: release-files
+          name: release-${{ strategy.job-index }}
           path: dist/release
           if-no-files-found: error
 
-  build-macos:
-    needs: version
-    if: needs.version.outputs.version != ''
-    runs-on: macos-latest
-    env:
-      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.27.3"
-          cache: true
-      - name: Download native terminal library
-        run: go run ./tools/natives
-      - name: Build macOS disk image
-        run: go tool mygo build -platform darwin/universal -sign - -skip-notarize -o dist/release-mac
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-macos
-          path: dist/release-mac
-          if-no-files-found: error
-
   publish:
-    needs: [version, build, build-macos]
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -92,18 +119,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.3"
           cache: true
       - uses: actions/download-artifact@v4
         with:
-          name: release-files
-          path: dist/release
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-macos
-          path: dist/release-mac
+          pattern: release-*
+          path: dist/artifacts
       - name: Release notes
         run: go run ./tools/release notes "${{ needs.version.outputs.version }}" > release-notes.md
       - name: Publish
@@ -122,15 +147,14 @@ jobs:
             fi
             seen[$base]=1
             cp "$f" "upload/$base"
-          done < <(find dist/release dist/release-mac -type f             \( -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*setup*.exe' \
-               -o -name 'install.*' -o -name 'update-*.json' -o -name '*.delta' \
-               -o -name '*.dmg' \) -print0)
+          done < <(find dist -type f \
+            \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.deb' -o -name '*.rpm' \
+               -o -name '*setup*.exe' -o -name 'install.*' -o -name 'update-*.json' \
+               -o -name '*.delta' -o -name '*.dmg' \) -print0)
           if [ ${#seen[@]} -eq 0 ]; then
             echo "::error::no release files were downloaded"
             exit 1
           fi
           (cd upload && sha256sum * > SHA256SUMS)
-          # gh creates the tag at this commit; shared files are deduplicated
-          # above, as gh refuses two assets with the same name.
           gh release create "v$version" upload/* \
             --target "$GITHUB_SHA" --title "v$version" --notes-file release-notes.md

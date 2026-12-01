@@ -864,3 +864,20 @@ func TestEncodingReachesServer(t *testing.T) {
 	s = connectFake(t, a, p, h)
 	p.until(t, "the UTF-8 greeting", func() bool { return strings.Contains(s.term().Text(), "é") })
 }
+
+// Editing an existing connection keeps its protocol: the other pills only
+// look disabled and chooseProtocol refuses them too.
+func TestEditProtocolLocked(t *testing.T) {
+	a, p := testApp(t)
+	h := &config.Host{ID: "ssh1", Name: "web", Addr: "192.0.2.1", User: "root", Auth: config.AuthPassword}
+	a.hosts.Add(h)
+	a.openEditor(h, WindowMain)
+	editorWindow(t, a, p)
+	if a.editor.protocol != editorSSH {
+		t.Fatalf("protocol %q", a.editor.protocol)
+	}
+	a.chooseProtocol(a.editor, editorRedis)
+	if a.editor.protocol != editorSSH || a.editor.nav.Page != editorSSH {
+		t.Fatalf("changed to %q / %q", a.editor.protocol, a.editor.nav.Page)
+	}
+}

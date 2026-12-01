@@ -597,6 +597,9 @@ func (a *App) protocolRow(c *ui.Context, ed *connEditor) {
 				supported := p.id == editorSSH || p.id == editorRedis || p.id == editorObject ||
 					p.id == editorSerial || p.id == editorDatabase || p.id == editorTelnet || p.id == editorADB ||
 					p.id == editorRDP || p.id == editorVNC || p.id == editorWSL
+				if ed.id != "" && p.id != ed.protocol {
+					supported = false
+				}
 				pill := ui.Row(c).Height(26).Padding(0, 10).Radius(11).
 					AlignItems(ui.Center).Justify(ui.Center)
 				if active {
@@ -638,6 +641,9 @@ func protocolTabName(p struct {
 // chooseProtocol shows the page of the protocol chosen, with the fields it
 // has: SSH's address and login, or Redis's mode, nodes and password.
 func (a *App) chooseProtocol(ed *connEditor, id string) {
+	if ed.id != "" && ed.protocol != id {
+		return // an existing host keeps the protocol it was saved with
+	}
 	if ed.protocol == id {
 		ed.nav.Page = id
 		return

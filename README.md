@@ -83,7 +83,14 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.6.0 <sub>最新</sub>
+### v0.6.1 <sub>最新</sub>
+
+- 新增 Windows arm64 和 Windows amd64/arm64 免安装包；macOS 分开构建 arm64/amd64。
+- 发布前强制检查六个平台的签名更新清单，避免更新检查 404。
+- 更新签名密钥已更换；0.6.0 安装的副本需要手动安装一次 0.6.1。
+
+<details>
+<summary><b>v0.6.0</b></summary>
 
 - SSH 主机显示发行版图标；标签条增加浅色/深色切换，终端跟随外观。
 - About 页重做：版本、构建、运行平台、项目和更新分区，本项目与 FinallyShell 分开链接。
@@ -93,6 +100,8 @@ XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本�
 - 终端支持 Ctrl+F 查找和正则模式；新增命令面板（Cmd/Ctrl+Shift+P）。
 - Redis 系统页可以浏览、查看、编辑和删除键。
 - CI 与发布 workflow 会在版本变更时自动构建 Windows、Linux 和 macOS 产物。
+
+</details>
 
 <details>
 <summary><b>v0.5.0</b></summary>

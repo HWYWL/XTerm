@@ -2,11 +2,11 @@
   "name": "XTerm",
   "identifier": "dev.xterm.app",
   "icon": "resources/icon.png",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },
   "updates": {
-    "publicKey": "J2NA8geL3A+YJWiwrnuDd9k2hX/SdpxAqJtS9BfD3OI=",
+    "publicKey": "AoeSR1ulbJvT2hCVDxLoWbG98/EgcLSrfi4GM+AaTk8=",
     "github": "HWYWL/XTerm"
   }
 }

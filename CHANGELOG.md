@@ -9,6 +9,20 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.6.1
+
+### English
+
+- Windows arm64 and portable Windows archives for amd64/arm64 are now built alongside Windows amd64, Linux amd64/arm64 and separate macOS arm64/amd64 packages.
+- Releases now require signed update manifests for every platform; publishing stops instead of leaving update checks at 404.
+- The updater signing key was rotated. Copies installed from 0.6.0 must download 0.6.1 manually once; later versions update normally.
+
+### 简体中文
+
+- 新增 Windows arm64，以及 Windows amd64/arm64 的免安装压缩包；macOS 改为 arm64/amd64 分开构建，Linux 保留 amd64/arm64。
+- 发布前必须为每个平台生成签名更新清单，缺少清单或签名密钥时停止发布，避免更新检查 404。
+- 更新签名密钥已更换；从 0.6.0 安装的副本需要手动下载一次 0.6.1，之后的版本可以正常自动更新。
+
 ## 0.6.0
 
 ### English

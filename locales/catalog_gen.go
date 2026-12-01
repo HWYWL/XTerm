@@ -18596,6 +18596,236 @@ func (msgs Messages) ProtocolObjectShort() string {
 	return Catalog.Format(msgs.locale, "protocolObjectShort", nil)
 }
 
+// RawNone says "None"
+// in the language the app shows.
+func RawNone() string { return In(i18n.Locale()).RawNone() }
+
+// RawNone says "None"
+// in the language of msgs.
+func (msgs Messages) RawNone() string {
+	return Catalog.Format(msgs.locale, "rawNone", nil)
+}
+
+// RawHex says "Hex"
+// in the language the app shows.
+func RawHex() string { return In(i18n.Locale()).RawHex() }
+
+// RawHex says "Hex"
+// in the language of msgs.
+func (msgs Messages) RawHex() string {
+	return Catalog.Format(msgs.locale, "rawHex", nil)
+}
+
+// RawLineEnd says "Line end"
+// in the language the app shows.
+func RawLineEnd() string { return In(i18n.Locale()).RawLineEnd() }
+
+// RawLineEnd says "Line end"
+// in the language of msgs.
+func (msgs Messages) RawLineEnd() string {
+	return Catalog.Format(msgs.locale, "rawLineEnd", nil)
+}
+
+// RawSaveLog says "Save log"
+// in the language the app shows.
+func RawSaveLog() string { return In(i18n.Locale()).RawSaveLog() }
+
+// RawSaveLog says "Save log"
+// in the language of msgs.
+func (msgs Messages) RawSaveLog() string {
+	return Catalog.Format(msgs.locale, "rawSaveLog", nil)
+}
+
+// RawHexInvalid says "Invalid hexadecimal input."
+// in the language the app shows.
+func RawHexInvalid() string { return In(i18n.Locale()).RawHexInvalid() }
+
+// RawHexInvalid says "Invalid hexadecimal input."
+// in the language of msgs.
+func (msgs Messages) RawHexInvalid() string {
+	return Catalog.Format(msgs.locale, "rawHexInvalid", nil)
+}
+
+// RawSaved says "Saved to %s"
+// in the language the app shows.
+func RawSaved() string { return In(i18n.Locale()).RawSaved() }
+
+// RawSaved says "Saved to %s"
+// in the language of msgs.
+func (msgs Messages) RawSaved() string {
+	return Catalog.Format(msgs.locale, "rawSaved", nil)
+}
+
+// TermEffectOff says "Off"
+// in the language the app shows.
+func TermEffectOff() string { return In(i18n.Locale()).TermEffectOff() }
+
+// TermEffectOff says "Off"
+// in the language of msgs.
+func (msgs Messages) TermEffectOff() string {
+	return Catalog.Format(msgs.locale, "termEffectOff", nil)
+}
+
+// TermEffectCRT says "CRT"
+// in the language the app shows.
+func TermEffectCRT() string { return In(i18n.Locale()).TermEffectCRT() }
+
+// TermEffectCRT says "CRT"
+// in the language of msgs.
+func (msgs Messages) TermEffectCRT() string {
+	return Catalog.Format(msgs.locale, "termEffectCRT", nil)
+}
+
+// TermEffectGlow says "Glow"
+// in the language the app shows.
+func TermEffectGlow() string { return In(i18n.Locale()).TermEffectGlow() }
+
+// TermEffectGlow says "Glow"
+// in the language of msgs.
+func (msgs Messages) TermEffectGlow() string {
+	return Catalog.Format(msgs.locale, "termEffectGlow", nil)
+}
+
+// TermEffectBoth says "CRT + glow"
+// in the language the app shows.
+func TermEffectBoth() string { return In(i18n.Locale()).TermEffectBoth() }
+
+// TermEffectBoth says "CRT + glow"
+// in the language of msgs.
+func (msgs Messages) TermEffectBoth() string {
+	return Catalog.Format(msgs.locale, "termEffectBoth", nil)
+}
+
+// TermEffectIntensity says "Intensity"
+// in the language the app shows.
+func TermEffectIntensity() string { return In(i18n.Locale()).TermEffectIntensity() }
+
+// TermEffectIntensity says "Intensity"
+// in the language of msgs.
+func (msgs Messages) TermEffectIntensity() string {
+	return Catalog.Format(msgs.locale, "termEffectIntensity", nil)
+}
+
+// CommandPalette says "Command palette"
+// in the language the app shows.
+func CommandPalette() string { return In(i18n.Locale()).CommandPalette() }
+
+// CommandPalette says "Command palette"
+// in the language of msgs.
+func (msgs Messages) CommandPalette() string {
+	return Catalog.Format(msgs.locale, "commandPalette", nil)
+}
+
+// CommandSearch says "Type an action or settings page"
+// in the language the app shows.
+func CommandSearch() string { return In(i18n.Locale()).CommandSearch() }
+
+// CommandSearch says "Type an action or settings page"
+// in the language of msgs.
+func (msgs Messages) CommandSearch() string {
+	return Catalog.Format(msgs.locale, "commandSearch", nil)
+}
+
+// CommandNoMatch says "No matching action"
+// in the language the app shows.
+func CommandNoMatch() string { return In(i18n.Locale()).CommandNoMatch() }
+
+// CommandNoMatch says "No matching action"
+// in the language of msgs.
+func (msgs Messages) CommandNoMatch() string {
+	return Catalog.Format(msgs.locale, "commandNoMatch", nil)
+}
+
+// RedisBrowseKeys says "Browse keys"
+// in the language the app shows.
+func RedisBrowseKeys() string { return In(i18n.Locale()).RedisBrowseKeys() }
+
+// RedisBrowseKeys says "Browse keys"
+// in the language of msgs.
+func (msgs Messages) RedisBrowseKeys() string {
+	return Catalog.Format(msgs.locale, "redisBrowseKeys", nil)
+}
+
+// RedisKeyPattern says "Key pattern"
+// in the language the app shows.
+func RedisKeyPattern() string { return In(i18n.Locale()).RedisKeyPattern() }
+
+// RedisKeyPattern says "Key pattern"
+// in the language of msgs.
+func (msgs Messages) RedisKeyPattern() string {
+	return Catalog.Format(msgs.locale, "redisKeyPattern", nil)
+}
+
+// RedisScan says "Scan"
+// in the language the app shows.
+func RedisScan() string { return In(i18n.Locale()).RedisScan() }
+
+// RedisScan says "Scan"
+// in the language of msgs.
+func (msgs Messages) RedisScan() string {
+	return Catalog.Format(msgs.locale, "redisScan", nil)
+}
+
+// RedisScanMore says "More"
+// in the language the app shows.
+func RedisScanMore() string { return In(i18n.Locale()).RedisScanMore() }
+
+// RedisScanMore says "More"
+// in the language of msgs.
+func (msgs Messages) RedisScanMore() string {
+	return Catalog.Format(msgs.locale, "redisScanMore", nil)
+}
+
+// RedisNoKeys says "No keys match."
+// in the language the app shows.
+func RedisNoKeys() string { return In(i18n.Locale()).RedisNoKeys() }
+
+// RedisNoKeys says "No keys match."
+// in the language of msgs.
+func (msgs Messages) RedisNoKeys() string {
+	return Catalog.Format(msgs.locale, "redisNoKeys", nil)
+}
+
+// RedisPickKey says "Choose a key to inspect it."
+// in the language the app shows.
+func RedisPickKey() string { return In(i18n.Locale()).RedisPickKey() }
+
+// RedisPickKey says "Choose a key to inspect it."
+// in the language of msgs.
+func (msgs Messages) RedisPickKey() string {
+	return Catalog.Format(msgs.locale, "redisPickKey", nil)
+}
+
+// RedisEditKey says "Edit"
+// in the language the app shows.
+func RedisEditKey() string { return In(i18n.Locale()).RedisEditKey() }
+
+// RedisEditKey says "Edit"
+// in the language of msgs.
+func (msgs Messages) RedisEditKey() string {
+	return Catalog.Format(msgs.locale, "redisEditKey", nil)
+}
+
+// RedisDeleteConfirm says "Click Delete again to remove this key."
+// in the language the app shows.
+func RedisDeleteConfirm() string { return In(i18n.Locale()).RedisDeleteConfirm() }
+
+// RedisDeleteConfirm says "Click Delete again to remove this key."
+// in the language of msgs.
+func (msgs Messages) RedisDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "redisDeleteConfirm", nil)
+}
+
+// FindRegex says "Regex"
+// in the language the app shows.
+func FindRegex() string { return In(i18n.Locale()).FindRegex() }
+
+// FindRegex says "Regex"
+// in the language of msgs.
+func (msgs Messages) FindRegex() string {
+	return Catalog.Format(msgs.locale, "findRegex", nil)
+}
+
 // FieldScreens says "Screens"
 // in the language the app shows.
 func FieldScreens() string { return In(i18n.Locale()).FieldScreens() }

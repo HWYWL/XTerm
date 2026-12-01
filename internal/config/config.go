@@ -201,8 +201,9 @@ type Settings struct {
 	TermTheme string `json:"termTheme,omitempty"`
 	// TermCRT draws the terminal through a CRT's scanlines and vignette,
 	// and TermGlow a soft glow around its bright text.
-	TermCRT  bool `json:"termCRT,omitempty"`
-	TermGlow bool `json:"termGlow,omitempty"`
+	TermCRT             bool `json:"termCRT,omitempty"`
+	TermGlow            bool `json:"termGlow,omitempty"`
+	TermEffectIntensity int  `json:"termEffectIntensity,omitempty"`
 	// TermBackground is the background image: the file name of the app's
 	// copy of it, in Dir(); "" for none.
 	TermBackground string `json:"termBackground,omitempty"`

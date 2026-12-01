@@ -673,12 +673,19 @@ func (a *App) swapPane(s *Session, d paneDir) {
 // bar; the focused one's takes the keyboard as the panes or the command
 // bar ask. A terminal of a session that is not connected takes no keys,
 // so its cursor does not blink: the connection is gone, not the output.
+func effectIntensity(n int) float32 {
+	if n <= 0 {
+		return 0.5
+	}
+	return float32(n) / 100
+}
+
 func (a *App) paneTerminal(c *ui.Context, s *Session, p *pane) {
 	if p == nil || p.term == nil {
 		return
 	}
 	view := terminal.View(c, p.term).Fill()
-	if fx := terminalEffect(a.settings.TermCRT, a.settings.TermGlow); fx != nil {
+	if fx := terminalEffect(a.settings.TermCRT, a.settings.TermGlow, effectIntensity(a.settings.TermEffectIntensity)); fx != nil {
 		view = view.Effect(fx)
 	}
 	focused := p == s.panes.focus && s.status == statusConnected

@@ -1,0 +1,113 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - mygo.json
+      - CHANGELOG.md
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+      - id: release
+        run: |
+          version="$(go run ./tools/release version 2>/dev/null || true)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$version" ] && git rev-parse "v$version" >/dev/null 2>&1; then
+            echo "v$version is already tagged; nothing to release"
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    env:
+      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+      - name: Install NSIS
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Download native terminal library
+        run: go run ./tools/natives
+      - name: Build Windows and Linux packages
+        run: go tool mygo build -platform linux/amd64,linux/arm64,windows/amd64 -o dist/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/release
+          if-no-files-found: error
+
+  build-macos:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: macos-latest
+    env:
+      MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+      - name: Download native terminal library
+        run: go run ./tools/natives
+      - name: Build macOS disk image
+        run: go tool mygo build -platform darwin/universal -sign - -skip-notarize -o dist/release-mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist/release-mac
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build, build-macos]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-macos
+          path: dist/release-mac
+      - name: Release notes
+        run: go run ./tools/release notes "${{ needs.version.outputs.version }}" > release-notes.md
+      - name: Publish
+        run: |
+          version="${{ needs.version.outputs.version }}"
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); done < <(find dist/release dist/release-mac -type f \
+            \( -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*setup*.exe' \
+               -o -name 'install.*' -o -name 'SHA256SUMS' -o -name 'update-*.json' -o -name '*.delta' \
+               -o -name '*.dmg' \) -print0)
+          git tag -f "v$version"
+          git push origin "v$version"
+          gh release create "v$version" "${files[@]}" --title "$version" --notes-file release-notes.md

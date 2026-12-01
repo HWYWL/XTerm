@@ -208,3 +208,19 @@ func TestFullScreen(t *testing.T) {
 		t.Errorf("left by the system: app %v", a.fullScreen.on)
 	}
 }
+
+// Regex mode matches a line at a time and counts the lines it matched.
+func TestFindBarRegex(t *testing.T) {
+	_, _, s, _, tt := findTerm(t)
+	p := s.pane()
+	p.find.open, p.find.regex, p.find.query = true, true, "n..dle"
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("1 of 3") {
+		t.Fatalf("no regex count; texts %q", tt.Texts())
+	}
+	if p.find.rxQuery != "n..dle" || len(p.find.rxLines) != 3 {
+		t.Errorf("regex %q, %d lines", p.find.rxQuery, len(p.find.rxLines))
+	}
+	saveShot(t, tt, "find-regex-en.png")
+}

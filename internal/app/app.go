@@ -166,6 +166,8 @@ type App struct {
 	// notices are toasts asked for between frames, as by a goroutine,
 	// which the next frame shows (paneview.go).
 	notices []string
+	// cmd is the quick launcher over the window (commandpalette.go).
+	cmd commandPalette
 	// moving is the pane whose grip is pressed, to drag it, and the last
 	// line of its screen, which the copy following the pointer shows
 	// (paneview.go): nil while none is.
@@ -231,6 +233,7 @@ type App struct {
 	// sections' fields (redispanel.go, redisdialog.go).
 	redisSection     string
 	redisSectionsDlg *redisSectionsDialog
+	redisKeysDlg     *redisKeysDialog
 
 	// The dialogs of the object panel (objectpanel.go).
 	objectPrompt    *objectPrompt
@@ -428,6 +431,8 @@ func (a *App) View(c *ui.Context) {
 		ui.Column(c).Grow(1).MinHeight(0).Children(func() { a.workspace(c) })
 	})
 	a.dialogs(c)
+	a.redisKeysDialogs(c)
+	a.commandPaletteView(c)
 }
 
 // workspace is the window's panes: the left column beside the main area,

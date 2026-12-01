@@ -2,9 +2,13 @@ package app
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -81,13 +85,47 @@ type rawConsole struct {
 	// focus has the input take the keyboard in the next frame: after a
 	// send, so that the next line can be typed at once.
 	focus bool
+	// hex reads the input as hexadecimal bytes; eol is what a line ends
+	// with when it is sent.
+	hex bool
+	eol rawEOL
+}
+
+// rawEOL is what the console bar adds after a line.
+type rawEOL uint8
+
+const (
+	rawCR rawEOL = iota
+	rawLF
+	rawCRLF
+	rawNoEOL
+)
+
+func rawEOLNames() (names []string, values []rawEOL) {
+	return []string{"CR", "LF", "CRLF", locales.RawNone()}, []rawEOL{rawCR, rawLF, rawCRLF, rawNoEOL}
+}
+
+func (e rawEOL) String() string {
+	switch e {
+	case rawLF:
+		return "\n"
+	case rawCRLF:
+		return "\r\n"
+	case rawNoEOL:
+		return ""
+	}
+	return "\r"
 }
 
 // rawConsole is s's console bar's state, made the first time it is asked
 // for.
 func (s *Session) rawConsole() *rawConsole {
 	if s.raw == nil {
-		s.raw = &rawConsole{}
+		eol := rawCR
+		if s != nil && s.Host != nil && s.Host.IsTelnet() {
+			eol = rawCRLF
+		}
+		s.raw = &rawConsole{eol: eol}
 	}
 	return s.raw
 }
@@ -459,7 +497,52 @@ func (a *App) rawBar(c *ui.Context, s *Session) {
 		if ui.Checkbox(c, &on, locales.RawTimestamps()).Changed() {
 			con.stamps.Store(on)
 		}
+		if ui.Checkbox(c, &con.hex, locales.RawHex()).Changed() {
+			// A hexadecimal line is bytes, not text: no line ending unless
+			// the user chose one.
+		}
+		names, values := rawEOLNames()
+		eol := names[slices.Index(values, con.eol)]
+		if ui.Select(c, &eol, names).Width(78).Label(locales.RawLineEnd()).Changed() {
+			con.eol = values[slices.Index(names, eol)]
+		}
+		if ui.Button(c, locales.RawSaveLog()).Disabled(!live).Clicked() {
+			a.rawSaveLog(s)
+		}
 	})
+}
+
+// parseHexLine reads bytes written as hexadecimal, with spaces, commas or
+// 0x prefixes allowed: AA 55 01, AA,55,01 and 0xAA 0x55 all work.
+func parseHexLine(s string) ([]byte, error) {
+	s = strings.NewReplacer("0x", "", "0X", "", " ", "", ",", "", "\t", "", "\n", "").Replace(s)
+	if len(s)%2 != 0 {
+		return nil, fmt.Errorf("odd hex digit")
+	}
+	return hex.DecodeString(s)
+}
+
+// rawSaveLog asks where to save the terminal's text, and writes it.
+func (a *App) rawSaveLog(s *Session) {
+	t := s.term()
+	if t == nil {
+		return
+	}
+	text := t.Text()
+	path, err := a.plat.SaveFile(WindowMain, locales.RawSaveLog(), "console.log", "log", []string{".log", ".txt"})
+	if err != nil || path == "" {
+		return
+	}
+	go func() {
+		err := os.WriteFile(path, []byte(text), 0o644)
+		a.post(func() {
+			if err != nil {
+				a.notify(err.Error())
+				return
+			}
+			a.notify(fmt.Sprintf(locales.RawSaved(), path))
+		})
+	}()
 }
 
 // rawSend writes the console bar's line to the device, and empties it: a
@@ -469,13 +552,21 @@ func (a *App) rawSend(s *Session, con *rawConsole) {
 	if p == nil || p.wire == nil {
 		return
 	}
-	line := con.input + "\r"
-	if s.Host != nil && s.Host.IsTelnet() {
-		line = con.input + "\r\n"
+	var data []byte
+	if con.hex {
+		b, err := parseHexLine(con.input)
+		if err != nil {
+			a.notify(locales.RawHexInvalid())
+			return
+		}
+		data = b
+	} else {
+		data = []byte(con.input)
 	}
+	data = append(data, []byte(con.eol.String())...)
 	con.input = ""
 	con.focus = true
-	if _, err := io.WriteString(p.wire, line); err != nil {
+	if _, err := p.wire.Write(data); err != nil {
 		a.notify(describeError(err))
 	}
 }

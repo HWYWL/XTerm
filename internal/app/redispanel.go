@@ -74,6 +74,9 @@ func (a *App) redisPanel(c *ui.Context, s *Session) {
 		redisOpsCard(c, s)
 		redisNetCard(c, s)
 		redisKeysCard(c, in)
+		if ui.Button(c, locales.RedisBrowseKeys()).Grow(1).Clicked() {
+			a.openRedisKeys(s)
+		}
 
 		if len(in.Sections) == 0 {
 			return

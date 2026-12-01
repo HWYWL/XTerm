@@ -3,6 +3,7 @@ package app
 import (
 	"sync"
 
+	"finallyshell/internal/config"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -18,6 +19,7 @@ package main
 
 var CRT float
 var Glow float
+var Intensity float
 
 func LayerEffect(pos vec2) vec4 {
 	c := layerSample(pos)
@@ -27,7 +29,7 @@ func LayerEffect(pos vec2) vec4 {
 		scan := 0.90 + 0.10 * cos(pos.y * 6.28318 / 3.0)
 		col = col * scan
 		d := uv - 0.5
-		col = col * (1.0 - 0.35 * dot(d, d) * CRT)
+		col = col * (1.0 - 0.35 * dot(d, d) * CRT * Intensity)
 	}
 	if Glow > 0.5 {
 		g := vec3(0.0, 0.0, 0.0)
@@ -37,7 +39,7 @@ func LayerEffect(pos vec2) vec4 {
 			s := layerSample(pos + vec2(cos(a), sin(a)) * 1.7)
 			g += s.rgb
 		}
-		col += g * 0.055 * Glow
+		col += g * 0.055 * Glow * Intensity
 	}
 	return vec4(clamp(col, 0.0, 1.0), c.a)
 }
@@ -48,8 +50,8 @@ var (
 	terminalFX     *shader.Shader
 )
 
-func terminalEffect(crt, glow bool) ui.Effect {
-	if !crt && !glow {
+func terminalEffect(crt, glow bool, intensity float32) ui.Effect {
+	if (!crt && !glow) || intensity <= 0 {
 		return nil
 	}
 	terminalFXOnce.Do(func() {
@@ -62,7 +64,7 @@ func terminalEffect(crt, glow bool) ui.Effect {
 		return nil
 	}
 	return terminalFX.Effect(shader.Options{
-		Uniforms:        map[string]any{"CRT": boolFloat(crt), "Glow": boolFloat(glow)},
+		Uniforms:        map[string]any{"CRT": boolFloat(crt), "Glow": boolFloat(glow), "Intensity": intensity},
 		MaxSampleOffset: ui.Point{X: 3, Y: 3},
 	})
 }
@@ -71,16 +73,48 @@ func terminalEffect(crt, glow bool) ui.Effect {
 func (a *App) terminalEffectsOption(c *ui.Context) {
 	ui.Column(c).Gap(8).Padding(16, 0, 0, 0).Children(func() {
 		ui.Text(c, locales.OptionsTerminalEffects()).Bold()
-		crt := a.settings.TermCRT
-		if ui.Checkbox(c, &crt, locales.OptionTermCRT()).Changed() {
-			a.changeSettings(func() { a.settings.TermCRT = crt })
+		preset := "off"
+		switch {
+		case a.settings.TermCRT && a.settings.TermGlow:
+			preset = "both"
+		case a.settings.TermCRT:
+			preset = "crt"
+		case a.settings.TermGlow:
+			preset = "glow"
 		}
-		glow := a.settings.TermGlow
-		if ui.Checkbox(c, &glow, locales.OptionTermGlow()).Changed() {
-			a.changeSettings(func() { a.settings.TermGlow = glow })
+		ui.RadioGroup(c, func() {
+			ui.Radio(c, &preset, "off", locales.TermEffectOff())
+			ui.Radio(c, &preset, "crt", locales.TermEffectCRT())
+			ui.Radio(c, &preset, "glow", locales.TermEffectGlow())
+			ui.Radio(c, &preset, "both", locales.TermEffectBoth())
+		}).Row().Gap(16).Label(locales.OptionsTerminalEffects())
+		if preset != effectPreset(a.settings) {
+			a.changeSettings(func() {
+				a.settings.TermCRT = preset == "crt" || preset == "both"
+				a.settings.TermGlow = preset == "glow" || preset == "both"
+			})
+		}
+		intensity := float64(a.settings.TermEffectIntensity)
+		if intensity <= 0 {
+			intensity = 50
+		}
+		if ui.Slider(c, &intensity, 10, 100).Width(220).Label(locales.TermEffectIntensity()).Changed() {
+			a.changeSettings(func() { a.settings.TermEffectIntensity = int(intensity) })
 		}
 		widgets.Muted(c, locales.OptionTermEffectsNote()).FontSize(12).PaddingStart(18)
 	})
+}
+
+func effectPreset(s config.Settings) string {
+	switch {
+	case s.TermCRT && s.TermGlow:
+		return "both"
+	case s.TermCRT:
+		return "crt"
+	case s.TermGlow:
+		return "glow"
+	}
+	return "off"
 }
 
 func boolFloat(on bool) float32 {

@@ -623,3 +623,26 @@ func TestTelnetMeterHeartbeat(t *testing.T) {
 		t.Errorf("the connection sent %d NOPs, the page %d", v.ST.NOPsSent, v.Beats)
 	}
 }
+
+func TestRawConsoleHexAndEOL(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want []byte
+		ok   bool
+	}{
+		{"41 42", []byte{0x41, 0x42}, true},
+		{"0x41,0x42", []byte{0x41, 0x42}, true},
+		{"A", nil, false},
+		{"zz", nil, false},
+	} {
+		got, err := parseHexLine(c.in)
+		if (err == nil) != c.ok || string(got) != string(c.want) {
+			t.Errorf("parseHexLine(%q) = %x, %v", c.in, got, err)
+		}
+	}
+	for eol, want := range map[rawEOL]string{rawCR: "\r", rawLF: "\n", rawCRLF: "\r\n", rawNoEOL: ""} {
+		if got := eol.String(); got != want {
+			t.Errorf("EOL %d = %q, want %q", eol, got, want)
+		}
+	}
+}

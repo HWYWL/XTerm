@@ -38,10 +38,10 @@ func TestTerminalEffects(t *testing.T) {
 	a.settings.TermCRT, a.settings.TermGlow = true, true
 	tt.Frame()
 	saveShot(t, tt, "terminal-effects-on-en.png")
-	if terminalEffect(false, false) != nil {
+	if terminalEffect(false, false, 0.5) != nil {
 		t.Error("an effect with both switches off")
 	}
-	if terminalEffect(true, false) == nil || terminalEffect(false, true) == nil {
+	if terminalEffect(true, false, 0.5) == nil || terminalEffect(false, true, 0.5) == nil {
 		t.Error("a switched-on effect did not compile")
 	}
 }

@@ -513,6 +513,23 @@ func (a *App) keyOptions(o *terminal.Options) {
 
 // shortcuts takes the window's keys, which come before the terminal's.
 func (a *App) shortcuts(c *ui.Context) {
+	if commandPaletteShortcut(c) {
+		a.cmd.open = !a.cmd.open
+		a.cmd.query = ""
+		return
+	}
+	// Ctrl+F is the console's find key here, as in editors: the configured
+	// shortcut stays Ctrl+Shift+F for shells, which use Ctrl+F themselves.
+	if c.Shortcut(ui.Ctrl, ui.KeyF) && !a.cmd.open {
+		if s := a.current(); s != nil && s.term() != nil && !s.isRedis() {
+			a.openFind()
+			return
+		}
+	}
+	if a.cmd.open && c.Shortcut(0, ui.KeyEscape) {
+		a.cmd.open = false
+		return
+	}
 	pressed := func(id shortcutID) bool {
 		k := a.shortcut(id)
 		return !k.none() && c.Shortcut(k.Mods, k.Key)

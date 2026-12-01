@@ -83,13 +83,27 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.5.0 <sub>最新</sub>
+### v0.6.0 <sub>最新</sub>
+
+- SSH 主机显示发行版图标；标签条增加浅色/深色切换，终端跟随外观。
+- About 页重做：版本、构建、运行平台、项目和更新分区，本项目与 FinallyShell 分开链接。
+- 新建连接改用分段式协议选择器；Redis 图标改为单色无文字版。
+- 串口和 WSL 刷新按钮带扫描动画；ADB 设备提示不再被裁切。
+- 终端增加 CRT/柔光预设和强度；串口/Telnet 控制台支持 HEX、行尾选择和保存日志。
+- 终端支持 Ctrl+F 查找和正则模式；新增命令面板（Cmd/Ctrl+Shift+P）。
+- Redis 系统页可以浏览、查看、编辑和删除键。
+- CI 与发布 workflow 会在版本变更时自动构建 Windows、Linux 和 macOS 产物。
+
+<details>
+<summary><b>v0.5.0</b></summary>
 
 - RDP 和 VNC 改用移植的 motty 客户端栈：RDP 支持 GFX/RemoteFX/ClearCodec、NLA/TLS、扩展键和长按；VNC 支持 ZRLE/Hextile/RRE/Raw、RSA-AES 和 Apple 认证。
 - 桌面全屏是系统整屏，带悬浮控制条和宽桌面自动分屏；RDP 桌面大小改成 1280×720 到 3840×2160 的下拉，默认 1920×1080。
 - 文本剪贴板双向同步，RDP 文件可以直接复制粘贴到远端资源管理器。
 - 新增 WSL 连接类型，并复用 SSH 的 CPU、内存、磁盘、流量和进程监控。
 - 密码框有小眼睛；RDP/VNC 的系统页增加帧率、流量、延迟等仪表与曲线。
+
+</details>
 
 <details>
 <summary><b>v0.4.0</b></summary>

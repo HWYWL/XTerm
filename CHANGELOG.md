@@ -9,6 +9,34 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.6.0
+
+### English
+
+- SSH hosts now show the distribution's own icon, and the tab row gains a light/dark switch that the terminal follows.
+- Options › About is rebuilt with product, version, build, platform, project links and updates; this project and FinallyShell are linked separately.
+- The connection editor uses a segmented protocol picker, with a monochrome Redis mark.
+- Serial and WSL refresh buttons show a spinner, and the ADB device hint is no longer clipped.
+- Terminals can use CRT scanlines/vignette and text glow presets, with an intensity control; the old text-highlight rules are off and say why.
+- Serial/Telnet consoles can send hexadecimal bytes, choose CR/LF/CRLF/no line ending, and save the log.
+- Ctrl+F opens terminal find for SSH, serial, Telnet, ADB and WSL; the find bar adds a regex mode.
+- A command palette (Cmd/Ctrl+Shift+P) searches common actions and every options page.
+- Redis's System page browses keys with SCAN, inspects values by type, edits strings and deletes keys.
+- CI and release workflows build Windows, Linux and macOS artifacts when the version in the changelog changes.
+
+### 简体中文
+
+- SSH 主机显示发行版自己的图标；标签条增加浅色/深色切换，终端跟随外观。
+- 重做“选项 › 关于”：产品、版本、构建、平台、项目链接和更新分区；本项目与 FinallyShell 分开链接。
+- 新建连接改成单行分段协议选择器，Redis 图标改为单色无文字版本。
+- 串口和 WSL 刷新按钮增加扫描动画，ADB 设备输入框提示不再被裁切。
+- 终端增加 CRT 扫描线/暗角和文字柔光预设，可调强度；原有文本高亮规则全部关闭并说明原因。
+- 串口/Telnet 控制台支持十六进制发送、CR/LF/CRLF/无行尾，以及保存日志。
+- SSH、串口、Telnet、ADB、WSL 终端支持 Ctrl+F 查找，查找栏增加正则模式。
+- 命令面板（Cmd/Ctrl+Shift+P）可以搜索常用动作和所有设置页。
+- Redis 系统页增加键浏览：SCAN、按类型查看、编辑 string、删除键。
+- 版本号变化时，CI 和发布 workflow 自动构建 Windows、Linux 和 macOS 产物。
+
 ## 0.5.0
 
 ### English

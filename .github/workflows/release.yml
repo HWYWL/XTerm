@@ -109,15 +109,28 @@ jobs:
       - name: Publish
         run: |
           version="${{ needs.version.outputs.version }}"
-          files=()
-          while IFS= read -r -d '' f; do files+=("$f"); done < <(find dist/release dist/release-mac -type f \
-            \( -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*setup*.exe' \
-               -o -name 'install.*' -o -name 'SHA256SUMS' -o -name 'update-*.json' -o -name '*.delta' \
+          rm -rf upload && mkdir upload
+          declare -A seen
+          while IFS= read -r -d '' f; do
+            base="$(basename "$f")"
+            if [ -n "${seen[$base]:-}" ]; then
+              if ! cmp -s "$f" "upload/$base"; then
+                echo "::error::two different files share the name $base"
+                exit 1
+              fi
+              continue
+            fi
+            seen[$base]=1
+            cp "$f" "upload/$base"
+          done < <(find dist/release dist/release-mac -type f             \( -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*setup*.exe' \
+               -o -name 'install.*' -o -name 'update-*.json' -o -name '*.delta' \
                -o -name '*.dmg' \) -print0)
-          if [ ${#files[@]} -eq 0 ]; then
+          if [ ${#seen[@]} -eq 0 ]; then
             echo "::error::no release files were downloaded"
             exit 1
           fi
-          # gh creates the tag at this commit; a separate git push needs
-          # tag permissions that the workflow token may not have.
-          gh release create "v$version" "${files[@]}"             --target "$GITHUB_SHA" --title "v$version" --notes-file release-notes.md
+          (cd upload && sha256sum * > SHA256SUMS)
+          # gh creates the tag at this commit; shared files are deduplicated
+          # above, as gh refuses two assets with the same name.
+          gh release create "v$version" upload/* \
+            --target "$GITHUB_SHA" --title "v$version" --notes-file release-notes.md

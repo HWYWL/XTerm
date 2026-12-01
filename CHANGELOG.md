@@ -23,7 +23,7 @@ here; see [发布](docs/zh-CN/development.md#发布).
 - A command palette (Cmd/Ctrl+Shift+P) searches common actions and every options page.
 - Redis's System page browses keys with SCAN, inspects values by type, edits strings and deletes keys.
 - CI and release workflows build Windows, Linux and macOS artifacts when the version in the changelog changes.
-- Releases publish through GitHub's release command, which creates the tag at the built commit.
+- Releases publish through GitHub's release command, which creates the tag at the built commit; shared files are deduplicated before upload.
 
 ### 简体中文
 
@@ -37,7 +37,7 @@ here; see [发布](docs/zh-CN/development.md#发布).
 - 命令面板（Cmd/Ctrl+Shift+P）可以搜索常用动作和所有设置页。
 - Redis 系统页增加键浏览：SCAN、按类型查看、编辑 string、删除键。
 - 版本号变化时，CI 和发布 workflow 自动构建 Windows、Linux 和 macOS 产物。
-- 发布改为由 GitHub release 命令在构建提交上创建 tag，不再单独推送 tag。
+- 发布改为由 GitHub release 命令在构建提交上创建 tag，不再单独推送 tag；同名共享文件会先去重。
 
 ## 0.5.0
 

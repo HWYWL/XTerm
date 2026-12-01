@@ -3,6 +3,7 @@ package app
 import (
 	"finallyshell/internal/config"
 	"finallyshell/internal/icons"
+	"finallyshell/internal/osdetect"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -40,7 +41,10 @@ func hostBrand(h *config.Host) (name string, tint ui.Color) {
 	case h.IsRedis():
 		return "redis", ui.RGBA(255, 68, 56, 1)
 	case h.Protocol == "" || h.Protocol == config.ProtocolSSH:
-		return "linux", ui.Color{} // the distribution every host of the app's starts as
+		if brand := osdetect.Brand(osdetect.System(h.System)); brand != "" {
+			return brand, ui.Color{}
+		}
+		return "linux", ui.Color{} // the default when the system is not known
 	}
 	return "", ui.Color{}
 }

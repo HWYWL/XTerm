@@ -396,8 +396,8 @@ const (
 	DefaultTermFontSize   = 13.5
 	// The color scheme when the settings choose none, one for the window's
 	// light appearance and one for its dark.
-	DefaultTermTheme         = "Electron Highlighter Day"
-	DefaultTermThemeDark     = "Abernathy"
+	DefaultTermTheme         = "Sequoia Retro Light"
+	DefaultTermThemeDark     = "Sequoia Retro Dark"
 	DefaultBackgroundOpacity = 30
 )
 

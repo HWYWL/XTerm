@@ -58,7 +58,10 @@ func TestMonitorOnRight(t *testing.T) {
 	if !a.monitorOnRight() || config.LoadSettings().MonitorSide != config.PanelRight {
 		t.Fatalf("side %q, saved %q", a.monitorSide, config.LoadSettings().MonitorSide)
 	}
-	left := winW - a.rightWidth
+	left := winW - a.sideWidth
+	if a.rightWidth != a.sideWidth {
+		t.Errorf("right column %v wide, left %v", a.rightWidth, a.sideWidth)
+	}
 	if r := find(t, tt, webIP); r.X < left || r.Y > 40+2*cardGap {
 		t.Errorf("monitor at %+v; the column starts at %v", r, left)
 	}
@@ -66,10 +69,13 @@ func TestMonitorOnRight(t *testing.T) {
 	if r := find(t, tt, locales.DiskPath()); r.X < left {
 		t.Errorf("disks at %+v", r)
 	}
-	// The session list takes the left column: its page is the one shown.
-	listY := find(t, tt, "db-1").Y
-	if r := find(t, tt, "db-1"); r.X > a.sideWidth || r.Y > 120 {
-		t.Errorf("db-1 at %+v", r)
+	// The connections take the left column: that is the page to pick a
+	// host from now that the monitor has left it.
+	if a.left.page != leftConnections {
+		t.Errorf("left page %d, want the connections", a.left.page)
+	}
+	if r := find(t, tt, locales.NewConnection()); r.X > a.sideWidth {
+		t.Errorf("New connection at %+v", r)
 	}
 	// The terminal over the panel, left of the column.
 	if r := find(t, tt, locales.TabFiles()); r.X > left || r.Y < 300 {
@@ -109,16 +115,14 @@ func TestMonitorOnRight(t *testing.T) {
 	if a.monitorPct != pct {
 		t.Errorf("monitorPct %v, was %v", a.monitorPct, pct)
 	}
-	a.setLeftPage(leftSystem)
-	tt.Frame()
+	if a.left.page != leftSystem {
+		t.Errorf("left page %d after moving the monitor back, want the system", a.left.page)
+	}
 	if r := find(t, tt, webIP); r.X > a.sideWidth {
 		t.Errorf("monitor back at %+v", r)
 	}
 	a.setLeftPage(leftSessions)
 	tt.Frame()
-	if r := find(t, tt, "db-1"); r.Y != listY {
-		t.Errorf("db-1 back at %+v, was at y %v", r, listY)
-	}
 	if cols, rows := web.term().Size(); cols != cols0 || rows != rows0 {
 		t.Errorf("terminal %dx%d back, %dx%d before", cols, rows, cols0, rows0)
 	}
@@ -221,8 +225,10 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 		t.Errorf("hidden %v, tab %d", a.bottomHidden, a.bottomTab)
 	}
 
-	// The panel back to the bottom: the monitor fills the column.
+	// The panel back to the bottom: the monitor alone fills the column,
+	// at the left column's width.
 	a.setPanelOnRight(false)
+	left = winW - a.sideWidth
 	tt.Frame()
 	if r := find(t, tt, locales.TabFiles()); r.X > left {
 		t.Errorf("Files tab at %+v", r)
@@ -263,5 +269,30 @@ func TestMonitorRightMenuShots(t *testing.T) {
 			tt.Frame()
 			saveShot(t, tt, "monitor-right-menu-"+lang+".png")
 		})
+	}
+}
+
+// Connecting while the monitor is on the right keeps the connections
+// page: there is no system page on the left to jump to. With the monitor
+// back on the left, connecting shows its page, as before.
+func TestConnectKeepsConnectionsWithMonitorOnRight(t *testing.T) {
+	a, _, _, _, _ := panelApp(t)
+	a.setMonitorOnRight(true)
+	if a.left.page != leftConnections {
+		t.Fatalf("moving the monitor right left page %d", a.left.page)
+	}
+	a.showMonitorOfConnection()
+	if a.left.page != leftConnections {
+		t.Errorf("connect moved the left page to %d", a.left.page)
+	}
+
+	a.setMonitorOnRight(false)
+	if a.left.page != leftSystem {
+		t.Fatalf("moving the monitor back left page %d", a.left.page)
+	}
+	a.setLeftPage(leftConnections)
+	a.showMonitorOfConnection()
+	if a.left.page != leftSystem {
+		t.Errorf("connect with the monitor on the left left page %d", a.left.page)
 	}
 }

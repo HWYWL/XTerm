@@ -215,7 +215,10 @@ func (a *App) leftTabBar(c *ui.Context) {
 // connects from the connections, the page the left column opens on: the
 // monitor is what one wants to see next.
 func (a *App) showMonitorOfConnection() {
-	if a.left.page == leftConnections {
+	// With the monitor on the right, its page is not in the left column:
+	// stay on the connections the user just picked a host from rather than
+	// jumping to the session list.
+	if a.left.page == leftConnections && !a.monitorOnRight() {
 		a.setLeftPage(leftSystem)
 	}
 }

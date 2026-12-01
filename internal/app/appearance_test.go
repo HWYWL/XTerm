@@ -138,8 +138,11 @@ func TestTerminalOptionsFromSettings(t *testing.T) {
 	if opts.Font.Family != config.DefaultTermFontFamily || opts.Font.Size != config.DefaultTermFontSize || opts.Font.Weight != 0 || opts.Font.LineHeight != 0 || len(opts.Font.Features) != 0 {
 		t.Errorf("default font %+v", opts.Font)
 	}
-	if opts.Theme == nil || opts.Theme.Background != mustTheme(t, "Tomorrow Night").Background || opts.DarkTheme != opts.Theme {
-		t.Errorf("default theme %+v", opts.Theme)
+	if opts.Theme == nil || opts.Theme.Background != mustTheme(t, config.DefaultTermTheme).Background {
+		t.Errorf("default light theme %+v", opts.Theme)
+	}
+	if opts.DarkTheme == nil || opts.DarkTheme.Background != mustTheme(t, config.DefaultTermThemeDark).Background {
+		t.Errorf("default dark theme %+v", opts.DarkTheme)
 	}
 	if !opts.Transparent {
 		t.Error("the terminal draws its background over the app's")
@@ -152,14 +155,15 @@ func TestTerminalOptionsFromSettings(t *testing.T) {
 	})
 	opts = a.terminalOptions(h)
 	want := terminal.Font{Family: "Fira Code", Size: 16, Weight: 500, LineHeight: 1.25, Features: []string{"-calt", "-liga"}}
-	if !sameFont(opts.Font, want) || opts.Theme.Background != mustTheme(t, "Dracula").Background {
-		t.Errorf("font %+v, theme %+v", opts.Font, opts.Theme)
+	if !sameFont(opts.Font, want) || opts.Theme.Background != mustTheme(t, config.DefaultTermTheme).Background ||
+		opts.DarkTheme.Background != mustTheme(t, "Dracula").Background {
+		t.Errorf("font %+v, themes %+v, %+v", opts.Font, opts.Theme, opts.DarkTheme)
 	}
 
 	// A new run makes the same terminals.
 	b := New(p)
-	if got := b.terminalOptions(h); !sameFont(got.Font, want) || got.Theme.Background != opts.Theme.Background {
-		t.Errorf("read back %+v, %+v", got.Font, got.Theme)
+	if got := b.terminalOptions(h); !sameFont(got.Font, want) || got.Theme.Background != opts.Theme.Background || got.DarkTheme.Background != opts.DarkTheme.Background {
+		t.Errorf("read back %+v, %+v, %+v", got.Font, got.Theme, got.DarkTheme)
 	}
 
 	// A theme that is gone, as a file of the user's deleted, is the
@@ -214,8 +218,8 @@ func TestLookAppliesToOpenTerminals(t *testing.T) {
 	})
 	_, cellH := conn.told()
 
-	a.changeTerminalSettings(func() { a.settings.TermFontSize, a.settings.TermTheme = 24, "Dracula" })
-	dracula := mustTheme(t, "Dracula").Background
+	a.changeTerminalSettings(func() { a.settings.TermFontSize, a.settings.TermTheme = 24, "Atom One Light" })
+	dracula := mustTheme(t, "Atom One Light").Background
 	until(t, tt, "the new look", func() bool {
 		bg, h := conn.told()
 		return bg == dracula && h > cellH
@@ -348,8 +352,10 @@ func TestColorsPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.settings.TermTheme != "Dracula" || config.LoadSettings().TermTheme != "Dracula" || a.termTheme.Background != mustTheme(t, "Dracula").Background {
-		t.Fatalf("chose %q, theme %+v", a.settings.TermTheme, a.termTheme)
+	if a.settings.TermTheme != "Dracula" || config.LoadSettings().TermTheme != "Dracula" ||
+		a.termTheme.Background != mustTheme(t, config.DefaultTermTheme).Background ||
+		a.termThemeDark.Background != mustTheme(t, "Dracula").Background {
+		t.Fatalf("chose %q, themes %+v, %+v", a.settings.TermTheme, a.termTheme, a.termThemeDark)
 	}
 	saveShot(t, tt, "options-colors-search-en.png")
 
@@ -604,4 +610,71 @@ func TestBackgroundImageErrors(t *testing.T) {
 	if cs := copies(t); len(cs) != 1 {
 		t.Errorf("copies %v", cs)
 	}
+}
+
+// With no theme chosen, the terminal follows the window's appearance:
+// Sequoia Retro Light and Sequoia Retro Dark.
+func TestDefaultTerminalThemesFollowAppearance(t *testing.T) {
+	a, _ := testApp(t)
+	a.dark = false
+	if got, want := a.termColors().Background, mustTheme(t, "Sequoia Retro Light").Background; got != want {
+		t.Errorf("light terminal background %v, want %v", got, want)
+	}
+	a.dark = true
+	if got, want := a.termColors().Background, mustTheme(t, "Sequoia Retro Dark").Background; got != want {
+		t.Errorf("dark terminal background %v, want %v", got, want)
+	}
+}
+
+func TestTerminalBackgroundFollowsAppearance(t *testing.T) {
+	a, p := testApp(t)
+	tt := ui.NewTester(a.View, 1280, 820)
+	p.tt = tt
+	s := demoSession(a, "web", "web.example")
+	done := make(chan struct{})
+	term, err := terminal.New(terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termThemeDark})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { term.Close(); close(done) })
+	s.setTerm(term)
+	a.active = len(a.sessions) - 1
+	tt.Frame()
+	tt.SetDark(false)
+	tt.Frame()
+	light := terminalDominantColor(tt)
+	tt.SetDark(true)
+	tt.Frame()
+	dark := terminalDominantColor(tt)
+	if light == dark {
+		t.Fatalf("terminal background %v in both appearances", light)
+	}
+	if want := mustTheme(t, "Sequoia Retro Light").Background; ui.RGBA(light.R, light.G, light.B, 255) != want {
+		t.Errorf("light terminal background %v, want %v", light, want)
+	}
+	if want := mustTheme(t, "Sequoia Retro Dark").Background; ui.RGBA(dark.R, dark.G, dark.B, 255) != want {
+		t.Errorf("dark terminal background %v, want %v", dark, want)
+	}
+}
+
+// terminalDominantColor is the color most of the terminal's blank area
+// has, which is its background whatever the prompt wrote in it.
+func terminalDominantColor(tt *ui.Tester) color.RGBA {
+	counts := map[color.RGBA]int{}
+	b := tt.Image().Bounds()
+	for y := 100; y < 500; y += 10 {
+		for x := 300; x < 950; x += 10 {
+			if x < b.Max.X && y < b.Max.Y {
+				counts[tt.Image().RGBAAt(x, y)]++
+			}
+		}
+	}
+	var best color.RGBA
+	n := 0
+	for c, k := range counts {
+		if k > n {
+			best, n = c, k
+		}
+	}
+	return best
 }

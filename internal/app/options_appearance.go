@@ -38,3 +38,13 @@ func (a *App) setAppearance(ap config.Appearance) {
 		}
 	})
 }
+
+// toggleAppearance switches the app between its light and dark look, as
+// the button before Options does.
+func (a *App) toggleAppearance() {
+	if a.dark {
+		a.setAppearance(config.AppearanceLight)
+		return
+	}
+	a.setAppearance(config.AppearanceDark)
+}

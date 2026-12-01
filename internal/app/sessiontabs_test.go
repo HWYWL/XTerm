@@ -2,6 +2,8 @@ package app
 
 import (
 	"fmt"
+
+	"finallyshell/internal/config"
 	"slices"
 	"testing"
 
@@ -206,5 +208,38 @@ func TestSessionTabsScrollSideways(t *testing.T) {
 	}
 	if moved, _ := tabBox(t, tt, names[0]); moved.X >= first.X {
 		t.Errorf("the first tab stayed at %v, from %v", moved.X, first.X)
+	}
+}
+
+// The button before Options switches the app between its light and dark
+// look, and keeps the choice in the appearance setting.
+func TestSessionTabsAppearanceToggle(t *testing.T) {
+	a, p := testApp(t)
+	demoSession(a, "alpha", "alpha.example")
+	tt := ui.NewTester(a.View, winW, winH)
+	p.tt = tt
+	tt.Frame()
+	tt.SetDark(false)
+	tt.Frame()
+	if err := tt.Click(locales.AppearanceDark()); err != nil {
+		t.Fatalf("no dark toggle: %v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	saveShot(t, tt, "tabs-theme-toggle-en.png")
+	if a.settings.Appearance != config.AppearanceDark {
+		t.Errorf("appearance %q after the click", a.settings.Appearance)
+	}
+	if n := len(p.appearances); n == 0 || p.appearances[n-1] != config.AppearanceDark {
+		t.Errorf("platform appearances %q", p.appearances)
+	}
+
+	tt.SetDark(true)
+	tt.Frame()
+	if err := tt.Click(locales.AppearanceLight()); err != nil {
+		t.Fatalf("no light toggle: %v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if a.settings.Appearance != config.AppearanceLight {
+		t.Errorf("appearance %q after the second click", a.settings.Appearance)
 	}
 }

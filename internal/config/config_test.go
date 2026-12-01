@@ -188,7 +188,7 @@ func fullHost() *Host {
 	return &Host{
 		ID: "h1", Name: "web", Addr: "203.0.113.10", Port: 2222, User: "deploy",
 		Auth: AuthKey, KeyPath: "~/.ssh/id_ed25519",
-		Folder: "f2", Notes: "主库\nsecond line",
+		Folder: "f2", Notes: "主库\nsecond line", System: "ubuntu",
 		NoMonitor:       true,
 		LastConnectedAt: time.Date(2026, 11, 7, 9, 30, 15, 123456789, time.UTC),
 		DeletedAt:       time.Date(2026, 11, 8, 1, 2, 3, 0, time.UTC),

@@ -68,6 +68,15 @@ func (a *App) sessionTabs(c *ui.Context) {
 				a.openPlugin(id)
 			}
 		}
+		// Light or dark: the icon says what the click gives, and the
+		// choice is kept with the appearance setting.
+		if a.dark {
+			if headerButton(c, "sun", locales.AppearanceLight()).Clicked() {
+				a.toggleAppearance()
+			}
+		} else if headerButton(c, "moon", locales.AppearanceDark()).Clicked() {
+			a.toggleAppearance()
+		}
 		if headerButton(c, "settings", locales.Options()).Clicked() {
 			a.openOptions()
 		}

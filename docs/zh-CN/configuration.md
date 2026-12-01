@@ -194,7 +194,7 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 | `termLineHeight` | 行高，字体本身行高的倍数，0.8 到 2。 | 1 |
 | `termFontWeight` | 粗细：300、400、500、600 或 700。 | 400 |
 | `termNoLigatures` | `true` 时关掉连字。 | 开启连字。 |
-| `termTheme` | Ghostty 配色的名称。 | Tomorrow Night |
+| `termTheme` | Ghostty 配色的名称。深色主题用于深色外观，浅色外观用 Sequoia Retro Light；浅色主题用于浅色外观，深色外观用 Sequoia Retro Dark。留空时两边都用默认。 | 跟随浅色/深色外观 |
 | `termBackground` | 背景图片副本的文件名。 | 没有图片。 |
 | `termBackgroundFit` | `contain` 或 `tile`。 | 铺满。 |
 | `termBackgroundOpacity` | 图片的不透明度（百分比），5 到 100。 | 30 |

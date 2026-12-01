@@ -92,3 +92,24 @@ func objectHostWith(id, name, provider, folder string) *config.Host {
 	h.Auth = config.AuthKey
 	return h
 }
+
+func TestHostBrandFollowsDetectedSystem(t *testing.T) {
+	tests := []struct {
+		system string
+		want   string
+	}{
+		{"", "linux"},
+		{"linux", "linux"},
+		{"ubuntu", "ubuntu"},
+		{"debian", "debian"},
+		{"almalinux", "alma"},
+		{"windows", "windows"},
+		{"weird", "linux"},
+	}
+	for _, tt := range tests {
+		h := &config.Host{Protocol: config.ProtocolSSH, System: tt.system}
+		if got, _ := hostBrand(h); got != tt.want {
+			t.Errorf("system %q: brand %q, want %q", tt.system, got, tt.want)
+		}
+	}
+}

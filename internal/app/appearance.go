@@ -87,10 +87,21 @@ func sameFont(a, b terminal.Font) bool {
 // for both appearances, or, when none is, the default of each — a light
 // one and a dark one, as Ghostty's theme = light:…,dark:… does.
 func themeNames(s config.Settings) (light, dark string) {
-	if s.TermTheme != "" {
-		return s.TermTheme, s.TermTheme
+	if s.TermTheme == "" {
+		return config.DefaultTermTheme, config.DefaultTermThemeDark
 	}
-	return config.DefaultTermTheme, config.DefaultTermThemeDark
+	// A chosen theme belongs to the appearance it was made for: a dark
+	// scheme stays the dark one, while light windows get the default light
+	// scheme, and a light scheme the other way round. The terminal then
+	// follows the window's appearance whichever theme is chosen.
+	if chosen, err := terminal.GhosttyTheme(s.TermTheme); err == nil {
+		b := chosen.Background
+		if 299*int(b.R)+587*int(b.G)+114*int(b.B) < 128*1000 {
+			return config.DefaultTermTheme, s.TermTheme
+		}
+		return s.TermTheme, config.DefaultTermThemeDark
+	}
+	return s.TermTheme, s.TermTheme
 }
 
 // loadTheme is the theme of Ghostty's called name, else the default def,

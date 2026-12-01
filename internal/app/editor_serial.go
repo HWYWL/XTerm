@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"finallyshell/internal/config"
+	"finallyshell/internal/serial"
+	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -36,24 +38,31 @@ func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 			})
 			ui.Field(c, locales.FieldSerialPort(), func() {
 				// The ports this computer has, as a list; a port the list
-				// does not have is typed, from the last item.
-				if len(ed.serialPorts) == 0 || ed.serialPortCustom {
-					input(ui.TextInput(c, &ed.serialPort).Placeholder(locales.FieldSerialPortHint()).AutoFocus())
-					return
-				}
-				names := append(slices.Clone(ed.serialPorts), locales.FieldSerialPortCustom())
-				chosen := ed.serialPort
-				if chosen == "" {
-					chosen = ed.serialPorts[0]
-					ed.serialPort = chosen
-				}
-				if ui.Select(c, &chosen, names).Width(220).Changed() {
-					if chosen == locales.FieldSerialPortCustom() {
-						ed.serialPortCustom, ed.serialPort = true, ""
-						return
+				// does not have is typed, from the last item. The refresh
+				// button asks the system again, for a device plugged in
+				// while the editor was open.
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					if len(ed.serialPorts) == 0 || ed.serialPortCustom {
+						input(ui.TextInput(c, &ed.serialPort).Placeholder(locales.FieldSerialPortHint()).AutoFocus())
+					} else {
+						names := append(slices.Clone(ed.serialPorts), locales.FieldSerialPortCustom())
+						chosen := ed.serialPort
+						if chosen == "" {
+							chosen = ed.serialPorts[0]
+							ed.serialPort = chosen
+						}
+						if ui.Select(c, &chosen, names).Width(220).Changed() {
+							if chosen == locales.FieldSerialPortCustom() {
+								ed.serialPortCustom, ed.serialPort = true, ""
+							} else {
+								ed.serialPort = chosen
+							}
+						}
 					}
-					ed.serialPort = chosen
-				}
+					if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+						a.refreshSerialPorts(ed)
+					}
+				})
 			}).Error(errs[fieldSerialPort]).Description(serialPortHint(ed.serialPorts))
 			ui.Field(c, locales.FieldSerialBaud(), func() {
 				ui.Select(c, &ed.serialBaud, serialBauds).Width(140)
@@ -76,6 +85,22 @@ func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 			})
 		})
 	})
+}
+
+// refreshSerialPorts asks the system for its serial ports again, keeping
+// the chosen one when it is still there and selecting the first of the
+// new list otherwise.
+func (a *App) refreshSerialPorts(ed *connEditor) {
+	ports := serial.Ports()
+	ed.serialPorts = ports
+	if len(ports) == 0 {
+		ed.serialPortCustom = true
+	} else if ed.serialPort == "" || !slices.Contains(ports, ed.serialPort) {
+		ed.serialPort, ed.serialPortCustom = ports[0], false
+	} else {
+		ed.serialPortCustom = false
+	}
+	a.redraw()
 }
 
 // hasSerialPort tells whether the list of the computer's ports has port.

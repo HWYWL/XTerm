@@ -433,6 +433,16 @@ Redis 标签没有 SSH 的那套东西：没有底部面板（文件、传输、
 - 连接后就是普通的本地终端标签：左右分屏、复制粘贴、搜索、命令栏都可用；左栏“系统”页复用 SSH 的监控脚本，通过 `wsl.exe` 在发行版里读 `/proc`、`df`、`who` 和网卡，显示 CPU、内存、负载、磁盘、网络和进程数。
 - WSL 标签不经过 SSH，也没有服务器密码、代理、隧道或跳板机。
 
+- 标签条右侧、选项齿轮前面有浅色/深色切换按钮：月亮切到深色，太阳切到浅色，选择会保存到外观设置。
+
+
+### SSH 主机系统图标
+
+- 第一次连上 SSH 主机后，客户端会读一次 `uname -s` 和 `/etc/os-release`，把系统名保存到主机里；
+- 连接树、最近连接和标签页会按系统显示图标：Ubuntu、Debian、Fedora、Red Hat、CentOS、Rocky、AlmaLinux、openSUSE、Alpine、Arch、FreeBSD、Windows，以及 Amazon Linux、Oracle Linux、Azure Linux、Alibaba Cloud Linux、TencentOS；
+- 同族的衍生版（如 Linux Mint、Kali、Pop!_OS）用 Ubuntu 图标；
+- 没有识别出来的主机继续用原来的默认 Linux 图标，不影响连接。
+
 ### RDP 连接
 
 - **主机**、**端口**（默认 3389）、**用户名**、**密码**和**域**（本地账号留空），以及**桌面大小**（下拉选择 1280×720、1600×900、1920×1080、2560×1440、3840×2160，默认 1920×1080）。
@@ -721,8 +731,8 @@ Ctrl+Shift+Enter（macOS 是 Cmd+Enter）隐藏左边栏和下面的文件面板
 
 - Ghostty 自带的几百个主题（`terminal.GhosttyThemes()`），也包括 Ghostty 主题目录里用户自己的。
 - 搜索框按名称过滤。每行带背景色和几种颜色的小样，预览下面是 16 种 ANSI 颜色。
-- 默认 Tomorrow Night。主题文件不见了时用默认的。
-- 应用的浅色和深色外观（选项 › 常规 › 外观）用同一个配色，所以只有一个选择，同时设给插件的 `Theme` 和 `DarkTheme`。
+- 默认跟随应用的浅色/深色外观：浅色用 **Sequoia Retro Light**，深色用 **Sequoia Retro Dark**。主题文件不见了时也回到这两个默认。
+- 手动选一个深色主题时，它只用于深色外观，浅色外观仍用 Sequoia Retro Light；选浅色主题则相反。这样窗口切换浅色/深色时，终端始终跟着变。
 
 背景图片：
 

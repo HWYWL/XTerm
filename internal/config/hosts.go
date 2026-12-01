@@ -74,6 +74,11 @@ type Host struct {
 	Folder string `json:"folder,omitempty"`
 	// Notes are the user's own words about the host.
 	Notes string `json:"notes,omitempty"`
+	// System is the operating system an SSH host reported, as osdetect
+	// names it: "ubuntu", "debian", "windows", or "linux" for a Linux
+	// host without a known distribution. Empty is not known yet, and
+	// draws the default host icon.
+	System string `json:"system,omitempty"`
 	// NoMonitor turns off the side panel's polling, which opens an exec
 	// channel every few seconds; some jump hosts drop extra channels. It
 	// is the inverse of FinalShell's "Enable exec channel", so that a

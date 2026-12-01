@@ -53,6 +53,9 @@ func (a *App) setPanelOnRight(right bool) {
 		return
 	}
 	a.bottomSide = side
+	if right && a.rightWidth < rightLimits.first {
+		a.rightWidth = defaultRightWidth
+	}
 	a.saveLayout()
 }
 
@@ -66,7 +69,14 @@ func (a *App) withRightColumn(c *ui.Context, main, top, bottom func()) {
 		return
 	}
 	column := func() { a.rightColumn(c, top, bottom) }
-	a.endSplit(c, &a.rightWidth, defaultRightWidth, rightLimits, main, column).Fill()
+	// A monitor alone in the right column is the same width as the left
+	// column, and shares its divider width: moving it from one side to the
+	// other changes where the panel is, not how much room it takes.
+	width, reset, limits := &a.rightWidth, float32(defaultRightWidth), rightLimits
+	if top != nil && bottom == nil && a.monitorOnRight() && !a.panelOnRight() {
+		width, reset, limits = &a.sideWidth, defaultSideWidth, sidebarLimits
+	}
+	a.endSplit(c, width, reset, limits, main, column).Fill()
 }
 
 // rightColumn is the right column's content: top over bottom, or the one
@@ -122,8 +132,16 @@ func (a *App) setMonitorOnRight(right bool) {
 		return
 	}
 	a.monitorSide = side
-	if right && a.left.page == leftSystem {
-		a.setLeftPage(leftSessions)
+	if right && !a.panelOnRight() {
+		a.rightWidth = a.sideWidth
+	}
+	if right {
+		// The monitor is no longer on the left, so its page gives way to
+		// the connections, the page that finds a host to open.
+		a.setLeftPage(leftConnections)
+	} else {
+		// Back on the left, the monitor shows its own page.
+		a.setLeftPage(leftSystem)
 	}
 	a.saveLayout()
 }

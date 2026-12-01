@@ -334,6 +334,9 @@ func (a *App) connect(s *Session, secret string) {
 				return
 			}
 			s.client, s.ip = client, ip
+			if s.Host != nil && s.Host.System == "" && s.Host.MonitorEnabled() {
+				go a.detectHostSystem(s.Host, client)
+			}
 			for i, p := range panes {
 				switch {
 				case terms[i] == nil:

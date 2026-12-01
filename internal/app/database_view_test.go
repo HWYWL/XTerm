@@ -79,3 +79,25 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	tt.Frame()
 	saveShot(t, tt, "database-console-en.png")
 }
+
+// Editing a saved database opens the Database page, not SSH.
+func TestEditDatabaseOpensDatabasePage(t *testing.T) {
+	a, p := testApp(t)
+	h := &config.Host{
+		ID: "db1", Name: "MySQL", Protocol: config.ProtocolMySQL, Addr: "db.example.com",
+		Port: 3306, User: "conf", Auth: config.AuthPassword,
+		Database: &config.DatabaseSettings{Name: "app"},
+	}
+	a.hosts.Add(h)
+	a.openEditor(h, WindowMain)
+	tt := editorWindow(t, a, p)
+	if a.editor.protocol != editorDatabase || a.editor.dbKind != config.ProtocolMySQL {
+		t.Fatalf("protocol %q, kind %q", a.editor.protocol, a.editor.dbKind)
+	}
+	if !tt.HasText(locales.FieldDatabaseKind()) || tt.HasText(locales.EditorPageSSH()) {
+		t.Errorf("wrong page; texts %q", tt.Texts())
+	}
+	tt.SetSize(680, 540)
+	tt.Frame()
+	saveShot(t, tt, "editor-database-edit-en.png")
+}

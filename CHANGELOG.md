@@ -15,13 +15,13 @@ here; see [发布](docs/zh-CN/development.md#发布).
 
 - New MySQL and PostgreSQL host types: address, port, login, password and database.
 - Their tab is a SQL console with a schema browser, an editor, a result grid, multiple statements and a 500-row display limit.
-- The AI assistant can list tables and run read-only SQL against the open database; writes stay in the console for the user.
+- The AI assistant can list tables and run read-only SQL against the open database; writes stay in the console for the user; every statement of a multi-statement query is checked before it runs.
 
 ### 简体中文
 
 - 新增 MySQL 和 PostgreSQL 主机类型：地址、端口、用户、密码和数据库。
 - 标签页是 SQL 控制台：左侧表浏览、SQL 编辑区、结果表格，支持多条语句，结果最多显示 500 行。
-- AI 助手可以列出表并在当前数据库执行只读 SQL；写操作仍由用户在控制台执行。
+- AI 助手可以列出表并在当前数据库执行只读 SQL；写操作仍由用户在控制台执行；多条语句会逐条检查。
 
 ## 0.6.1
 

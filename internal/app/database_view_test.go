@@ -44,7 +44,7 @@ func TestDatabaseSQLSplit(t *testing.T) {
 	if len(got) != 2 || !strings.Contains(got[0], "';'") {
 		t.Fatalf("split %q", got)
 	}
-	if !dbReadOnly("WITH x AS (SELECT 1) SELECT * FROM x") || dbReadOnly("delete from t") {
+	if !dbReadOnly("WITH x AS (SELECT 1) SELECT * FROM x") || dbReadOnly("delete from t") || dbReadOnly("SELECT 1; DELETE FROM t") {
 		t.Error("read-only detection")
 	}
 	h := &config.Host{Protocol: config.ProtocolPostgres, Addr: "127.0.0.1", User: "u", Database: &config.DatabaseSettings{Name: "db"}}

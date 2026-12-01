@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"finallyshell/internal/ai"
@@ -105,16 +106,27 @@ func (a *App) aiDatabaseQuery(s *Session, call ai.ToolCall, sqlText string) {
 	}()
 }
 
+var dbWriteWord = regexp.MustCompile(`(?i)\b(insert|update|delete|merge|create|alter|drop|truncate|grant|revoke|call|do|copy|vacuum)\b`)
+
 func dbReadOnly(q string) bool {
-	fields := strings.Fields(strings.ToLower(strings.TrimSpace(q)))
-	if len(fields) == 0 {
+	for _, stmt := range splitSQL(q) {
+		fields := strings.Fields(strings.ToLower(strings.TrimSpace(stmt)))
+		if len(fields) == 0 {
+			continue
+		}
+		switch fields[0] {
+		case "select", "show", "explain", "describe", "desc", "values", "table":
+			continue
+		case "with":
+			// WITH may wrap a write; only a query body is safe.
+			if dbWriteWord.MatchString(stmt) {
+				return false
+			}
+			continue
+		}
 		return false
 	}
-	switch fields[0] {
-	case "select", "show", "explain", "describe", "desc", "with", "values", "table":
-		return true
-	}
-	return false
+	return true
 }
 
 func (a *App) aiDatabaseTablesResult(s *Session, call ai.ToolCall) {

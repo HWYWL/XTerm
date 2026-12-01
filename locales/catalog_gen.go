@@ -3092,14 +3092,24 @@ func (msgs Messages) OptionsTextHighlight() string {
 	return Catalog.Format(msgs.locale, "optionsTextHighlight", nil)
 }
 
-// HighlightIntro says "Colors the terminal's text by rule: log levels, IP addresses, times, permissions, sizes. A preset keeps its pattern a…"
+// HighlightIntro says "Colors the terminal text by regular-expression rules: log levels, IP addresses, times, permissions, sizes. A preset k…"
 // in the language the app shows.
 func HighlightIntro() string { return In(i18n.Locale()).HighlightIntro() }
 
-// HighlightIntro says "Colors the terminal's text by rule: log levels, IP addresses, times, permissions, sizes. A preset keeps its pattern a…"
+// HighlightIntro says "Colors the terminal text by regular-expression rules: log levels, IP addresses, times, permissions, sizes. A preset k…"
 // in the language of msgs.
 func (msgs Messages) HighlightIntro() string {
 	return Catalog.Format(msgs.locale, "highlightIntro", nil)
+}
+
+// HighlightUnavailable says "Unavailable for now: MyGo's terminal cannot color individual cells yet, so the rules cannot take effect. They are kep…"
+// in the language the app shows.
+func HighlightUnavailable() string { return In(i18n.Locale()).HighlightUnavailable() }
+
+// HighlightUnavailable says "Unavailable for now: MyGo's terminal cannot color individual cells yet, so the rules cannot take effect. They are kep…"
+// in the language of msgs.
+func (msgs Messages) HighlightUnavailable() string {
+	return Catalog.Format(msgs.locale, "highlightUnavailable", nil)
 }
 
 // HighlightPresets says "Preset rules"
@@ -5836,6 +5846,16 @@ func FieldADBDevice() string { return In(i18n.Locale()).FieldADBDevice() }
 // in the language of msgs.
 func (msgs Messages) FieldADBDevice() string {
 	return Catalog.Format(msgs.locale, "fieldADBDevice", nil)
+}
+
+// FieldADBDevicePlaceholder says "Device serial (optional)"
+// in the language the app shows.
+func FieldADBDevicePlaceholder() string { return In(i18n.Locale()).FieldADBDevicePlaceholder() }
+
+// FieldADBDevicePlaceholder says "Device serial (optional)"
+// in the language of msgs.
+func (msgs Messages) FieldADBDevicePlaceholder() string {
+	return Catalog.Format(msgs.locale, "fieldADBDevicePlaceholder", nil)
 }
 
 // FieldADBDeviceHint says "The serial `adb devices` shows; empty takes the first"
@@ -14438,11 +14458,81 @@ func (msgs Messages) OptionsAbout() string {
 	return Catalog.Format(msgs.locale, "optionsAbout", nil)
 }
 
-// AboutIntro says "XTerm is a secondary development based on the open source project FinallyShell: the layout, the code and the document…"
+// AboutVersionInfo says "Version info"
+// in the language the app shows.
+func AboutVersionInfo() string { return In(i18n.Locale()).AboutVersionInfo() }
+
+// AboutVersionInfo says "Version info"
+// in the language of msgs.
+func (msgs Messages) AboutVersionInfo() string {
+	return Catalog.Format(msgs.locale, "aboutVersionInfo", nil)
+}
+
+// AboutVersion says "Version"
+// in the language the app shows.
+func AboutVersion() string { return In(i18n.Locale()).AboutVersion() }
+
+// AboutVersion says "Version"
+// in the language of msgs.
+func (msgs Messages) AboutVersion() string {
+	return Catalog.Format(msgs.locale, "aboutVersion", nil)
+}
+
+// AboutPlatform says "Platform"
+// in the language the app shows.
+func AboutPlatform() string { return In(i18n.Locale()).AboutPlatform() }
+
+// AboutPlatform says "Platform"
+// in the language of msgs.
+func (msgs Messages) AboutPlatform() string {
+	return Catalog.Format(msgs.locale, "aboutPlatform", nil)
+}
+
+// AboutBuild says "Build"
+// in the language the app shows.
+func AboutBuild() string { return In(i18n.Locale()).AboutBuild() }
+
+// AboutBuild says "Build"
+// in the language of msgs.
+func (msgs Messages) AboutBuild() string {
+	return Catalog.Format(msgs.locale, "aboutBuild", nil)
+}
+
+// AboutRuntime says "Runtime"
+// in the language the app shows.
+func AboutRuntime() string { return In(i18n.Locale()).AboutRuntime() }
+
+// AboutRuntime says "Runtime"
+// in the language of msgs.
+func (msgs Messages) AboutRuntime() string {
+	return Catalog.Format(msgs.locale, "aboutRuntime", nil)
+}
+
+// AboutProjects says "Projects"
+// in the language the app shows.
+func AboutProjects() string { return In(i18n.Locale()).AboutProjects() }
+
+// AboutProjects says "Projects"
+// in the language of msgs.
+func (msgs Messages) AboutProjects() string {
+	return Catalog.Format(msgs.locale, "aboutProjects", nil)
+}
+
+// AboutDevelopment says "Development build"
+// in the language the app shows.
+func AboutDevelopment() string { return In(i18n.Locale()).AboutDevelopment() }
+
+// AboutDevelopment says "Development build"
+// in the language of msgs.
+func (msgs Messages) AboutDevelopment() string {
+	return Catalog.Format(msgs.locale, "aboutDevelopment", nil)
+}
+
+// AboutIntro says "XTerm is built on the open source FinallyShell project. On top of its SSH and SFTP support, XTerm adds serial and Tel…"
 // in the language the app shows.
 func AboutIntro() string { return In(i18n.Locale()).AboutIntro() }
 
-// AboutIntro says "XTerm is a secondary development based on the open source project FinallyShell: the layout, the code and the document…"
+// AboutIntro says "XTerm is built on the open source FinallyShell project. On top of its SSH and SFTP support, XTerm adds serial and Tel…"
 // in the language of msgs.
 func (msgs Messages) AboutIntro() string {
 	return Catalog.Format(msgs.locale, "aboutIntro", nil)
@@ -18434,6 +18524,66 @@ func DesktopAuthVNC() string { return In(i18n.Locale()).DesktopAuthVNC() }
 // in the language of msgs.
 func (msgs Messages) DesktopAuthVNC() string {
 	return Catalog.Format(msgs.locale, "desktopAuthVNC", nil)
+}
+
+// WslScanning says "Scanning…"
+// in the language the app shows.
+func WslScanning() string { return In(i18n.Locale()).WslScanning() }
+
+// WslScanning says "Scanning…"
+// in the language of msgs.
+func (msgs Messages) WslScanning() string {
+	return Catalog.Format(msgs.locale, "wslScanning", nil)
+}
+
+// SerialScanning says "Scanning…"
+// in the language the app shows.
+func SerialScanning() string { return In(i18n.Locale()).SerialScanning() }
+
+// SerialScanning says "Scanning…"
+// in the language of msgs.
+func (msgs Messages) SerialScanning() string {
+	return Catalog.Format(msgs.locale, "serialScanning", nil)
+}
+
+// OptionsTerminalEffects says "Terminal effects"
+// in the language the app shows.
+func OptionsTerminalEffects() string { return In(i18n.Locale()).OptionsTerminalEffects() }
+
+// OptionsTerminalEffects says "Terminal effects"
+// in the language of msgs.
+func (msgs Messages) OptionsTerminalEffects() string {
+	return Catalog.Format(msgs.locale, "optionsTerminalEffects", nil)
+}
+
+// OptionTermCRT says "CRT scanlines and vignette"
+// in the language the app shows.
+func OptionTermCRT() string { return In(i18n.Locale()).OptionTermCRT() }
+
+// OptionTermCRT says "CRT scanlines and vignette"
+// in the language of msgs.
+func (msgs Messages) OptionTermCRT() string {
+	return Catalog.Format(msgs.locale, "optionTermCRT", nil)
+}
+
+// OptionTermGlow says "Text glow"
+// in the language the app shows.
+func OptionTermGlow() string { return In(i18n.Locale()).OptionTermGlow() }
+
+// OptionTermGlow says "Text glow"
+// in the language of msgs.
+func (msgs Messages) OptionTermGlow() string {
+	return Catalog.Format(msgs.locale, "optionTermGlow", nil)
+}
+
+// OptionTermEffectsNote says "Effects render the terminal through a layer shader; turn them off if scrolling feels slow."
+// in the language the app shows.
+func OptionTermEffectsNote() string { return In(i18n.Locale()).OptionTermEffectsNote() }
+
+// OptionTermEffectsNote says "Effects render the terminal through a layer shader; turn them off if scrolling feels slow."
+// in the language of msgs.
+func (msgs Messages) OptionTermEffectsNote() string {
+	return Catalog.Format(msgs.locale, "optionTermEffectsNote", nil)
 }
 
 // FieldScreens says "Screens"

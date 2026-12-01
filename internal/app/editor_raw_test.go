@@ -168,3 +168,27 @@ func TestEditorSavesTelnetHost(t *testing.T) {
 		t.Errorf("a Telnet host kept serial settings: %+v", h.Serial)
 	}
 }
+
+// The serial page's refresh is the same text button as the WSL page's,
+// and shows a spinner while the ports are read.
+func TestSerialRefreshShowsSpinner(t *testing.T) {
+	a, p := testApp(t)
+	a.newConnection()
+	tt := editorWindow(t, a, p)
+	if err := tt.Click(locales.ProtocolSerial()); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if err := tt.Click(locales.Refresh()); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if !a.editor.serialRefreshing {
+		t.Fatal("the refresh did not start")
+	}
+	if !tt.HasText(locales.SerialScanning()) {
+		t.Errorf("no scanning spinner; texts %q", tt.Texts())
+	}
+	saveShot(t, tt, "editor-serial-refreshing-en.png")
+	p.until(t, "the ports", func() bool { return !a.editor.serialRefreshing })
+}

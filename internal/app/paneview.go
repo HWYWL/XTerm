@@ -678,6 +678,9 @@ func (a *App) paneTerminal(c *ui.Context, s *Session, p *pane) {
 		return
 	}
 	view := terminal.View(c, p.term).Fill()
+	if fx := terminalEffect(a.settings.TermCRT, a.settings.TermGlow); fx != nil {
+		view = view.Effect(fx)
+	}
 	focused := p == s.panes.focus && s.status == statusConnected
 	if focused {
 		view.AutoFocus()

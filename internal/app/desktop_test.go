@@ -346,3 +346,29 @@ func TestEditorSavesWSLHost(t *testing.T) {
 		t.Errorf("target %q", got)
 	}
 }
+
+// The WSL page's refresh shows the spinner while wsl.exe lists the
+// distributions, like the serial page's.
+func TestWSLRefreshShowsSpinner(t *testing.T) {
+	a, p := testApp(t)
+	a.newConnection()
+	tt := editorWindow(t, a, p)
+	if err := tt.Click("WSL"); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	p.until(t, "the first distribution scan", func() bool { return !a.editor.wslLoading })
+	tt.Frame()
+	if err := tt.Click(locales.WslRefresh()); err != nil {
+		t.Fatalf("%v; texts %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if !a.editor.wslLoading {
+		t.Fatal("the refresh did not start")
+	}
+	if !tt.HasText(locales.WslScanning()) {
+		t.Errorf("no scanning spinner; texts %q", tt.Texts())
+	}
+	saveShot(t, tt, "editor-wsl-refreshing-en.png")
+	p.until(t, "the distributions", func() bool { return !a.editor.wslLoading })
+}

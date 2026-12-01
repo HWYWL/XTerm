@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"strings"
+	"time"
 
 	"finallyshell/internal/config"
 	"finallyshell/internal/wsl"
@@ -43,7 +44,12 @@ func (a *App) wslPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 							ed.wslDistro = choice
 						}
 					}
-					if ui.Button(c, locales.WslRefresh()).Clicked() {
+					if ed.wslLoading {
+						ui.Row(c).Gap(6).Height(28).Children(func() {
+							ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
+							ui.Text(c, locales.WslScanning()).FontSize(12).TextColor(theme.TextMuted)
+						})
+					} else if ui.Button(c, locales.WslRefresh()).Clicked() {
 						a.loadWSLDistros(ed)
 					}
 				})
@@ -76,8 +82,15 @@ func (a *App) loadWSLDistros(ed *connEditor) {
 		return
 	}
 	ed.wslLoading = true
+	a.redraw()
 	go func() {
+		start := time.Now()
 		distros := wsl.Distros(context.Background())
+		// Keep the spinner up long enough to be seen when wsl.exe answers
+		// at once.
+		if wait := 220*time.Millisecond - time.Since(start); wait > 0 {
+			time.Sleep(wait)
+		}
 		a.post(func() {
 			ed.wslLoading = false
 			ed.wslDistros = distros

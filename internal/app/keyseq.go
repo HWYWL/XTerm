@@ -111,6 +111,7 @@ func (a *App) terminalDefaultsPage(c *ui.Context) {
 	a.lookFooter(c, locales.KeySequencesNote(), func() {
 		a.settings.TermEncoding, a.settings.TermBackspace, a.settings.TermDelete = "", "", ""
 	}, defaults)
+	a.terminalEffectsOption(c)
 	a.agentIconsOption(c)
 	a.localShellOption(c)
 }

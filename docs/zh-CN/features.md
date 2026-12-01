@@ -731,6 +731,8 @@ Ctrl+Shift+Enter（macOS 是 Cmd+Enter）隐藏左边栏和下面的文件面板
 
 - Ghostty 自带的几百个主题（`terminal.GhosttyThemes()`），也包括 Ghostty 主题目录里用户自己的。
 - 搜索框按名称过滤。每行带背景色和几种颜色的小样，预览下面是 16 种 ANSI 颜色。
+- 终端效果（选项 › 终端）：CRT 扫描线和暗角、文字柔光，两个开关分别控制；效果通过一层着色器渲染终端，滚动明显变慢时可以关掉。
+
 - 默认跟随应用的浅色/深色外观：浅色用 **Sequoia Retro Light**，深色用 **Sequoia Retro Dark**。主题文件不见了时也回到这两个默认。
 - 手动选一个深色主题时，它只用于深色外观，浅色外观仍用 Sequoia Retro Light；选浅色主题则相反。这样窗口切换浅色/深色时，终端始终跟着变。
 

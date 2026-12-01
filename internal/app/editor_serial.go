@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"finallyshell/internal/config"
 	"finallyshell/internal/serial"
-	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -59,7 +59,12 @@ func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 							}
 						}
 					}
-					if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+					if ed.serialRefreshing {
+						ui.Row(c).Gap(6).Height(28).Children(func() {
+							ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
+							ui.Text(c, locales.SerialScanning()).FontSize(12).TextColor(theme.TextMuted)
+						})
+					} else if ui.Button(c, locales.Refresh()).Clicked() {
 						a.refreshSerialPorts(ed)
 					}
 				})
@@ -91,16 +96,29 @@ func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 // the chosen one when it is still there and selecting the first of the
 // new list otherwise.
 func (a *App) refreshSerialPorts(ed *connEditor) {
-	ports := serial.Ports()
-	ed.serialPorts = ports
-	if len(ports) == 0 {
-		ed.serialPortCustom = true
-	} else if ed.serialPort == "" || !slices.Contains(ports, ed.serialPort) {
-		ed.serialPort, ed.serialPortCustom = ports[0], false
-	} else {
-		ed.serialPortCustom = false
+	if ed.serialRefreshing {
+		return
 	}
+	ed.serialRefreshing = true
 	a.redraw()
+	go func() {
+		// A short visible scan gives the button its press and spinner
+		// time on screen, even when the system answers at once.
+		time.Sleep(220 * time.Millisecond)
+		ports := serial.Ports()
+		a.post(func() {
+			ed.serialRefreshing = false
+			ed.serialPorts = ports
+			if len(ports) == 0 {
+				ed.serialPortCustom = true
+			} else if ed.serialPort == "" || !slices.Contains(ports, ed.serialPort) {
+				ed.serialPort, ed.serialPortCustom = ports[0], false
+			} else {
+				ed.serialPortCustom = false
+			}
+			a.redraw()
+		})
+	}()
 }
 
 // hasSerialPort tells whether the list of the computer's ports has port.

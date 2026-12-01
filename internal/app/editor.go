@@ -169,6 +169,9 @@ type connEditor struct {
 	serialParity   string
 	serialStopBits string
 	serialPorts    []string // the ports this computer has, as hints
+	// serialRefreshing is the refresh button's scan in progress, which
+	// the page shows with a spinner.
+	serialRefreshing bool
 	// serialPortCustom says the port is typed, not one of the ones the
 	// list shows.
 	serialPortCustom bool

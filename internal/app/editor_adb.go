@@ -49,10 +49,8 @@ func (a *App) adbPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 				}).Error(errs[fieldPort]).Description(locales.AdbHint())
 			} else {
 				ui.Field(c, locales.FieldADBDevice(), func() {
-					ui.Row(c).Children(func() {
-						input(ui.TextInput(c, &ed.adbDevice).Placeholder(locales.FieldADBDeviceHint()).AutoFocus())
-					})
-				}).Description(locales.AdbWiredHint())
+					input(ui.TextInput(c, &ed.adbDevice).Placeholder(locales.FieldADBDevicePlaceholder()).AutoFocus())
+				}).Description(locales.FieldADBDeviceHint() + " · " + locales.AdbWiredHint())
 				ui.Field(c, locales.AdbTools(), func() {
 					a.adbToolsRow(c)
 				})

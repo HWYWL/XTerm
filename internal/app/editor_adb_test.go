@@ -73,6 +73,7 @@ func TestEditorSavesADBWired(t *testing.T) {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
 	typeInto(t, tt, locales.FieldName(), "box")
+	saveShot(t, tt, "editor-adb-wired-placeholder-en.png")
 	typeInto(t, tt, locales.FieldADBDevice(), "R58M12345")
 	saveShot(t, tt, "editor-adb-wired-en.png")
 	if err := tt.Click(locales.Ok()); err != nil {

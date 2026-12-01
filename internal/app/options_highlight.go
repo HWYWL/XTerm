@@ -24,12 +24,7 @@ var highlightColors = []string{
 // below adds and changes.
 func (a *App) highlightPage(c *ui.Context) {
 	widgets.Muted(c, locales.HighlightIntro()).FontSize(12)
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Spacer(c)
-		if ui.Button(c, a.highlightAllLabel()).Clicked() {
-			a.toggleAllHighlight()
-		}
-	})
+	ui.Text(c, locales.HighlightUnavailable()).FontSize(12).TextColor(theme.Warning).Wrap()
 
 	ui.Text(c, locales.HighlightPresets()).Bold()
 	for i := range a.highlight {
@@ -76,11 +71,7 @@ func (a *App) highlightCard(c *ui.Context, i int) {
 			}
 		}
 		on := r.Enabled
-		ui.Switch(c, &on).Shrink(0).Label(highlightName(*r))
-		if on != r.Enabled {
-			r.Enabled = on
-			a.saveHighlight()
-		}
+		ui.Switch(c, &on).Shrink(0).Label(highlightName(*r)).Disabled(true)
 	})
 }
 
@@ -133,7 +124,7 @@ func (a *App) startHighlightRule(id string) {
 	a.hlDraft = config.HighlightRule{
 		ID:      fmt.Sprintf("hl-custom-%d", time.Now().UnixNano()),
 		Color:   highlightColors[0],
-		Enabled: true,
+		Enabled: false,
 	}
 	if !a.hlNew {
 		for _, r := range a.highlight {
@@ -149,7 +140,7 @@ func (a *App) startHighlightRule(id string) {
 // saveHighlightDraft puts the editor's rule in the list, and keeps it.
 func (a *App) saveHighlightDraft() {
 	draft := a.hlDraft
-	draft.Builtin = false
+	draft.Builtin, draft.Enabled = false, false
 	if a.hlNew {
 		a.highlight = append(a.highlight, draft)
 	} else {
@@ -173,33 +164,6 @@ func (a *App) deleteHighlightRule(id string) {
 	}
 	a.highlight = kept
 	a.hlOpen = false
-	a.saveHighlight()
-}
-
-// highlightAllLabel is what the button over the list says: the way to the
-// opposite of where the rules are, as QuickTerm's one button does.
-func (a *App) highlightAllLabel() string {
-	for _, r := range a.highlight {
-		if !r.Enabled {
-			return locales.HighlightAllOn()
-		}
-	}
-	return locales.HighlightAllOff()
-}
-
-// toggleAllHighlight turns every rule on, or all of them off.
-func (a *App) toggleAllHighlight() {
-	on := true
-	for _, r := range a.highlight {
-		if !r.Enabled {
-			on = false
-			break
-		}
-	}
-	on = !on
-	for i := range a.highlight {
-		a.highlight[i].Enabled = on
-	}
 	a.saveHighlight()
 }
 

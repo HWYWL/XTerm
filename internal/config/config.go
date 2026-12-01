@@ -199,6 +199,10 @@ type Settings struct {
 	// TermTheme is the color scheme, the name of a theme of Ghostty's: ""
 	// for DefaultTermTheme.
 	TermTheme string `json:"termTheme,omitempty"`
+	// TermCRT draws the terminal through a CRT's scanlines and vignette,
+	// and TermGlow a soft glow around its bright text.
+	TermCRT  bool `json:"termCRT,omitempty"`
+	TermGlow bool `json:"termGlow,omitempty"`
 	// TermBackground is the background image: the file name of the app's
 	// copy of it, in Dir(); "" for none.
 	TermBackground string `json:"termBackground,omitempty"`

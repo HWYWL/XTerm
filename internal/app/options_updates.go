@@ -44,8 +44,8 @@ const (
 // is MyGo's updater plugin's (main.go).
 func (a *App) updatesSection(c *ui.Context) {
 	st := a.plat.Updates()
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsUpdates()).Bold()
+	ui.Column(c).Gap(8).Padding(14).Radius(10).Background(theme.Surface).Border(1, theme.Border).Children(func() {
+		ui.Text(c, locales.OptionsUpdates()).Bold().FontSize(12)
 		if st.Version != "" {
 			ui.Text(c, locales.UpdatesVersion(st.Version))
 		} else {

@@ -41,18 +41,18 @@ func DefaultHighlightRules() []HighlightRule {
 		`|find|man|info|whatis|whereis|which|type|help)\b`
 	num := `\b\d+(\.\d+)?\b`
 	return []HighlightRule{
-		{ID: "hl-error", Name: "ERROR log", Pattern: `\b(?:ERROR|FATAL|CRITICAL|FAIL(?:ED|URE)?)\b`, Color: "#FF5555", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-warn", Name: "WARN log", Pattern: `\bWARN(?:ING)?\b`, Color: "#E5C07B", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-info", Name: "INFO log", Pattern: `\bINFO\b`, Color: "#3FB950", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-debug", Name: "DEBUG log", Pattern: `\bDEBUG\b`, Color: "#8B949E", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-perm", Name: "File permissions", Pattern: perm, Color: "#56D4DD", Enabled: true, Builtin: true},
-		{ID: "hl-ts", Name: "Time", Pattern: ts, Color: "#BC8CFF", Enabled: true, Builtin: true},
-		{ID: "hl-ipv4", Name: "IP address and port", Pattern: ip, Color: "#58A6FF", Enabled: true, Builtin: true},
-		{ID: "hl-url", Name: "Link", Pattern: url, Color: "#A5D6FF", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-size", Name: "File size", Pattern: size, Color: "#F0883E", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-kw", Name: "Shell keywords", Pattern: kw, Color: "#F778BA", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-builtin", Name: "Built-in commands", Pattern: builtin, Color: "#7EE787", IgnoreCase: true, Enabled: true, Builtin: true},
-		{ID: "hl-num", Name: "Number", Pattern: num, Color: "#79C0FF", Enabled: true, Builtin: true},
+		{ID: "hl-error", Name: "ERROR log", Pattern: `\b(?:ERROR|FATAL|CRITICAL|FAIL(?:ED|URE)?)\b`, Color: "#FF5555", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-warn", Name: "WARN log", Pattern: `\bWARN(?:ING)?\b`, Color: "#E5C07B", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-info", Name: "INFO log", Pattern: `\bINFO\b`, Color: "#3FB950", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-debug", Name: "DEBUG log", Pattern: `\bDEBUG\b`, Color: "#8B949E", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-perm", Name: "File permissions", Pattern: perm, Color: "#56D4DD", Enabled: false, Builtin: true},
+		{ID: "hl-ts", Name: "Time", Pattern: ts, Color: "#BC8CFF", Enabled: false, Builtin: true},
+		{ID: "hl-ipv4", Name: "IP address and port", Pattern: ip, Color: "#58A6FF", Enabled: false, Builtin: true},
+		{ID: "hl-url", Name: "Link", Pattern: url, Color: "#A5D6FF", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-size", Name: "File size", Pattern: size, Color: "#F0883E", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-kw", Name: "Shell keywords", Pattern: kw, Color: "#F778BA", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-builtin", Name: "Built-in commands", Pattern: builtin, Color: "#7EE787", IgnoreCase: true, Enabled: false, Builtin: true},
+		{ID: "hl-num", Name: "Number", Pattern: num, Color: "#79C0FF", Enabled: false, Builtin: true},
 	}
 }
 
@@ -86,7 +86,13 @@ func LoadHighlightRules() []HighlightRule {
 			rules[i].Enabled = enabled
 		}
 	}
-	return append(rules, custom...)
+	rules = append(rules, custom...)
+	// MyGo's terminal has no per-cell color yet: the rules are kept as
+	// preferences for when it does, and every one is off until then.
+	for i := range rules {
+		rules[i].Enabled = false
+	}
+	return rules
 }
 
 // SaveHighlightRules writes them.

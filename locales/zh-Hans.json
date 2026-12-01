@@ -1877,6 +1877,7 @@
   "optionTermCRT": "CRT 扫描线和暗角",
   "optionTermGlow": "文字发光",
   "optionTermEffectsNote": "效果会让终端经过一层着色器渲染；如果滚动变慢可以关掉。",
+  "protocolObjectShort": "对象",
   "fieldScreens": "显示器数量",
   "desktopClickToType": "点击画面开始输入",
   "desktopNoPanel": "桌面会话没有侧边面板。",

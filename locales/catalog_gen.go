@@ -18586,6 +18586,16 @@ func (msgs Messages) OptionTermEffectsNote() string {
 	return Catalog.Format(msgs.locale, "optionTermEffectsNote", nil)
 }
 
+// ProtocolObjectShort says "Object"
+// in the language the app shows.
+func ProtocolObjectShort() string { return In(i18n.Locale()).ProtocolObjectShort() }
+
+// ProtocolObjectShort says "Object"
+// in the language of msgs.
+func (msgs Messages) ProtocolObjectShort() string {
+	return Catalog.Format(msgs.locale, "protocolObjectShort", nil)
+}
+
 // FieldScreens says "Screens"
 // in the language the app shows.
 func FieldScreens() string { return In(i18n.Locale()).FieldScreens() }

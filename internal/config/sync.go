@@ -89,7 +89,7 @@ var (
 		"copyOnSelect", "rightClick", "noLinkClick", "wheelLines",
 		"shortcuts", "optionAsAlt",
 		"termBackspace", "termDelete", "termEncoding",
-		"termFontFamily", "termFontSize", "termLineHeight", "termFontWeight", "termNoLigatures", "termTheme",
+		"termFontFamily", "termFontSize", "termLineHeight", "termFontWeight", "termNoLigatures", "termTheme", "termCRT", "termGlow",
 		"termBackgroundFit", "termBackgroundOpacity",
 		"keepManagerOpen",
 		"fileIconTheme", // only the themes every copy has: see portable

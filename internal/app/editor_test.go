@@ -672,7 +672,7 @@ func TestEditorProtocols(t *testing.T) {
 	a, p := testApp(t)
 	a.newConnection()
 	tt := editorWindow(t, a, p)
-	for _, want := range []string{"SSH", "Redis", locales.ProtocolObject(), "RDP", "VNC", locales.ProtocolSerial(), "Telnet"} {
+	for _, want := range []string{"SSH", "Redis", locales.ProtocolObjectShort(), "RDP", "VNC", locales.ProtocolSerial(), "Telnet"} {
 		if !tt.HasText(want) {
 			t.Errorf("%q is not offered; texts %q", want, tt.Texts())
 		}
@@ -721,7 +721,7 @@ func TestEditorProtocols(t *testing.T) {
 	}
 	// An object storage is configured as the other two are: its page opens,
 	// and the pages of a shell go away.
-	if err := tt.Click(locales.ProtocolObject()); err != nil {
+	if err := tt.Click(locales.ProtocolObjectShort()); err != nil {
 		t.Fatal(err)
 	}
 	if a.editor.nav.Page != editorObject || a.editor.protocol != editorObject {

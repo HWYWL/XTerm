@@ -39,7 +39,7 @@ func hostBrand(h *config.Host) (name string, tint ui.Color) {
 	}
 	switch {
 	case h.IsRedis():
-		return "redis", ui.RGBA(255, 68, 56, 1)
+		return "redis", ui.Color{}
 	case h.Protocol == "" || h.Protocol == config.ProtocolSSH:
 		if brand := osdetect.Brand(osdetect.System(h.System)); brand != "" {
 			return brand, ui.Color{}

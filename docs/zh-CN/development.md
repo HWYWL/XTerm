@@ -224,7 +224,7 @@ internal/
     database_monitor.go 各数据库引擎的系统监控：读取指标、圆环、曲线和分区
     database_mongo.go MongoDB 的文档控制台、集合列表和监控
     database_object.go 视图和存储过程的定义编辑、重命名、删除
-    notes.go         笔记页：notes/ 的文档树、新建/重命名/删除/导出、编辑器和 Markdown 预览
+    notes.go         笔记页：notes/ 的文档树、新建/重命名/删除/导出、上传和拖入任意文档、编辑器和 Markdown 预览
     tunnels.go       会话的隧道：连接后启动、断开时停止，“隧道”页
     network.go       “网络”页：监听 socket 和进程的表格，它们的连接标签
     network_trace.go 网络页的路由追踪：标签、没有 NextTrace 时的提示、输入地址的对话框

@@ -74,9 +74,16 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.7.2 <sub>最新</sub>
+### v0.7.3 <sub>最新</sub>
+
+- 笔记页接受任意类型的文档：树里列出 `notes/` 下的所有文件，右键“上传文档…”把磁盘上的文件复制进当前文件夹，从资源管理器拖进来的文件放进拖到的文件夹，拖到空白处放进笔记根目录；不是 Markdown 或纯文本的文件打开时提示“暂不支持预览和编辑”。
+
+<details>
+<summary><b>v0.7.2</b></summary>
 
 - 升级 Apache Thrift 到 0.24.0，修复 Hive 驱动依赖的两个 Dependabot 安全警报（无限循环、整数溢出）。
+
+</details>
 
 <details>
 <summary><b>v0.7.1</b></summary>

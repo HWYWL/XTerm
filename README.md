@@ -4,7 +4,8 @@
 
 <p align="center">
   <b>连接、终端、文件、数据库和笔记，一个窗口里完成。</b><br>
-  用 Go 和 MyGo 写的原生 SSH / SFTP 工作台：macOS、Windows、Linux 直接运行，不用装 Java，终端引擎来自 Ghostty。
+  SSH / SFTP、Telnet、串口、ADB、RDP、VNC、Redis、对象存储，以及 MySQL/MariaDB、TiDB、OceanBase、PostgreSQL、SQL Server、Oracle、SQLite、Presto、Hive、MongoDB 数据库。<br>
+  用 Go 和 MyGo 写的原生客户端：macOS、Windows、Linux 直接运行，不用装 Java，终端引擎来自 Ghostty，另有 Markdown 笔记与多机同步。
 </p>
 
 <p align="center">

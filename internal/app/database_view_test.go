@@ -2,6 +2,7 @@ package app
 
 import (
 	"database/sql"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -532,7 +533,46 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 		tt.Key(0, ui.KeyEscape)
 		tt.Frame()
 	}
+	// A click on a row number chooses the row; Shift-click extends the
+	// range, and a right-click on a cell of a chosen row copies the row.
+	if gutter, ok := tt.Find(fmt.Sprintf(locales.DatabaseRowNumber(), 1)); ok {
+		tt.ClickAt(gutter.X+gutter.W/2, gutter.Y+gutter.H/2)
+		tt.Frame()
+		if s.dbState.cursorCol != -1 || q.row != 0 {
+			t.Errorf("row click: row %d col %d", q.row, s.dbState.cursorCol)
+		}
+		if third, ok := tt.Find(fmt.Sprintf(locales.DatabaseRowNumber(), 3)); ok {
+			tt.ClickAtWith(ui.Shift, third.X+third.W/2, third.Y+third.H/2)
+			tt.Frame()
+			if q.row != 2 || s.dbState.selAnchor != 0 || s.dbState.cursorCol != -1 {
+				t.Fatalf("shift click: row %d anchor %d col %d",
+					q.row, s.dbState.selAnchor, s.dbState.cursorCol)
+			}
+			if cell, ok := tt.Find("dev"); ok {
+				tt.RightClickAt(cell.X+cell.W/2, cell.Y+cell.H/2)
+				if err := tt.ChooseMenuItem(locales.Copy()); err != nil {
+					t.Fatalf("copy a chosen row: %v", err)
+				}
+				if got := tt.Clipboard(); got != strings.Join(q.rows[0], "\t") {
+					t.Errorf("copied %q, want the whole row %q", got, strings.Join(q.rows[0], "\t"))
+				}
+			}
+			// Dragging a row number down takes the rows it passes.
+			x, y := third.X+third.W/2, third.Y+third.H/2
+			tt.Press(gutter.X+gutter.W/2, gutter.Y+gutter.H/2)
+			tt.Frame()
+			tt.Move(x, y)
+			tt.Frame()
+			tt.Release(x, y)
+			tt.Frame()
+			if q.row != 2 || s.dbState.selAnchor != 0 || s.dbState.cursorCol != -1 {
+				t.Errorf("drag: row %d anchor %d col %d",
+					q.row, s.dbState.selAnchor, s.dbState.cursorCol)
+			}
+		}
+	}
 	s.dbState.cursorCol = -1
+	s.dbState.selAnchor = q.row
 	tt.Frame()
 	saveShot(t, tt, "database-console-en.png")
 	tt.SetDark(true)

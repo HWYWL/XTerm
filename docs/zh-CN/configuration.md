@@ -21,7 +21,7 @@ XTerm 把主机和设置存在普通的 JSON 文件里。密码从不写进去�
 
 ## 配置目录
 
-所有文件都在 `<用户配置目录>/XTerm/` 里，用户配置目录是 Go 的 `os.UserConfigDir()`：macOS 上是 `~/Library/Application Support`，Windows 上是 `%APPDATA%`，Linux 上是 `$XDG_CONFIG_HOME` 或 `~/.config`。设了环境变量 `FINALLYSHELL_DIR` 时，改用那个目录。
+所有文件都在 `<用户配置目录>/XTerm/` 里，用户配置目录是 Go 的 `os.UserConfigDir()`：macOS 上是 `~/Library/Application Support`，Windows 上是 `%APPDATA%`，Linux 上是 `$XDG_CONFIG_HOME` 或 `~/.config`。设了环境变量 `XTERM_DIR` 时改用那个目录；旧变量 `FINALLYSHELL_DIR` 仍然兼容。从旧名称升级时，第一次启动会把 `<用户配置目录>/finallyshell/` 里的文件逐个移到 `XTerm/`，已经存在的文件不覆盖，旧目录空了会删掉。
 
 | 文件 | 内容 |
 |---|---|
@@ -41,6 +41,7 @@ XTerm 把主机和设置存在普通的 JSON 文件里。密码从不写进去�
 | `quickcommands.json.broken-<日期-时间>` | 读不出来的 `quickcommands.json` 的副本。 |
 | `commandeditor.txt` | 命令页里命令编辑器的文本（见 [commandeditor.txt](#commandeditortxt)）。 |
 | `databasequeries.json` | 数据库控制台按主机保存的查询标签和 SQL（见 [databasequeries.json](#databasequeriesjson)）。 |
+| `notes/` | 笔记页的文档：Markdown、纯文本和文件夹；`notes/images/` 是粘贴进笔记的图片（见[笔记](features.md#笔记)）。 |
 | `geo/` | IP 位置数据，只在你同意时下载：`ip2region_v4.xdb`、`ip2region_v6.xdb`，以及在线查询结果的缓存 `cache.json`（见 [IP 归属地](features.md#ip-归属地)）。 |
 
 `mygo dev`、`go run` 和安装版用的是同一个目录，所以共用主机和设置。
@@ -261,10 +262,11 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 
 | 键 | 含义 | 默认值（没有这个键时） |
 |---|---|---|
-| `provider` | `gist`、`webdav` 或 `s3`。 | 不同步。 |
+| `provider` | `gist`、`webdav`、`s3` 或 `storage`（已保存的对象存储连接）。 | 不同步。 |
 | `gistId` | 存放文件的 gist，第一次同步时找到或创建。 | 自动查找或创建。 |
 | `webdavUrl`、`webdavUser` | WebDAV 文件夹和用户。 | 无。 |
 | `s3Endpoint`、`s3Region`、`s3Bucket`、`s3Key`、`s3AccessKeyId` | S3 兼容的存储桶、文件在其中的键和访问密钥 ID。 | 区域 `us-east-1`，键 `finallyshell-sync.json`。 |
+| `storageHost`、`storageKey` | `provider` 为 `storage` 时，已保存的对象存储主机的 ID，和同步文件在其中的文件夹或路径。 | `XTerm/finallyshell-sync.json`。 |
 | `passwords` | `true` 时包括已保存的密码。 | 不包括。 |
 | `auto` | `true` 时自动同步。 | 关闭。 |
 | `interval` | 自动同步的间隔分钟数：5、15、30 或 60。 | 15 |
@@ -276,7 +278,9 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 - `sync-state.json`：上次同步到哪里（`remote`）、什么时候（`at`）、读到的文件是哪台电脑写的（`device`），以及那次同步后的文件（`base`），仍用同步密码加密：下次同步拿它和两边比较；以及那次同步是否包括了本机已保存的密码（`secrets`）：没包括时，下次同步不拿基准里的密码做比较，所以后来再勾上“包括已保存的密码”会收到密码，而不是把它们删掉。删掉这个文件，下次同步会像第一次同步一样保留两边都有的内容。
 - `hosts.before-sync.json`：上次改动了 `hosts.json` 的同步之前的 `hosts.json`。
 
-服务上的文件 `finallyshell-sync.json` 是 JSON：`{"app": "finallyshell", "format": 1, "kdf": "argon2id", "salt": ..., "t": 3, "m": 65536, "p": 4, "cipher": "aes-256-gcm", "nonce": ..., "data": ...}`，二进制字段是 base64。`data` 解密后是 `{"schema": 1, "device": ..., "updatedAt": ..., "folders": [...], "hosts": [...], "settings": {...}, "secrets": {...}}`：folders 和 hosts 就是 `hosts.json` 里的，settings 是 `settings.json` 里同步的键，secrets 是已保存的密码，按它们在凭据存储里的键存放。
+服务上的文件 `finallyshell-sync.json` 是 JSON：`{"app": "finallyshell", "format": 1, "kdf": "argon2id", "salt": ..., "t": 3, "m": 65536, "p": 4, "cipher": "aes-256-gcm", "nonce": ..., "data": ...}`，二进制字段是 base64。`data` 解密后是 `{"schema": 1, "device": ..., "updatedAt": ..., "folders": [...], "hosts": [...], "settings": {...}, "secrets": {...}, "notes": {...}}`：folders 和 hosts 就是 `hosts.json` 里的，settings 是 `settings.json` 里同步的键，secrets 是已保存的密码（按它们在凭据存储里的键存放），notes 是笔记页的文档（相对路径 → 内容）。
+
+用“已保存的存储”时，`data` 里的 `notes` 换成 `noteFiles`（相对路径 → 内容的 SHA-256），每篇笔记的内容单独用同样的同步密码加密，写成 `notes/` 子目录下的 `<相对路径>.enc` 文件；删除笔记时会一起删掉对应的文件。
 
 ## 命令历史
 
@@ -316,7 +320,7 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 
 ## updater.json
 
-更新窗口的选择（见[更新](features.md#更新)）由 MyGo 的 updater 插件保存在 `updater.json`，它在应用的用户数据文件夹，不在上面的配置目录：macOS 上是 `~/Library/Application Support/XTerm`（macOS 默认的文件系统不分大小写，所以和配置目录是同一个），Windows 上是 `%APPDATA%\XTerm`，Linux 上是 `$XDG_CONFIG_HOME/XTerm` 或 `~/.config/XTerm`。`FINALLYSHELL_DIR` 不影响它。
+更新窗口的选择（见[更新](features.md#更新)）由 MyGo 的 updater 插件保存在 `updater.json`，在应用的用户数据文件夹：macOS 上是 `~/Library/Application Support/XTerm`，Windows 上是 `%APPDATA%\XTerm`，Linux 上是 `$XDG_CONFIG_HOME/XTerm` 或 `~/.config/XTerm`，和上面的配置目录是同一个目录。`XTERM_DIR` 和 `FINALLYSHELL_DIR` 不影响它。
 
 | 键 | 含义 | 默认（没有这个键时） |
 |---|---|---|

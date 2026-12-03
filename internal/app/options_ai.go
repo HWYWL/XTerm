@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"finallyshell/internal/config"
+	"finallyshell/internal/icons"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -15,7 +16,6 @@ import (
 // aiPage is Options › AI: the assistant of the sessions' AI tabs, where it
 // talks to, what it says, and what it may do on the session's host.
 func (a *App) aiPage(c *ui.Context) {
-	st := &a.ai
 	a.ensureAIKey()
 	ui.Column(c).Gap(12).Children(func() {
 		widgets.Muted(c, locales.AiIntro()).FontSize(12).Wrap()
@@ -27,9 +27,6 @@ func (a *App) aiPage(c *ui.Context) {
 		a.aiModelFields(c)
 		a.aiRequestFields(c)
 		a.aiExecFields(c)
-		if st.test != "" {
-			ui.Text(c, st.test).Wrap().FontSize(11).TextColor(theme.TextMuted)
-		}
 	})
 }
 
@@ -53,13 +50,26 @@ func (a *App) aiServiceFields(c *ui.Context) {
 			}
 		})
 		a.aiKeyField(c, p)
+		if st.testWaits && !st.testing {
+			if client, _ := a.aiClient(); client != nil {
+				st.testWaits = false
+				a.aiTestConnection()
+			}
+		}
 		ui.Field(c, "", func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				if ui.Button(c, locales.AiTestConnection()).Disabled(st.testing).Clicked() {
 					a.aiTestConnection()
 				}
-				if st.testing {
+				switch {
+				case st.testing:
+					ui.Spinner(c).FontSize(11).TextColor(theme.TextMuted)
 					widgets.Muted(c, locales.AiTesting()).FontSize(11)
+				case st.tested && st.testOK:
+					ui.Text(c, locales.AiTestOK()).FontSize(11).Bold().TextColor(theme.Success)
+				case st.tested:
+					ui.Text(c, locales.AiTestFailedShort()).FontSize(11).Bold().
+						TextColor(theme.Danger).Tooltip(st.testErr)
 				}
 				ui.Spacer(c)
 				if ui.Button(c, locales.AiDeleteProvider()).Disabled(len(cfg.Providers) <= 1).Clicked() {
@@ -106,20 +116,49 @@ func (a *App) aiServiceSelect(c *ui.Context) {
 func (a *App) aiKeyField(c *ui.Context, p config.AIProvider) {
 	st := &a.ai
 	f := ui.Field(c, locales.AiAPIKey(), func() {
-		v := ""
-		if st.keyFor == p.ID && st.keyLoaded {
-			v = st.key
-		}
-		if ui.TextInput(c, &v).Password().Width(340).Label(locales.AiAPIKey()).Changed() {
-			v = strings.TrimSpace(v)
-			st.key, st.keyFor, st.keyLoaded = v, p.ID, true
-			key := config.AIKeyName(p.ID)
-			if v == "" {
-				a.deleteSecret(key)
-			} else {
-				a.setSecret(key, v)
+		show := st.showKeys[p.ID]
+		ui.Row(c).Grow(1).Gap(6).AlignItems(ui.Center).Children(func() {
+			v := ""
+			if st.keyFor == p.ID && st.keyLoaded {
+				v = st.key
 			}
-		}
+			field := ui.TextInput(c, &v).Width(340).Label(locales.AiAPIKey())
+			if !show {
+				field.Password()
+			}
+			if field.Changed() {
+				v = strings.TrimSpace(v)
+				st.key, st.keyFor, st.keyLoaded = v, p.ID, true
+				key := config.AIKeyName(p.ID)
+				if v == "" {
+					a.deleteSecret(key)
+				} else {
+					a.setSecret(key, v)
+				}
+			}
+			eye := ui.Box(c).Size(26, 26).Center().Radius(4).Shrink(0).
+				Label(locales.ShowPassword()).Tooltip(locales.ShowPassword()).Cursor(ui.CursorPointer)
+			if show {
+				eye.Label(locales.HidePassword()).Tooltip(locales.HidePassword())
+			}
+			if eye.Hovered() {
+				eye.Background(theme.Text.Alpha(0.07))
+			}
+			eye.Children(func() {
+				name := "eye"
+				if show {
+					name = "eye-off"
+				}
+				ui.Icon(c, icons.Get(name)).FontSize(15).TextColor(theme.TextMuted)
+			})
+			if eye.Clicked() {
+				if st.showKeys == nil {
+					st.showKeys = map[string]bool{}
+				}
+				st.showKeys[p.ID] = !show
+				a.redraw()
+			}
+		})
 	})
 	f.Description(locales.AiAPIKeyHint())
 }
@@ -224,22 +263,24 @@ func (a *App) aiTestConnection() {
 	st := &a.ai
 	client, why := a.aiClient()
 	if client == nil {
-		st.test = why
+		st.tested, st.testOK, st.testErr = true, false, why
+		st.testWaits = why == locales.AiKeyLoading()
 		a.redraw()
 		return
 	}
-	st.testing, st.test = true, ""
+	st.testWaits = false
+	st.testing, st.tested, st.testOK, st.testErr = true, false, false, ""
 	a.redraw()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		err := client.Test(ctx)
 		a.post(func() {
-			st.testing = false
+			st.testing, st.tested = false, true
 			if err != nil {
-				st.test = locales.AiTestFailed(err.Error())
+				st.testOK, st.testErr = false, err.Error()
 			} else {
-				st.test = locales.AiTestOK()
+				st.testOK, st.testErr = true, ""
 			}
 		})
 	}()

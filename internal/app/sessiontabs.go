@@ -107,6 +107,9 @@ func (a *App) sessionTab(c *ui.Context, i int, s *Session, after *func()) (close
 	}
 	if tab.Clicked() {
 		a.active = i
+		if a.leftPage() == leftNotes {
+			a.setLeftPage(leftSessions)
+		}
 	}
 	a.tabMenu(tab, s, &closed, after)
 	tab.Children(func() {

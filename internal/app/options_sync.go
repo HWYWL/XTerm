@@ -5,6 +5,7 @@ import (
 
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
+	"finallyshell/internal/icons"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -20,10 +21,44 @@ var syncProviders = []choice[config.SyncProvider]{
 	{config.SyncGist, locales.SyncGist},
 	{config.SyncWebDAV, locales.SyncWebDAV},
 	{config.SyncS3, locales.SyncS3},
+	{config.SyncStorage, locales.SyncStorage},
 }
 
 // syncIntervals are the minutes automatic sync can wait between syncs.
 var syncIntervals = []int{5, 15, 30, 60}
+
+// syncStorageFields chooses a saved object storage connection, and the
+// key its sync file has there.
+func (a *App) syncStorageFields(c *ui.Context, s *config.SyncSettings) {
+	var hosts []*config.Host
+	var labels []string
+	for _, h := range a.hosts.Live() {
+		if h.IsObject() {
+			hosts = append(hosts, h)
+			labels = append(labels, h.Title())
+		}
+	}
+	if len(hosts) == 0 {
+		widgets.Muted(c, locales.SyncStorageNone()).FontSize(12).Wrap()
+		return
+	}
+	chosen := labels[0]
+	for i, h := range hosts {
+		if h.ID == s.StorageHost {
+			chosen = labels[i]
+		}
+	}
+	ui.Field(c, locales.SyncStorageHost(), func() {
+		if ui.Select(c, &chosen, labels).Width(260).Changed() {
+			id := hosts[indexOfString(labels, chosen)].ID
+			a.changeSettings(func() { a.settings.Sync.StorageHost = id })
+			// The new connection's own password, not the last one's.
+			a.sync.credFor, a.sync.credential, a.sync.loaded = "", "", false
+		}
+	}).Description(locales.SyncStorageHostHint())
+	a.syncTextField(c, locales.SyncStorageKey(), "XTerm/", s.StorageKey,
+		func(v string) { a.settings.Sync.StorageKey = v }).Description(locales.SyncStorageKeyHint())
+}
 
 // syncPage is Options › Sync: where to sync, its credentials, the sync
 // password, what to include, when to sync, and syncing now.
@@ -68,12 +103,11 @@ func (a *App) syncPage(c *ui.Context) {
 			a.syncTextField(c, locales.SyncS3Key(), cloudsync.FileName, s.S3Key, func(v string) { a.settings.Sync.S3Key = v })
 			a.syncTextField(c, locales.SyncS3AccessKey(), "", s.S3AccessKeyID, func(v string) { a.settings.Sync.S3AccessKeyID = v })
 			a.syncCredentialField(c, locales.SyncS3SecretKey(), "")
+		case config.SyncStorage:
+			a.syncStorageFields(c, &s)
 		}
 		ui.Field(c, locales.SyncPassword(), func() {
-			pw := a.sync.password
-			if ui.TextInput(c, &pw).Password().Width(260).Label(locales.SyncPassword()).Changed() {
-				a.setSyncPassword(pw)
-			}
+			a.syncSecretInput(c, locales.SyncPassword(), func() string { return a.sync.password }, a.setSyncPassword)
 		}).Description(locales.SyncPasswordHint())
 	})
 
@@ -199,15 +233,51 @@ func (a *App) syncTextField(c *ui.Context, label, placeholder, value string, set
 // credential store as it is typed.
 func (a *App) syncCredentialField(c *ui.Context, label, hint string) {
 	f := ui.Field(c, label, func() {
-		v := ""
-		if a.sync.credFor == a.settings.Sync.Provider {
-			v = a.sync.credential
-		}
-		if ui.TextInput(c, &v).Password().Width(360).Label(label).Changed() {
-			a.setSyncCredential(strings.TrimSpace(v))
-		}
+		a.syncSecretInput(c, label, func() string {
+			if a.sync.credFor == a.settings.Sync.Provider {
+				return a.sync.credential
+			}
+			return ""
+		}, a.setSyncCredential)
 	})
 	if hint != "" {
 		f.Description(hint)
 	}
+}
+
+// syncSecretInput is a secret field with the eye that shows or hides it.
+func (a *App) syncSecretInput(c *ui.Context, label string, value func() string, set func(string)) {
+	show := a.sync.show[label]
+	ui.Row(c).Grow(1).Gap(6).AlignItems(ui.Center).Children(func() {
+		v := value()
+		field := ui.TextInput(c, &v).Width(320).Label(label)
+		if !show {
+			field.Password()
+		}
+		if field.Changed() {
+			set(strings.TrimSpace(v))
+		}
+		eye := ui.Box(c).Size(26, 26).Center().Radius(4).Shrink(0).
+			Label(locales.ShowPassword()).Tooltip(locales.ShowPassword()).Cursor(ui.CursorPointer)
+		if show {
+			eye.Label(locales.HidePassword()).Tooltip(locales.HidePassword())
+		}
+		if eye.Hovered() {
+			eye.Background(theme.Text.Alpha(0.07))
+		}
+		eye.Children(func() {
+			name := "eye"
+			if show {
+				name = "eye-off"
+			}
+			ui.Icon(c, icons.Get(name)).FontSize(15).TextColor(theme.TextMuted)
+		})
+		if eye.Clicked() {
+			if a.sync.show == nil {
+				a.sync.show = map[string]bool{}
+			}
+			a.sync.show[label] = !show
+			a.redraw()
+		}
+	})
 }

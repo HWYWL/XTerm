@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "folders": [
+    {"id": "f1", "name": "Production"},
+    {"id": "f2", "name": "Databases", "parent": "f1"}
+  ],
+  "hosts": [
+    {
+      "id": "h1", "name": "web-1", "addr": "192.0.2.10", "port": 22,
+      "user": "root", "auth": "password", "folder": "f1"
+    },
+    {
+      "id": "h2", "name": "db-1", "addr": "192.0.2.11", "port": 5432,
+      "user": "app", "auth": "password", "protocol": "postgres",
+      "folder": "f2", "database": {"name": "orders"}
+    },
+    {
+      "id": "h3", "name": "gone", "addr": "192.0.2.12", "user": "root",
+      "auth": "password", "deletedAt": "2026-01-02T03:04:05Z"
+    }
+  ]
+}

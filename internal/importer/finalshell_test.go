@@ -277,6 +277,9 @@ func TestSameTarget(t *testing.T) {
 		{config.Host{Addr: "host.example.com", Port: 2222, User: "root"}, false},
 		{config.Host{Addr: "host.example.com", User: "Root"}, false},
 		{config.Host{Addr: "other.example.com", User: "root"}, false},
+		{config.Host{Addr: "host.example.com", Port: 22, User: "root", Protocol: "telnet"}, false},
+		{config.Host{User: "root"}, false},
+		{config.Host{Addr: " ", User: "root"}, false},
 	} {
 		if SameTarget(a, &c.b) != c.same {
 			t.Errorf("%+v: %v", c.b, !c.same)

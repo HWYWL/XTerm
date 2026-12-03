@@ -438,6 +438,50 @@ func TestManagerMove(t *testing.T) {
 	}
 }
 
+// Ctrl-click adds a row, Shift-click takes the rows between, and a drag
+// of one chosen row moves them all.
+func TestManagerMultiSelect(t *testing.T) {
+	a, _, tt := openTestManager(t)
+	saves := 0
+	a.saveHosts = func(*config.Store) error { saves++; return nil }
+
+	// Shift-click on two rows beside each other.
+	tt.ClickAt(rowCenter(t, tt, "web-1"))
+	sx, sy := rowCenter(t, tt, "web-2")
+	tt.ClickAtWith(ui.Shift, sx, sy)
+	if l := a.manager.sel.Len(); l != 2 {
+		t.Fatalf("shift-click chose %d rows", l)
+	}
+	x, y := rowCenter(t, tt, "web-2")
+	tx, ty := rowCenter(t, tt, "Lab")
+	dragTo(tt, x-200, y, tx-200, ty)
+	for _, id := range []string{"web-1", "web-2"} {
+		if h := a.hosts.Host(id); h.Folder != "lab" {
+			t.Errorf("%s in %q; rows %q", id, h.Folder, shown(a))
+		}
+	}
+
+	// Ctrl-click adds a row to the choice.
+	tt.Frame()
+	tt.ClickAt(rowCenter(t, tt, "vps"))
+	cx, cy := rowCenter(t, tt, "pg-main")
+	tt.ClickAtWith(ui.Ctrl, cx, cy)
+	if !a.manager.sel.Has(managerItem{host: "vps"}) || !a.manager.sel.Has(managerItem{host: "pg"}) {
+		t.Fatalf("ctrl-click chose %d rows", a.manager.sel.Len())
+	}
+	x, y = rowCenter(t, tt, "pg-main")
+	tx, ty = rowCenter(t, tt, "Production")
+	dragTo(tt, x-200, y, tx-200, ty)
+	for _, id := range []string{"vps", "pg"} {
+		if h := a.hosts.Host(id); h.Folder != "prod" {
+			t.Errorf("%s in %q; rows %q", id, h.Folder, shown(a))
+		}
+	}
+	if saves != 2 {
+		t.Errorf("%d saves", saves)
+	}
+}
+
 func TestManagerSoftDeleteAndRestore(t *testing.T) {
 	a, p, tt := openTestManager(t)
 	saved := savedHosts(a)

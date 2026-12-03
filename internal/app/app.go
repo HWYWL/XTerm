@@ -243,6 +243,9 @@ type App struct {
 	dbPrompt   *dbPrompt
 	dbQuestion *dbQuestion
 
+	// The notes page's tree, open note and prompts (notes.go).
+	notes notesState
+
 	// The assets window's counts (assets.go): this run's, the days kept in
 	// asset_stats.json, and the range the window shows.
 	assetRun   assetTotals
@@ -396,7 +399,12 @@ func New(plat Platform) *App {
 
 		importSources: allImportSources(),
 		home:          homeDir,
-		newRemote:     syncRemote,
+	}
+	a.newRemote = func(s config.SyncSettings, credential string) (cloudsync.Remote, error) {
+		if s.Provider == config.SyncStorage {
+			return a.storageRemote(s, credential)
+		}
+		return syncRemote(s, credential)
 	}
 	a.hosts, _ = config.LoadHosts()
 	a.settings = config.LoadSettings()
@@ -491,6 +499,8 @@ func (a *App) sidebar(c *ui.Context) {
 						ui.Column(c).Grow(1).MinHeight(0).Children(func() { a.monitorPanel(c) })
 					case leftConnections:
 						a.connectionPage(c)
+					case leftNotes:
+						a.notesPage(c)
 					default:
 						a.sessionsPage(c)
 					}
@@ -519,7 +529,12 @@ func (a *App) mainArea(c *ui.Context) {
 // monitor on the right, the right column holds it too, on top, over the
 // panel when that is there.
 func (a *App) mainContent(c *ui.Context) {
-	// A Redis tab shows its command line alone, a serial or Telnet tab
+	// The notes page shows the chosen note in the main area, in place of
+	// the sessions.
+	if a.leftPage() == leftNotes {
+		a.notesArea(c)
+		return
+	}	// A Redis tab shows its command line alone, a serial or Telnet tab
 	// its terminal, and an RDP or VNC tab its desktop: the panel's tabs,
 	// the monitor and the rest are the shell's, which these protocols
 	// have not.

@@ -85,6 +85,13 @@ var importTexts = map[importer.Kind]importText{
 		errorText: tableErrorText,
 		template:  tableTemplate,
 	},
+	importer.XTerm: {
+		name:      locales.ImportSourceXTerm,
+		choose:    locales.ChooseXTermFile,
+		fileTypes: locales.JsonFiles,
+		notFound:  locales.XtermNotFound,
+		note:      locales.XtermNote,
+	},
 }
 
 // sshConfigPath is where ssh reads its user's config on goos, as its

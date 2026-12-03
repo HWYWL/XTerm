@@ -221,6 +221,15 @@ type databaseState struct {
 	resultTab int
 	cursorRow int
 	cursorCol int
+	// selAnchor is the row a range of selected rows starts at; the range
+	// runs from it to the result's selected row, q.row. A cell is selected
+	// instead when both are the same row and cursorCol is not -1.
+	selAnchor int
+	// dragRow is the row number being dragged, with dragActive telling a
+	// drag from a still pointer, and dragDy how far it moved down.
+	dragActive bool
+	dragRow    int
+	dragDy     float32
 	gridWidth float32
 	gridTries int
 
@@ -293,6 +302,15 @@ func (s *Session) databaseStateInit() {
 	if !st.loaded {
 		st.rootOpen, st.dbOpen, st.tablesOpen, st.viewsOpen = true, true, true, true
 	}
+}
+
+// resetGridSelection chooses row of the result grid and drops any range
+// or cell selection and drag.
+func (st *databaseState) resetGridSelection(row int) {
+	st.cursorRow, st.cursorCol = row, -1
+	st.selAnchor = row
+	st.dragActive = false
+	st.dragDy = 0
 }
 
 // defaultDatabaseRows is how many rows the console shows when neither
@@ -727,6 +745,9 @@ func (a *App) dbRunQuery(s *Session, q *dbQuery, query string, total int) {
 					if q.row < 0 || q.row >= len(rows) {
 						q.row = 0
 					}
+					if s.dbState.currentQuery() == q {
+						s.dbState.resetGridSelection(q.row)
+					}
 				} else if s.dbState.currentQuery() == q {
 					s.dbState.resultTab = 1
 				}
@@ -793,7 +814,7 @@ func (a *App) dbAddQuery(s *Session) {
 	st.active = len(st.queries) - 1
 	st.focus = true
 	st.resultTab = 0
-	st.cursorRow, st.cursorCol = -1, -1
+	st.resetGridSelection(0)
 }
 
 // dbNextQuery is the number of the next query tab, the least unused.
@@ -851,7 +872,7 @@ func (a *App) dbCloseOtherQueries(s *Session, i int) {
 	st.queries = []*dbQuery{keep}
 	st.active = 0
 	st.resultTab = 0
-	st.cursorRow, st.cursorCol = -1, -1
+	st.resetGridSelection(keep.row)
 }
 
 // dbCloseAllQueries closes every query tab, leaving a new empty one.
@@ -865,7 +886,7 @@ func (a *App) dbCloseAllQueries(s *Session) {
 	st.queries = []*dbQuery{newDBQuery(fmt.Sprintf(locales.DatabaseQuery(), 1), "")}
 	st.active = 0
 	st.resultTab = 0
-	st.cursorRow, st.cursorCol = -1, -1
+	st.resetGridSelection(0)
 }
 
 // dbOpenTable opens table in its query tab, or in the current one when it
@@ -873,7 +894,7 @@ func (a *App) dbCloseAllQueries(s *Session) {
 func (a *App) dbOpenTable(s *Session, table string) {
 	st := &s.dbState
 	st.activeTable = table
-	st.cursorRow, st.cursorCol = -1, -1
+	st.resetGridSelection(0)
 	if st.mongo != nil {
 		name := fmt.Sprintf("%s · %s", table, locales.DatabaseQueryWord())
 		for i, q := range st.queries {

@@ -345,6 +345,7 @@ func (a *App) dbRunMongo(s *Session) {
 					if q.row < 0 || q.row >= len(rows) {
 						q.row = 0
 					}
+					st.resetGridSelection(q.row)
 				} else {
 					st.resultTab = 1
 				}

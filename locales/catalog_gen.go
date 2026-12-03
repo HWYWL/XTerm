@@ -8244,6 +8244,276 @@ func (msgs Messages) FieldNotes() string {
 	return Catalog.Format(msgs.locale, "fieldNotes", nil)
 }
 
+// Notes says "Notes"
+// in the language the app shows.
+func Notes() string { return In(i18n.Locale()).Notes() }
+
+// Notes says "Notes"
+// in the language of msgs.
+func (msgs Messages) Notes() string {
+	return Catalog.Format(msgs.locale, "notes", nil)
+}
+
+// NoteNewMarkdown says "New Markdown document"
+// in the language the app shows.
+func NoteNewMarkdown() string { return In(i18n.Locale()).NoteNewMarkdown() }
+
+// NoteNewMarkdown says "New Markdown document"
+// in the language of msgs.
+func (msgs Messages) NoteNewMarkdown() string {
+	return Catalog.Format(msgs.locale, "noteNewMarkdown", nil)
+}
+
+// NoteNewText says "New text document"
+// in the language the app shows.
+func NoteNewText() string { return In(i18n.Locale()).NoteNewText() }
+
+// NoteNewText says "New text document"
+// in the language of msgs.
+func (msgs Messages) NoteNewText() string {
+	return Catalog.Format(msgs.locale, "noteNewText", nil)
+}
+
+// NoteNewFolder says "New folder"
+// in the language the app shows.
+func NoteNewFolder() string { return In(i18n.Locale()).NoteNewFolder() }
+
+// NoteNewFolder says "New folder"
+// in the language of msgs.
+func (msgs Messages) NoteNewFolder() string {
+	return Catalog.Format(msgs.locale, "noteNewFolder", nil)
+}
+
+// NoteShowInFolder says "Show in file manager"
+// in the language the app shows.
+func NoteShowInFolder() string { return In(i18n.Locale()).NoteShowInFolder() }
+
+// NoteShowInFolder says "Show in file manager"
+// in the language of msgs.
+func (msgs Messages) NoteShowInFolder() string {
+	return Catalog.Format(msgs.locale, "noteShowInFolder", nil)
+}
+
+// NoteExport says "Export"
+// in the language the app shows.
+func NoteExport() string { return In(i18n.Locale()).NoteExport() }
+
+// NoteExport says "Export"
+// in the language of msgs.
+func (msgs Messages) NoteExport() string {
+	return Catalog.Format(msgs.locale, "noteExport", nil)
+}
+
+// NoteName says "Name"
+// in the language the app shows.
+func NoteName() string { return In(i18n.Locale()).NoteName() }
+
+// NoteName says "Name"
+// in the language of msgs.
+func (msgs Messages) NoteName() string {
+	return Catalog.Format(msgs.locale, "noteName", nil)
+}
+
+// NoteDeleteAsk says "Delete %s? This cannot be undone."
+// in the language the app shows.
+func NoteDeleteAsk() string { return In(i18n.Locale()).NoteDeleteAsk() }
+
+// NoteDeleteAsk says "Delete %s? This cannot be undone."
+// in the language of msgs.
+func (msgs Messages) NoteDeleteAsk() string {
+	return Catalog.Format(msgs.locale, "noteDeleteAsk", nil)
+}
+
+// NoteEmpty says "No notes yet; right-click to create one."
+// in the language the app shows.
+func NoteEmpty() string { return In(i18n.Locale()).NoteEmpty() }
+
+// NoteEmpty says "No notes yet; right-click to create one."
+// in the language of msgs.
+func (msgs Messages) NoteEmpty() string {
+	return Catalog.Format(msgs.locale, "noteEmpty", nil)
+}
+
+// NoteNoSelection says "Choose a note on the left to edit and preview it."
+// in the language the app shows.
+func NoteNoSelection() string { return In(i18n.Locale()).NoteNoSelection() }
+
+// NoteNoSelection says "Choose a note on the left to edit and preview it."
+// in the language of msgs.
+func (msgs Messages) NoteNoSelection() string {
+	return Catalog.Format(msgs.locale, "noteNoSelection", nil)
+}
+
+// NotePreview says "Preview"
+// in the language the app shows.
+func NotePreview() string { return In(i18n.Locale()).NotePreview() }
+
+// NotePreview says "Preview"
+// in the language of msgs.
+func (msgs Messages) NotePreview() string {
+	return Catalog.Format(msgs.locale, "notePreview", nil)
+}
+
+// NoteSaved says "Saved"
+// in the language the app shows.
+func NoteSaved() string { return In(i18n.Locale()).NoteSaved() }
+
+// NoteSaved says "Saved"
+// in the language of msgs.
+func (msgs Messages) NoteSaved() string {
+	return Catalog.Format(msgs.locale, "noteSaved", nil)
+}
+
+// NoteEditing says "Editing…"
+// in the language the app shows.
+func NoteEditing() string { return In(i18n.Locale()).NoteEditing() }
+
+// NoteEditing says "Editing…"
+// in the language of msgs.
+func (msgs Messages) NoteEditing() string {
+	return Catalog.Format(msgs.locale, "noteEditing", nil)
+}
+
+// NoteOpenFailed says "Cannot open %s: %s"
+// in the language the app shows.
+func NoteOpenFailed() string { return In(i18n.Locale()).NoteOpenFailed() }
+
+// NoteOpenFailed says "Cannot open %s: %s"
+// in the language of msgs.
+func (msgs Messages) NoteOpenFailed() string {
+	return Catalog.Format(msgs.locale, "noteOpenFailed", nil)
+}
+
+// NoteSaveFailed says "Cannot save %s: %s"
+// in the language the app shows.
+func NoteSaveFailed() string { return In(i18n.Locale()).NoteSaveFailed() }
+
+// NoteSaveFailed says "Cannot save %s: %s"
+// in the language of msgs.
+func (msgs Messages) NoteSaveFailed() string {
+	return Catalog.Format(msgs.locale, "noteSaveFailed", nil)
+}
+
+// NoteRenameFailed says "Rename failed: %s"
+// in the language the app shows.
+func NoteRenameFailed() string { return In(i18n.Locale()).NoteRenameFailed() }
+
+// NoteRenameFailed says "Rename failed: %s"
+// in the language of msgs.
+func (msgs Messages) NoteRenameFailed() string {
+	return Catalog.Format(msgs.locale, "noteRenameFailed", nil)
+}
+
+// NoteAI says "AI"
+// in the language the app shows.
+func NoteAI() string { return In(i18n.Locale()).NoteAI() }
+
+// NoteAI says "AI"
+// in the language of msgs.
+func (msgs Messages) NoteAI() string {
+	return Catalog.Format(msgs.locale, "noteAI", nil)
+}
+
+// NoteAIPlaceholder says "How to organize it, e.g. an outline, shorter"
+// in the language the app shows.
+func NoteAIPlaceholder() string { return In(i18n.Locale()).NoteAIPlaceholder() }
+
+// NoteAIPlaceholder says "How to organize it, e.g. an outline, shorter"
+// in the language of msgs.
+func (msgs Messages) NoteAIPlaceholder() string {
+	return Catalog.Format(msgs.locale, "noteAIPlaceholder", nil)
+}
+
+// NoteAISend says "Organize"
+// in the language the app shows.
+func NoteAISend() string { return In(i18n.Locale()).NoteAISend() }
+
+// NoteAISend says "Organize"
+// in the language of msgs.
+func (msgs Messages) NoteAISend() string {
+	return Catalog.Format(msgs.locale, "noteAISend", nil)
+}
+
+// NoteAIReplace says "Replace text"
+// in the language the app shows.
+func NoteAIReplace() string { return In(i18n.Locale()).NoteAIReplace() }
+
+// NoteAIReplace says "Replace text"
+// in the language of msgs.
+func (msgs Messages) NoteAIReplace() string {
+	return Catalog.Format(msgs.locale, "noteAIReplace", nil)
+}
+
+// NoteAIAppend says "Append"
+// in the language the app shows.
+func NoteAIAppend() string { return In(i18n.Locale()).NoteAIAppend() }
+
+// NoteAIAppend says "Append"
+// in the language of msgs.
+func (msgs Messages) NoteAIAppend() string {
+	return Catalog.Format(msgs.locale, "noteAIAppend", nil)
+}
+
+// NoteAIEmpty says "Type an instruction and press Organize; the assistant's answer appears here."
+// in the language the app shows.
+func NoteAIEmpty() string { return In(i18n.Locale()).NoteAIEmpty() }
+
+// NoteAIEmpty says "Type an instruction and press Organize; the assistant's answer appears here."
+// in the language of msgs.
+func (msgs Messages) NoteAIEmpty() string {
+	return Catalog.Format(msgs.locale, "noteAIEmpty", nil)
+}
+
+// NoteAISystem says "You organize documents. Keep Markdown, and answer with the organized text only, without explanations."
+// in the language the app shows.
+func NoteAISystem() string { return In(i18n.Locale()).NoteAISystem() }
+
+// NoteAISystem says "You organize documents. Keep Markdown, and answer with the organized text only, without explanations."
+// in the language of msgs.
+func (msgs Messages) NoteAISystem() string {
+	return Catalog.Format(msgs.locale, "noteAISystem", nil)
+}
+
+// NoteAIRequest says "Organize this note as asked.\n\nInstruction: %s\n\nNote:\n%s"
+// in the language the app shows.
+func NoteAIRequest() string { return In(i18n.Locale()).NoteAIRequest() }
+
+// NoteAIRequest says "Organize this note as asked.\n\nInstruction: %s\n\nNote:\n%s"
+// in the language of msgs.
+func (msgs Messages) NoteAIRequest() string {
+	return Catalog.Format(msgs.locale, "noteAIRequest", nil)
+}
+
+// NoteAIDefault says "Improve the structure, remove repetitions, and keep every fact and link."
+// in the language the app shows.
+func NoteAIDefault() string { return In(i18n.Locale()).NoteAIDefault() }
+
+// NoteAIDefault says "Improve the structure, remove repetitions, and keep every fact and link."
+// in the language of msgs.
+func (msgs Messages) NoteAIDefault() string {
+	return Catalog.Format(msgs.locale, "noteAIDefault", nil)
+}
+
+// NotePasteImage says "Paste image"
+// in the language the app shows.
+func NotePasteImage() string { return In(i18n.Locale()).NotePasteImage() }
+
+// NotePasteImage says "Paste image"
+// in the language of msgs.
+func (msgs Messages) NotePasteImage() string {
+	return Catalog.Format(msgs.locale, "notePasteImage", nil)
+}
+
+// NoteImageMissing says "Missing image: %s"
+// in the language the app shows.
+func NoteImageMissing() string { return In(i18n.Locale()).NoteImageMissing() }
+
+// NoteImageMissing says "Missing image: %s"
+// in the language of msgs.
+func (msgs Messages) NoteImageMissing() string {
+	return Catalog.Format(msgs.locale, "noteImageMissing", nil)
+}
+
 // Browse says "Browse…"
 // in the language the app shows.
 func Browse() string { return In(i18n.Locale()).Browse() }
@@ -13706,6 +13976,46 @@ func (msgs Messages) ImportSourceTable() string {
 	return Catalog.Format(msgs.locale, "importSourceTable", nil)
 }
 
+// ImportSourceXTerm says "XTerm JSON"
+// in the language the app shows.
+func ImportSourceXTerm() string { return In(i18n.Locale()).ImportSourceXTerm() }
+
+// ImportSourceXTerm says "XTerm JSON"
+// in the language of msgs.
+func (msgs Messages) ImportSourceXTerm() string {
+	return Catalog.Format(msgs.locale, "importSourceXTerm", nil)
+}
+
+// ChooseXTermFile says "Choose an XTerm JSON file"
+// in the language the app shows.
+func ChooseXTermFile() string { return In(i18n.Locale()).ChooseXTermFile() }
+
+// ChooseXTermFile says "Choose an XTerm JSON file"
+// in the language of msgs.
+func (msgs Messages) ChooseXTermFile() string {
+	return Catalog.Format(msgs.locale, "chooseXTermFile", nil)
+}
+
+// XtermNotFound says "Choose the connections.json exported by XTerm."
+// in the language the app shows.
+func XtermNotFound() string { return In(i18n.Locale()).XtermNotFound() }
+
+// XtermNotFound says "Choose the connections.json exported by XTerm."
+// in the language of msgs.
+func (msgs Messages) XtermNotFound() string {
+	return Catalog.Format(msgs.locale, "xtermNotFound", nil)
+}
+
+// XtermNote says "The export has no passwords: they go into the system keychain when you connect."
+// in the language the app shows.
+func XtermNote() string { return In(i18n.Locale()).XtermNote() }
+
+// XtermNote says "The export has no passwords: they go into the system keychain when you connect."
+// in the language of msgs.
+func (msgs Messages) XtermNote() string {
+	return Catalog.Format(msgs.locale, "xtermNote", nil)
+}
+
 // ChooseTableFile says "Choose a server list (CSV or Excel)"
 // in the language the app shows.
 func ChooseTableFile() string { return In(i18n.Locale()).ChooseTableFile() }
@@ -14626,6 +14936,76 @@ func SyncS3() string { return In(i18n.Locale()).SyncS3() }
 // in the language of msgs.
 func (msgs Messages) SyncS3() string {
 	return Catalog.Format(msgs.locale, "syncS3", nil)
+}
+
+// SyncStorage says "Saved storage"
+// in the language the app shows.
+func SyncStorage() string { return In(i18n.Locale()).SyncStorage() }
+
+// SyncStorage says "Saved storage"
+// in the language of msgs.
+func (msgs Messages) SyncStorage() string {
+	return Catalog.Format(msgs.locale, "syncStorage", nil)
+}
+
+// SyncStorageHost says "Storage connection"
+// in the language the app shows.
+func SyncStorageHost() string { return In(i18n.Locale()).SyncStorageHost() }
+
+// SyncStorageHost says "Storage connection"
+// in the language of msgs.
+func (msgs Messages) SyncStorageHost() string {
+	return Catalog.Format(msgs.locale, "syncStorageHost", nil)
+}
+
+// SyncStorageHostHint says "An object storage connection saved in Connections. Its own login and bucket are used."
+// in the language the app shows.
+func SyncStorageHostHint() string { return In(i18n.Locale()).SyncStorageHostHint() }
+
+// SyncStorageHostHint says "An object storage connection saved in Connections. Its own login and bucket are used."
+// in the language of msgs.
+func (msgs Messages) SyncStorageHostHint() string {
+	return Catalog.Format(msgs.locale, "syncStorageHostHint", nil)
+}
+
+// SyncStorageNone says "No object storage connection yet: make one in Connections first."
+// in the language the app shows.
+func SyncStorageNone() string { return In(i18n.Locale()).SyncStorageNone() }
+
+// SyncStorageNone says "No object storage connection yet: make one in Connections first."
+// in the language of msgs.
+func (msgs Messages) SyncStorageNone() string {
+	return Catalog.Format(msgs.locale, "syncStorageNone", nil)
+}
+
+// SyncStorageKey says "File path"
+// in the language the app shows.
+func SyncStorageKey() string { return In(i18n.Locale()).SyncStorageKey() }
+
+// SyncStorageKey says "File path"
+// in the language of msgs.
+func (msgs Messages) SyncStorageKey() string {
+	return Catalog.Format(msgs.locale, "syncStorageKey", nil)
+}
+
+// SyncStorageKeyHint says "A folder or a file in that storage: a folder gets finallyshell-sync.json; empty means XTerm/."
+// in the language the app shows.
+func SyncStorageKeyHint() string { return In(i18n.Locale()).SyncStorageKeyHint() }
+
+// SyncStorageKeyHint says "A folder or a file in that storage: a folder gets finallyshell-sync.json; empty means XTerm/."
+// in the language of msgs.
+func (msgs Messages) SyncStorageKeyHint() string {
+	return Catalog.Format(msgs.locale, "syncStorageKeyHint", nil)
+}
+
+// SyncStorageMissing says "That storage connection was not found."
+// in the language the app shows.
+func SyncStorageMissing() string { return In(i18n.Locale()).SyncStorageMissing() }
+
+// SyncStorageMissing says "That storage connection was not found."
+// in the language of msgs.
+func (msgs Messages) SyncStorageMissing() string {
+	return Catalog.Format(msgs.locale, "syncStorageMissing", nil)
 }
 
 // SyncGistToken says "Token"
@@ -17326,14 +17706,24 @@ func (msgs Messages) AiTesting() string {
 	return Catalog.Format(msgs.locale, "aiTesting", nil)
 }
 
-// AiTestOK says "Connected."
+// AiTestOK says "Connected 😁"
 // in the language the app shows.
 func AiTestOK() string { return In(i18n.Locale()).AiTestOK() }
 
-// AiTestOK says "Connected."
+// AiTestOK says "Connected 😁"
 // in the language of msgs.
 func (msgs Messages) AiTestOK() string {
 	return Catalog.Format(msgs.locale, "aiTestOK", nil)
+}
+
+// AiTestFailedShort says "Connection failed 😭"
+// in the language the app shows.
+func AiTestFailedShort() string { return In(i18n.Locale()).AiTestFailedShort() }
+
+// AiTestFailedShort says "Connection failed 😭"
+// in the language of msgs.
+func (msgs Messages) AiTestFailedShort() string {
+	return Catalog.Format(msgs.locale, "aiTestFailedShort", nil)
 }
 
 // AiTestFailed says "Connection failed: {error}"
@@ -20176,6 +20566,16 @@ func DatabaseEditDefinition() string { return In(i18n.Locale()).DatabaseEditDefi
 // in the language of msgs.
 func (msgs Messages) DatabaseEditDefinition() string {
 	return Catalog.Format(msgs.locale, "databaseEditDefinition", nil)
+}
+
+// DatabaseRowNumber says "Row %d"
+// in the language the app shows.
+func DatabaseRowNumber() string { return In(i18n.Locale()).DatabaseRowNumber() }
+
+// DatabaseRowNumber says "Row %d"
+// in the language of msgs.
+func (msgs Messages) DatabaseRowNumber() string {
+	return Catalog.Format(msgs.locale, "databaseRowNumber", nil)
 }
 
 // DatabaseRowLimit says "Rows"

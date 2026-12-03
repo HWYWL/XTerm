@@ -13,10 +13,11 @@ import (
 type SyncProvider string
 
 const (
-	SyncOff    SyncProvider = ""       // not synced
-	SyncGist   SyncProvider = "gist"   // a secret GitHub gist
-	SyncWebDAV SyncProvider = "webdav" // a WebDAV folder
-	SyncS3     SyncProvider = "s3"     // an S3-compatible bucket
+	SyncOff     SyncProvider = ""        // not synced
+	SyncGist    SyncProvider = "gist"    // a secret GitHub gist
+	SyncWebDAV  SyncProvider = "webdav"  // a WebDAV folder
+	SyncS3      SyncProvider = "s3"      // an S3-compatible bucket
+	SyncStorage SyncProvider = "storage" // a saved object storage connection
 )
 
 // SyncSettings are the Sync page's settings. The provider's credential
@@ -41,6 +42,12 @@ type SyncSettings struct {
 	S3Bucket      string `json:"s3Bucket,omitempty"`
 	S3Key         string `json:"s3Key,omitempty"`
 	S3AccessKeyID string `json:"s3AccessKeyId,omitempty"`
+
+	// StorageHost is the saved object storage connection the file is kept
+	// in, when the provider is SyncStorage, and StorageKey its key there
+	// ("" for the default file name).
+	StorageHost string `json:"storageHost,omitempty"`
+	StorageKey  string `json:"storageKey,omitempty"`
 
 	// Passwords includes the saved passwords and key passphrases.
 	Passwords bool `json:"passwords,omitempty"`
@@ -74,6 +81,15 @@ func (s SyncSettings) Remote() string {
 		return "webdav " + s.WebDAVUser + " " + s.WebDAVURL
 	case SyncS3:
 		return "s3 " + s.S3Endpoint + " " + s.S3Bucket + " " + s.S3Key
+	case SyncStorage:
+		key := strings.Trim(strings.TrimSpace(s.StorageKey), "/")
+		if key == "" {
+			key = "XTerm"
+		}
+		if !strings.Contains(key[strings.LastIndex(key, "/")+1:], ".") {
+			key += "/finallyshell-sync.json"
+		}
+		return "storage " + s.StorageHost + " " + key
 	}
 	return ""
 }

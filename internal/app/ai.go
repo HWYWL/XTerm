@@ -42,13 +42,20 @@ const (
 type aiState struct {
 	// key is the chosen provider's API key, as read from the store, and
 	// keyFor the provider it was read for.
-	key       string
-	keyFor    string
-	keyLoaded bool
+	key        string
+	keyFor     string
+	keyLoaded  bool
+	keyLoading bool
 	// test says what the test of the provider's connection did, if it was
-	// asked.
-	test    string
+	// asked: tested, and either testOK or the error.
+	tested  bool
+	testOK  bool
+	testErr string
 	testing bool
+	// testWaits runs the test once the API key is read.
+	testWaits bool
+	// showKeys says whether each provider's API key shows.
+	showKeys map[string]bool
 	// newModel is the model the options page is about to add.
 	newModel string
 }
@@ -128,13 +135,17 @@ func (a *App) ensureAIKey() {
 	if st.keyLoaded && st.keyFor == p.ID {
 		return
 	}
-	st.keyFor, st.keyLoaded = p.ID, false
+	if st.keyLoading && st.keyFor == p.ID {
+		return
+	}
+	st.keyFor, st.keyLoaded, st.keyLoading = p.ID, false, true
 	key := config.AIKeyName(p.ID)
 	a.secret(key, func(v string, _ bool) {
 		if st.keyFor != p.ID {
 			return // another provider was chosen meanwhile
 		}
-		st.key, st.keyLoaded = v, true
+		st.key, st.keyLoaded, st.keyLoading = v, true, false
+		a.redraw()
 	})
 }
 

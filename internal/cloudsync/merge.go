@@ -30,6 +30,14 @@ type Payload struct {
 	// Secrets are saved passwords and passphrases, by their key in the
 	// system's credential store: only from devices that include them.
 	Secrets map[string]string `json:"secrets,omitempty"`
+	// Notes are the notes page's documents, by their path in its folder,
+	// with slashes between folders, and their content: for providers that
+	// keep them in the sync file.
+	Notes map[string]string `json:"notes,omitempty"`
+	// NoteFiles are the same documents' SHA-256 hashes, by the same paths:
+	// for a saved storage, which keeps each note as its own encrypted
+	// file, so that the sync file says which ones exist.
+	NoteFiles map[string]string `json:"noteFiles,omitempty"`
 }
 
 // Clone is a copy of p sharing no maps or lists with it.
@@ -39,15 +47,18 @@ func (p *Payload) Clone() *Payload {
 	c.Hosts = slices.Clone(p.Hosts)
 	c.Settings = maps.Clone(p.Settings)
 	c.Secrets = maps.Clone(p.Secrets)
+	c.Notes = maps.Clone(p.Notes)
+	c.NoteFiles = maps.Clone(p.NoteFiles)
 	return &c
 }
 
-// Equal says whether a and b hold the same folders, hosts, settings and
-// secrets. The order of folders and hosts, the device and the time do not
-// count.
+// Equal says whether a and b hold the same folders, hosts, settings,
+// secrets, notes and note files. The order of folders and hosts, the
+// device and the time do not count.
 func Equal(a, b *Payload) bool {
 	return sameItems(a.Folders, b.Folders) && sameItems(a.Hosts, b.Hosts) &&
-		maps.EqualFunc(a.Settings, b.Settings, sameJSON) && maps.Equal(a.Secrets, b.Secrets)
+		maps.EqualFunc(a.Settings, b.Settings, sameJSON) && maps.Equal(a.Secrets, b.Secrets) &&
+		maps.Equal(a.Notes, b.Notes) && maps.Equal(a.NoteFiles, b.NoteFiles)
 }
 
 // Merge merges local and remote three ways, against base, the payload
@@ -76,8 +87,18 @@ func Merge(base, local, remote *Payload) (merged *Payload, conflicts int) {
 	conflicts += n
 	m.Secrets, n = mergeMap(base.Secrets, local.Secrets, remote.Secrets, func(a, b string) bool { return a == b })
 	conflicts += n
+	m.Notes, n = mergeMap(base.Notes, local.Notes, remote.Notes, func(a, b string) bool { return a == b })
+	conflicts += n
+	m.NoteFiles, n = mergeMap(base.NoteFiles, local.NoteFiles, remote.NoteFiles, func(a, b string) bool { return a == b })
+	conflicts += n
 	if len(m.Secrets) == 0 {
 		m.Secrets = nil
+	}
+	if len(m.Notes) == 0 {
+		m.Notes = nil
+	}
+	if len(m.NoteFiles) == 0 {
+		m.NoteFiles = nil
 	}
 	return m, conflicts
 }

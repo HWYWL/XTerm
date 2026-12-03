@@ -8,9 +8,12 @@ import (
 	"path/filepath"
 )
 
-// Dir is where the app keeps its files: $FINALLYSHELL_DIR, else
-// <user config dir>/finallyshell.
+// Dir is where the app keeps its files: $XTERM_DIR, else the old name's
+// $FINALLYSHELL_DIR, else <user config dir>/XTerm.
 func Dir() string {
+	if d := os.Getenv("XTERM_DIR"); d != "" {
+		return d
+	}
 	if d := os.Getenv("FINALLYSHELL_DIR"); d != "" {
 		return d
 	}
@@ -18,7 +21,7 @@ func Dir() string {
 	if err != nil {
 		d = "."
 	}
-	return filepath.Join(d, "finallyshell")
+	return filepath.Join(d, "XTerm")
 }
 
 // What closing the main window does, as Settings.CloseAction says.
@@ -311,10 +314,12 @@ type Settings struct {
 }
 
 // LeftPanelConnections is Settings.LeftPanelPage showing the
-// connections, and LeftPanelSystem the server monitor.
+// connections, LeftPanelSystem the server monitor, and LeftPanelNotes the
+// notes.
 const (
 	LeftPanelConnections = "connections"
 	LeftPanelSystem      = "system"
+	LeftPanelNotes       = "notes"
 )
 
 // PanelRight is Settings.BottomPanelSide with the panel, and

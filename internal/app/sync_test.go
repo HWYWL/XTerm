@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +15,7 @@ import (
 
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
+	"finallyshell/internal/objectstore"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -442,5 +445,108 @@ func TestSyncPasswordSavedDuringSync(t *testing.T) {
 	one.p.until(t, "the store", storeSettled(one.a, one.p))
 	if got := one.p.stored[key]; got != "mine" {
 		t.Fatalf("the other device has %q", got)
+	}
+}
+
+// A saved local storage connection keeps the sync file as a remote.
+func TestStorageRemote(t *testing.T) {
+	a, _ := testApp(t)
+	dir := t.TempDir()
+	h := &config.Host{ID: "store", Name: "local storage", Protocol: config.ProtocolObject,
+		Object: &config.ObjectSettings{Provider: "local", LocalPath: dir}}
+	a.hosts.Add(h)
+	r, err := a.storageRemote(config.SyncSettings{
+		Provider: config.SyncStorage, StorageHost: h.ID, StorageKey: "xterm-sync.json",
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, _, err := r.Get(ctx); !errors.Is(err, cloudsync.ErrNotFound) {
+		t.Errorf("empty storage: %v", err)
+	}
+	data := []byte(`{"schema":15}`)
+	if _, err := r.Put(ctx, data, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := r.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(data) {
+		t.Errorf("read %q", got)
+	}
+}
+
+// A path that names a folder gets the default file in it.
+func TestSyncObjectKey(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"", "XTerm/" + cloudsync.FileName},
+		{"/info", "info/" + cloudsync.FileName},
+		{"info/", "info/" + cloudsync.FileName},
+		{"info", "info/" + cloudsync.FileName},
+		{"info/sync.json", "info/sync.json"},
+		{"/xterm.json", "xterm.json"},
+	} {
+		if got := syncObjectKey(c.in); got != c.want {
+			t.Errorf("%q: %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// Notes are their own encrypted files in a saved storage: uploaded,
+// read on a device that lacks them, and deleted when the sync drops them.
+func TestSyncNoteFiles(t *testing.T) {
+	a, _ := testApp(t)
+	dir := t.TempDir()
+	h := &config.Host{ID: "store", Name: "local storage", Protocol: config.ProtocolObject,
+		Object: &config.ObjectSettings{Provider: "local", LocalPath: dir}}
+	a.hosts.Add(h)
+	r, err := a.storageRemote(config.SyncSettings{Provider: config.SyncStorage, StorageHost: h.ID}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote, ok := r.(*objectStorageRemote)
+	if !ok {
+		t.Fatalf("remote %T", r)
+	}
+	ctx := context.Background()
+	password := "secret"
+	text := "# note\n"
+	img := "PNGDATA"
+	merged := map[string]string{"work/a.md": noteHash(text), "images/x.png": noteHash(img)}
+	if _, err := a.syncNoteFiles(ctx, remote, password, merged, map[string]string{"work/a.md": text, "images/x.png": img}); err != nil {
+		t.Fatal(err)
+	}
+	if rc, err := remote.store.Get(ctx, noteFileKey(remote.key, "images/x.png")); err != nil {
+		t.Errorf("uploaded image: %v", err)
+	} else {
+		rc.Close()
+	}
+	key := noteFileKey(remote.key, "work/a.md")
+	rc, err := remote.store.Get(ctx, key)
+	if err != nil {
+		t.Fatalf("uploaded %s: %v", key, err)
+	}
+	data, _ := io.ReadAll(rc)
+	rc.Close()
+	plain, err := cloudsync.Open(password, data)
+	if err != nil || string(plain) != text {
+		t.Errorf("remote note %q, %v", plain, err)
+	}
+	// A device without the note reads it.
+	writes, err := a.syncNoteFiles(ctx, remote, password, merged, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if writes["work/a.md"] != text {
+		t.Errorf("writes %q", writes)
+	}
+	// Dropping the note deletes its file.
+	if _, err := a.syncNoteFiles(ctx, remote, password, map[string]string{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := remote.store.Get(ctx, key); !errors.Is(err, objectstore.ErrNotFound) && !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("note file still there: %v", err)
 	}
 }

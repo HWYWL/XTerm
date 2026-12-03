@@ -66,6 +66,7 @@ var readers = []*Reader{
 	mobaXtermReader,
 	sshConfigReader,
 	tableReader,
+	xtermReader,
 }
 
 // Reader is what the import window knows of a source.
@@ -315,9 +316,19 @@ func sortSource(src *Source) {
 func compareFold(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }
 
 // SameTarget tells whether a and b reach the same account: the same
-// address, regardless of case, port and user.
+// protocol, address (regardless of case), port and user. A host with no
+// address, as a serial port, an object storage or WSL, reaches no target
+// to compare: it is never the same as another.
 func SameTarget(a, b *config.Host) bool {
-	return strings.EqualFold(strings.TrimSpace(a.Addr), strings.TrimSpace(b.Addr)) &&
+	if a.ProtocolOrDefault() != b.ProtocolOrDefault() {
+		return false
+	}
+	addrA := strings.TrimSpace(a.Addr)
+	addrB := strings.TrimSpace(b.Addr)
+	if addrA == "" || addrB == "" {
+		return false
+	}
+	return strings.EqualFold(addrA, addrB) &&
 		a.PortOr22() == b.PortOr22() && a.User == b.User
 }
 

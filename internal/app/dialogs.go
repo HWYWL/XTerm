@@ -55,6 +55,7 @@ func (a *App) dialogs(c *ui.Context) {
 	a.managerPromptView(c, &a.connTree)
 	a.managerQuestionView(c, &a.connTree)
 	a.databaseDialogs(c)
+	a.notesDialogs(c)
 }
 
 func (a *App) passwordView(c *ui.Context) {

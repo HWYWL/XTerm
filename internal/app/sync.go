@@ -13,15 +13,20 @@ package app
 // meanwhile.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"io/fs"
 	"os"
+	"path"
 	"strings"
 	"time"
 
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
+	"finallyshell/internal/objectstore"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -74,6 +79,8 @@ type syncState struct {
 	// not carry, as a password saved meanwhile; automatic sync syncs
 	// again at its next check.
 	again bool
+	// show says whether each secret field shows its text.
+	show map[string]bool
 }
 
 // syncRun is what a sync started with, for syncDone.
@@ -87,6 +94,12 @@ type syncRun struct {
 	secrets  map[string]string
 	// gistID is the gist the sync found or made, "" for another service.
 	gistID string
+	// notes are this device's notes at the start, and noteWrites the ones
+	// the saved storage had that this device lacked; noteFiles are the
+	// notes the sync agreed on, by path and hash.
+	notes      map[string]string
+	noteWrites map[string]string
+	noteFiles  map[string]string
 }
 
 // syncRemote makes the remote of the settings, with the provider's
@@ -106,11 +119,71 @@ func syncRemote(s config.SyncSettings, credential string) (cloudsync.Remote, err
 	return nil, errors.New("sync is off")
 }
 
+// syncObjectKey is the file's key in a saved storage: the path typed,
+// with the default file name when it names a folder (or is empty), under
+// XTerm/ by default.
+func syncObjectKey(raw string) string {
+	raw = strings.TrimSpace(raw)
+	key := strings.Trim(raw, "/")
+	if key == "" {
+		return path.Join(syncFolder, cloudsync.FileName)
+	}
+	if strings.HasSuffix(raw, "/") || path.Ext(path.Base(key)) == "" {
+		return key + "/" + cloudsync.FileName
+	}
+	return key
+}
+
+// syncFolder is the storage folder the sync keeps its files in when the
+// user does not say otherwise.
+const syncFolder = "XTerm"
+
+// storageRemote is the sync file in an object storage or a folder the
+// user saved as a connection.
+func (a *App) storageRemote(s config.SyncSettings, secret string) (cloudsync.Remote, error) {
+	h := a.hosts.Host(s.StorageHost)
+	if h == nil || !h.IsObject() {
+		return nil, errors.New(locales.SyncStorageMissing())
+	}
+	store, err := objectstore.Open(objectOptions(h, secret))
+	if err != nil {
+		return nil, err
+	}
+	return &objectStorageRemote{store: store, key: syncObjectKey(s.StorageKey)}, nil
+}
+
+// objectStorageRemote keeps the sync file through objectstore.Store.
+type objectStorageRemote struct {
+	store objectstore.Store
+	key   string
+}
+
+func (r *objectStorageRemote) Get(ctx context.Context) ([]byte, cloudsync.Version, error) {
+	rc, err := r.store.Get(ctx, r.key)
+	if errors.Is(err, objectstore.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
+		return nil, cloudsync.Version{}, cloudsync.ErrNotFound
+	}
+	if err != nil {
+		return nil, cloudsync.Version{}, err
+	}
+	defer rc.Close()
+	data, err := io.ReadAll(rc)
+	return data, cloudsync.Version{}, err
+}
+
+func (r *objectStorageRemote) Put(ctx context.Context, data []byte, _ *cloudsync.Version) (cloudsync.Version, error) {
+	err := r.store.Put(ctx, r.key, bytes.NewReader(data), int64(len(data)), "application/json", nil)
+	return cloudsync.Version{}, err
+}
+
 // syncReady says whether every field the provider needs is filled in,
 // the sync password and credential included.
 func (a *App) syncReady() bool {
 	s, st := a.settings.Sync, &a.sync
-	if st.password == "" || st.credential == "" || st.credFor != s.Provider {
+	if st.password == "" || st.credFor != s.Provider {
+		return false
+	}
+	if s.Provider != config.SyncStorage && st.credential == "" {
 		return false
 	}
 	switch s.Provider {
@@ -120,39 +193,74 @@ func (a *App) syncReady() bool {
 		return strings.TrimSpace(s.WebDAVURL) != "" && strings.TrimSpace(s.WebDAVUser) != ""
 	case config.SyncS3:
 		return strings.TrimSpace(s.S3Endpoint) != "" && strings.TrimSpace(s.S3Bucket) != "" && strings.TrimSpace(s.S3AccessKeyID) != ""
+	case config.SyncStorage:
+		h := a.hosts.Host(s.StorageHost)
+		return h != nil && h.IsObject()
 	}
 	return false
 }
 
 // loadSyncSecrets reads the sync password and the provider's credential
-// from the credential store, once per provider.
+// from the credential store, once per provider: for a saved storage, the
+// storage connection's own saved password.
 func (a *App) loadSyncSecrets() {
 	st, p := &a.sync, a.settings.Sync.Provider
 	if p == config.SyncOff || st.loading || (st.loaded && st.credFor == p) {
 		return
 	}
 	st.loading = true
-	pending := 2
+	st.credFor = p
+	readPw := st.password == ""
+	readCred := p != config.SyncStorage
+	h := a.hosts.Host(a.settings.Sync.StorageHost)
+	if p == config.SyncStorage {
+		st.credential = ""
+		if h != nil {
+			if v, ok := a.passwords[h.ID]; ok {
+				st.credential = v
+			} else if h.RemembersPassword() {
+				readCred = true
+			}
+		}
+	}
+	pending := 0
+	for _, read := range []bool{readPw, readCred} {
+		if read {
+			pending++
+		}
+	}
 	done := func() {
 		if pending--; pending == 0 {
 			st.loading, st.loaded = false, true
 			a.redraw()
 		}
 	}
-	if !st.loaded {
+	if pending == 0 {
+		st.loading, st.loaded = false, true
+		a.redraw()
+		return
+	}
+	if readPw {
 		a.secret(syncPasswordKey, func(v string, ok bool) {
 			if ok && st.password == "" {
 				st.password = v
 			}
 			done()
 		})
-	} else {
-		pending--
+	}
+	if !readCred {
+		return
+	}
+	if p == config.SyncStorage {
+		a.secret(loginSecretKey(h), func(v string, ok bool) {
+			if ok {
+				st.credential = v
+			}
+			done()
+		})
+		return
 	}
 	a.secret(syncCredentialKey(p), func(v string, ok bool) {
-		if st.credFor != p {
-			st.credential, st.credFor = "", p
-		}
 		if ok && st.credential == "" {
 			st.credential = v
 		}
@@ -197,6 +305,20 @@ func (a *App) localPayload() *cloudsync.Payload {
 		if b, err := json.Marshal(c); err == nil {
 			p.Hosts = append(p.Hosts, b)
 		}
+	}
+	notes := a.localNotes()
+	if a.settings.Sync.Provider == config.SyncStorage {
+		// Each note and picture is its own encrypted file; the sync file
+		// names them.
+		p.NoteFiles = map[string]string{}
+		for rel, text := range notes {
+			p.NoteFiles[rel] = noteHash(text)
+		}
+		for rel, data := range a.localNoteAssets() {
+			p.NoteFiles[rel] = noteHash(data)
+		}
+	} else {
+		p.Notes = notes
 	}
 	return p
 }
@@ -266,6 +388,10 @@ func (a *App) startSync(force bool, now time.Time) {
 	st.running, st.err, st.lastTry = true, nil, now
 	st.confirmReplace, st.again = false, false
 	snapshot := a.localPayload()
+	notes := a.localNotes()
+	for rel, data := range a.localNoteAssets() {
+		notes[rel] = data
+	}
 	req := cloudsync.Request{
 		Remote: remote, Password: st.password, Local: snapshot, Force: force,
 		Device: deviceName(),
@@ -282,9 +408,20 @@ func (a *App) startSync(force bool, now time.Time) {
 			ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
 			defer cancel()
 			res, err := cloudsync.Sync(ctx, req)
-			run := syncRun{start: s, snapshot: snapshot, secrets: secrets}
+			run := syncRun{start: s, snapshot: snapshot, secrets: secrets, notes: notes}
 			if g, ok := remote.(*cloudsync.Gist); ok {
 				run.gistID = g.ID
+			}
+			if err == nil && s.Provider == config.SyncStorage {
+				if sr, ok := remote.(*objectStorageRemote); ok {
+					run.noteFiles = res.Merged.NoteFiles
+					writes, nerr := a.syncNoteFiles(ctx, sr, req.Password, res.Merged.NoteFiles, notes)
+					if nerr != nil {
+						err = nerr
+					} else {
+						run.noteWrites = writes
+					}
+				}
 			}
 			a.post(func() { a.syncDone(res, err, run) })
 		}()
@@ -354,7 +491,10 @@ func (a *App) syncDone(res *cloudsync.Result, err error, run syncRun) {
 			merged = m
 			st.nextCheck = time.Time{}
 		}
-		a.applyPayload(merged)
+		a.applyPayload(merged, run.snapshot.Notes)
+	}
+	if s.Provider == config.SyncStorage {
+		a.applyNoteFiles(run.noteFiles, run.noteWrites, run.notes)
 	}
 	if run.secrets != nil {
 		a.applySyncedSecrets(run.secrets, res.Merged.Secrets)
@@ -377,7 +517,7 @@ func (a *App) syncDone(res *cloudsync.Result, err error, run syncRun) {
 // applyPayload makes this device's folders, hosts and synced settings
 // those of p. Hosts keep the time they last connected here, and their
 // Host values, which sessions point at. hosts.json is copied first.
-func (a *App) applyPayload(p *cloudsync.Payload) {
+func (a *App) applyPayload(p *cloudsync.Payload, beforeNotes map[string]string) {
 	local := a.localPayload()
 	if !sameList(local.Folders, p.Folders) || !sameList(local.Hosts, p.Hosts) {
 		config.BackupHostsBeforeSync(a.hosts)
@@ -424,6 +564,7 @@ func (a *App) applyPayload(p *cloudsync.Payload) {
 		a.applyTerminalSettings()
 		a.applyAgentIcons()
 	}
+	a.applySyncedNotes(p.Notes, beforeNotes)
 }
 
 // sameList says whether two lists hold the same objects in any order.

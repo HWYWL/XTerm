@@ -74,6 +74,9 @@ type managerState struct {
 	// notice says how the last import went, until the manager closes.
 	notice func() string
 	over   managerItem // the row a drag was over in the last frame
+	// sel are the rows chosen for a drag, Ctrl-click and Shift-click: the
+	// tree's list keeps it as the rows come and go.
+	sel ui.Selection[managerItem]
 }
 
 // managerPrompt asks for a name, of a new folder or for a rename.
@@ -450,10 +453,28 @@ func (m *managerState) chosen() (managerItem, bool) {
 	return m.tree.Item(m.row), true
 }
 
-// isChosen tells whether it is the item of the row chosen.
+// isChosen tells whether it is one of the rows chosen.
 func (m *managerState) isChosen(it managerItem) bool {
+	if m.sel.Len() > 0 {
+		return m.sel.Has(it)
+	}
 	ch, ok := m.chosen()
 	return ok && ch == it
+}
+
+// chosenItems are the rows to act on for it: every chosen row when it is
+// one of them, in the tree's order, else it alone.
+func (m *managerState) chosenItems(it managerItem) managerDrag {
+	if m.sel.Len() <= 1 || !m.sel.Has(it) {
+		return managerDrag{it}
+	}
+	items := make(managerDrag, 0, m.sel.Len())
+	for i := 0; i < m.tree.Rows(); i++ {
+		if row := m.tree.Item(i); m.sel.Has(row) {
+			items = append(items, row)
+		}
+	}
+	return items
 }
 
 // rowOfItem is the row showing it in the last frame, -1 for none.
@@ -511,14 +532,22 @@ func (a *App) treeFrame(c *ui.Context, m *managerState, t *managerTree) (choose 
 		}
 	}
 	m.tree.List.Selected = &m.row
-	m.tree.List.Label = func(row int) string { return a.managerTitle(m.tree.Item(row)) }
-	m.tree.List.DragRows = func(rows []int) any {
-		var items managerDrag
-		for _, r := range rows {
-			items = append(items, m.tree.Item(r))
+	m.tree.List.Selection = &m.sel
+	// Ctrl-drag sweeps over rows as a box chooses them; a plain drag moves
+	// the chosen rows, as the list cannot do both at once.
+	m.tree.List.DragSelect = c.Modifiers()&ui.Ctrl != 0
+	if m.tree.List.DragSelect {
+		m.tree.List.DragRows = nil
+	} else {
+		m.tree.List.DragRows = func(rows []int) any {
+			var items managerDrag
+			for _, r := range rows {
+				items = append(items, m.tree.Item(r))
+			}
+			return items
 		}
-		return items
 	}
+	m.tree.List.Label = func(row int) string { return a.managerTitle(m.tree.Item(row)) }
 	return choose
 }
 
@@ -779,13 +808,14 @@ func (a *App) moveMenu(m *managerState, menu *ui.Menu, it managerItem, do func(f
 		}
 	}
 	menu.Submenu(locales.MoveToFolder(), func(menu *ui.Menu) {
+		items := m.chosenItems(it)
 		if menu.Item(locales.TopLevel()).ID("").Disabled(here == "").Chosen() {
-			do(func() { a.moveItems(m, managerDrag{it}, "") })
+			do(func() { a.moveItems(m, items, "") })
 		}
 		for _, f := range a.allFolders() {
 			inside := !it.isHost() && slices.ContainsFunc(a.hosts.FolderPath(f.ID), func(g *config.Folder) bool { return g.ID == it.folder })
 			if menu.Item(a.folderLabel(f.ID)).ID(f.ID).Disabled(f.ID == here || inside).Chosen() {
-				do(func() { a.moveItems(m, managerDrag{it}, f.ID) })
+				do(func() { a.moveItems(m, items, f.ID) })
 			}
 		}
 	})

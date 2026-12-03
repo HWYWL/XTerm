@@ -40,6 +40,7 @@ const (
 	leftSystem = iota
 	leftSessions
 	leftConnections
+	leftNotes
 )
 
 // leftPanel is the page the left panel shows, and what its Connections
@@ -64,6 +65,8 @@ func (a *App) restoreLeftPanel() {
 		a.left.page = leftConnections
 	case config.LeftPanelSystem:
 		a.left.page = leftSystem
+	case config.LeftPanelNotes:
+		a.left.page = leftNotes
 	}
 	open := &a.connTree.tree.Open
 	if ids := a.settings.ConnectionTreeExpanded; ids != nil {
@@ -121,6 +124,8 @@ func (a *App) setLeftPage(page int) {
 		a.settings.LeftPanelPage = config.LeftPanelConnections
 	case leftSystem:
 		a.settings.LeftPanelPage = config.LeftPanelSystem
+	case leftNotes:
+		a.settings.LeftPanelPage = config.LeftPanelNotes
 	}
 	if page != leftSessions {
 		a.endRename(false) // its field is in a row no longer shown
@@ -141,8 +146,8 @@ func (a *App) leftPage() int {
 // their labels: the server monitor is left out while it is in the right
 // column.
 func (a *App) leftTabs() (pages []int, labels []string) {
-	pages = []int{leftSystem, leftSessions, leftConnections}
-	labels = []string{locales.System(), locales.SessionsTab(), locales.ConnectionsPage()}
+	pages = []int{leftSystem, leftSessions, leftConnections, leftNotes}
+	labels = []string{locales.System(), locales.SessionsTab(), locales.ConnectionsPage(), locales.Notes()}
 	if a.monitorOnRight() {
 		return pages[1:], labels[1:]
 	}

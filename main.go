@@ -283,22 +283,69 @@ func (p *platform) IsFullScreen() bool    { return p.win.IsFullScreen() }
 // migrateUserData renames the folder the app kept its settings and hosts in
 // before it was called XTerm, so the new name starts with what the user had.
 // It does nothing once the new folder exists, or when there is no old one.
+// migrateUserData moves what versions before the rename kept in
+// <user config dir>/finallyshell into <user config dir>/XTerm. The XTerm
+// folder may exist already, made by the updater before the first launch,
+// so its entries are moved one by one and anything XTerm has stays.
 func migrateUserData() {
+	if os.Getenv("XTERM_DIR") != "" || os.Getenv("FINALLYSHELL_DIR") != "" {
+		return
+	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return
 	}
-	oldDir := filepath.Join(dir, "Finallyshell")
+	migrateUserDataDir(dir)
+}
+
+// migrateUserDataDir moves the old name's entries under dir into XTerm.
+func migrateUserDataDir(dir string) {
 	newDir := filepath.Join(dir, "XTerm")
-	if _, err := os.Stat(newDir); err == nil {
+	oldDir := ""
+	for _, name := range []string{"finallyshell", "Finallyshell"} {
+		if st, err := os.Stat(filepath.Join(dir, name)); err == nil && st.IsDir() {
+			oldDir = filepath.Join(dir, name)
+			break
+		}
+	}
+	if oldDir == "" || sameFile(oldDir, newDir) {
 		return
 	}
-	if _, err := os.Stat(oldDir); err != nil {
-		return
-	}
-	if err := os.Rename(oldDir, newDir); err != nil {
+	if err := os.MkdirAll(newDir, 0o700); err != nil {
 		log.Println("settings of the old name:", err)
+		return
 	}
+	entries, err := os.ReadDir(oldDir)
+	if err != nil {
+		log.Println("settings of the old name:", err)
+		return
+	}
+	for _, e := range entries {
+		dst := filepath.Join(newDir, e.Name())
+		if _, err := os.Lstat(dst); err == nil {
+			continue // XTerm made it already
+		}
+		if err := os.Rename(filepath.Join(oldDir, e.Name()), dst); err != nil {
+			log.Printf("settings of the old name: %s: %v", e.Name(), err)
+		}
+	}
+	if rest, err := os.ReadDir(oldDir); err == nil && len(rest) == 0 {
+		_ = os.Remove(oldDir)
+	}
+}
+
+// sameFile tells whether two paths name the same directory, as they may
+// on a file system that ignores case.
+func sameFile(a, b string) bool {
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	if err != nil {
+		return false
+	}
+	return os.SameFile(ai, bi)
 }
 
 func main() {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -570,7 +571,7 @@ func (a *App) dbQueryTabs(c *ui.Context, s *Session) {
 				if !closed && tab.Clicked() {
 					st.active = i
 					st.resultTab = 0
-					st.cursorRow, st.cursorCol = -1, -1
+					st.resetGridSelection(st.queries[i].row)
 				}
 			}
 			plus := ui.Box(c).Size(26, 26).Center().Radius(4).Shrink(0).Margin(2, 0, 0, 2).
@@ -1370,7 +1371,8 @@ func (a *App) dbResultsView(c *ui.Context, s *Session, q *dbQuery) {
 		idx[i] = i
 	}
 	types, pk := a.dbGridMeta(s, q)
-	dbDataGrid(c, q.columns, types, rows, idx, &q.row, &st.cursorRow, &st.cursorCol, &st.gridWidth, &st.gridTries, &q.list, pk)
+	dbDataGrid(c, q.columns, types, rows, idx, &q.row, &st.selAnchor, &st.cursorRow, &st.cursorCol,
+		&st.dragActive, &st.dragRow, &st.dragDy, &st.gridWidth, &st.gridTries, &q.list, pk)
 }
 
 // dbGridMeta is the types and primary key of the result, richer than the
@@ -1457,7 +1459,8 @@ func (a *App) dbExplainView(c *ui.Context, s *Session, q *dbQuery) {
 	for i := range idx {
 		idx[i] = i
 	}
-	dbDataGrid(c, q.explainColumns, q.explainTypes, q.explainRows, idx, nil, nil, nil, &s.dbState.gridWidth, &s.dbState.gridTries, &q.explainList, -1)
+	dbDataGrid(c, q.explainColumns, q.explainTypes, q.explainRows, idx, nil, nil, nil, nil,
+		nil, nil, nil, &s.dbState.gridWidth, &s.dbState.gridTries, &q.explainList, -1)
 }
 
 // dbEmpty is a pane's note, in the middle.
@@ -1470,7 +1473,7 @@ func dbEmpty(c *ui.Context, text string) {
 // dbDataGrid is a result grid: columns with their names and types, rows
 // that can be chosen, zebra stripes, and a header that stays while the
 // rows scroll.
-func dbDataGrid(c *ui.Context, cols, types []string, rows [][]string, idx []int, selRow, statusRow, statusCol *int, gridWidth *float32, gridTries *int, list *ui.ListState, pk int) {
+func dbDataGrid(c *ui.Context, cols, types []string, rows [][]string, idx []int, selRow, selAnchor, statusRow, statusCol *int, dragActive *bool, dragRow *int, dragDy *float32, gridWidth *float32, gridTries *int, list *ui.ListState, pk int) {
 	widths := dbColumnWidths(cols, types, rows)
 	numbered := selRow != nil
 	numWidth := float32(0)
@@ -1560,29 +1563,47 @@ func dbDataGrid(c *ui.Context, cols, types []string, rows [][]string, idx []int,
 				if ri < 0 || ri >= len(rows) {
 					return
 				}
-				dbDataRow(c, i, cols, types, rows[ri], widths, pk, selRow, statusRow, statusCol, ri, numbered, numWidth)
+				dbDataRow(c, i, cols, types, rows[ri], widths, pk, selRow, selAnchor, statusRow, statusCol,
+					dragActive, dragRow, dragDy, ri, len(idx), numbered, numWidth)
 			}).Grow(1).MinHeight(0)
 		})
 	})
 }
 
-// dbDataRow is a row of the grid: its cells, striped, and chosen when it
-// is the selected row, or one cell of it when a cell is chosen.
-func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32, pk int, selRow, statusRow, statusCol *int, ri int, numbered bool, numWidth float32) {
-	selected := selRow != nil && *selRow == ri
-	cellChosen := selected && statusCol != nil && *statusCol >= 0
+// dbDataRow is a row of the grid: its cells, striped, chosen with the
+// rows of the range selected, or one cell of it when a cell is chosen.
+func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32, pk int,
+	selRow, selAnchor, statusRow, statusCol *int, dragActive *bool, dragRow *int, dragDy *float32,
+	ri, count int, numbered bool, numWidth float32) {
+	anchor, active := 0, 0
+	rowChosen, cellChosen := false, false
+	if selRow != nil && selAnchor != nil && count > 0 {
+		anchor = min(max(*selAnchor, 0), count-1)
+		active = min(max(*selRow, 0), count-1)
+		lo, hi := anchor, active
+		if lo > hi {
+			lo, hi = hi, lo
+		}
+		rowChosen = ri >= lo && ri <= hi
+		cellChosen = rowChosen && lo == hi && statusCol != nil && *statusCol >= 0
+	}
 	rowBox := ui.Row(c).Height(29).Shrink(0).AlignItems(ui.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(colors.rowLine)
-	if selected && !cellChosen {
-		rowBox.Background(theme.Accent.Alpha(0.20))
-	} else if n%2 == 1 {
+	switch {
+	case cellChosen:
+		// The cell alone is chosen.
+	case rowChosen && ri == active:
+		rowBox.Background(theme.Accent.Alpha(0.24))
+	case rowChosen:
+		rowBox.Background(theme.Accent.Alpha(0.14))
+	case n%2 == 1:
 		rowBox.Background(theme.Text.Alpha(0.025))
 	}
 	if selRow != nil {
 		rowBox.Cursor(ui.CursorPointer)
 	}
 	hovered := rowBox.Hovered()
-	if hovered && !selected {
+	if hovered && !rowChosen {
 		rowBox.Background(theme.SurfaceHover)
 	}
 	picked := false
@@ -1590,7 +1611,8 @@ func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32
 		if numbered {
 			cell := ui.Box(c).Width(numWidth).Height(29).Shrink(0).Padding(0, 8).
 				Justify(ui.Center).AlignItems(ui.End).
-				BorderWidth(0, 1, 0, 0).BorderColor(colors.rowLine)
+				BorderWidth(0, 1, 0, 0).BorderColor(colors.rowLine).
+				Role(ui.RoleButton).Label(fmt.Sprintf(locales.DatabaseRowNumber(), n+1))
 			if selRow != nil {
 				cell.Cursor(ui.CursorPointer)
 			}
@@ -1603,14 +1625,53 @@ func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32
 					c.WriteClipboard(strings.Join(row, "\t"))
 				}
 			})
-			if selRow != nil && cell.Clicked() {
-				picked = true
-				*selRow = ri
-				if statusRow != nil {
-					*statusRow = ri
+			if selRow != nil {
+				// A press starts a range at this row, unless Shift is held:
+				// that keeps the range's anchor and moves its end here.
+				if button, ok := cell.PressedButton(); ok && button == 0 && cell.Pressed() &&
+					(!*dragActive || *dragRow != ri) {
+					shift := c.Modifiers()&ui.Shift != 0
+					*dragActive, *dragRow, *dragDy = true, ri, 0
+					if !shift {
+						*selAnchor = ri
+					}
+					*selRow = ri
+					if statusRow != nil {
+						*statusRow = ri
+					}
+					if statusCol != nil {
+						*statusCol = -1
+					}
 				}
-				if statusCol != nil {
-					*statusCol = -1 // the whole row, not a cell
+				if *dragActive && *dragRow == ri {
+					if _, dy, held := cell.Dragged(); held {
+						*dragDy += dy
+						end := *selAnchor + int(math.Round(float64(*dragDy)/29))
+						end = min(max(end, 0), max(count-1, 0))
+						*selRow = end
+						if statusRow != nil {
+							*statusRow = end
+						}
+						if statusCol != nil {
+							*statusCol = -1
+						}
+					}
+					if !cell.Pressed() {
+						*dragActive = false
+					}
+				}
+				if cell.Clicked() {
+					picked = true
+					*selRow = ri
+					if cell.ClickModifiers()&ui.Shift == 0 {
+						*selAnchor = ri
+					}
+					if statusRow != nil {
+						*statusRow = ri
+					}
+					if statusCol != nil {
+						*statusCol = -1 // the whole row, not a cell
+					}
 				}
 			}
 		}
@@ -1649,12 +1710,17 @@ func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32
 			})
 			cell.ContextMenu(func(m *ui.Menu) {
 				if m.Item(locales.Copy()).Chosen() {
-					c.WriteClipboard(val)
+					if rowChosen && statusCol != nil && *statusCol < 0 {
+						c.WriteClipboard(strings.Join(row, "\t"))
+					} else {
+						c.WriteClipboard(val)
+					}
 				}
 			})
 			if selRow != nil && cell.Clicked() {
 				picked = true
 				*selRow = ri
+				*selAnchor = ri
 				if statusRow != nil {
 					*statusRow = ri
 				}
@@ -1666,6 +1732,9 @@ func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32
 	})
 	if selRow != nil && rowBox.Clicked() && !picked {
 		*selRow = ri
+		if rowBox.ClickModifiers()&ui.Shift == 0 {
+			*selAnchor = ri
+		}
 		if statusRow != nil {
 			*statusRow = ri
 		}

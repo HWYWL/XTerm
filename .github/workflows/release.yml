@@ -1,7 +1,11 @@
 name: release
 
 on:
-  # Builds are started by hand until the desktop builds are tested locally.
+  push:
+    branches: [main]
+    paths:
+      - mygo.json
+      - CHANGELOG.md
   workflow_dispatch:
 
 permissions:

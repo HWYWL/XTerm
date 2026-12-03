@@ -9,6 +9,28 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.0
+
+### English
+
+- Database connections now cover TiDB, OceanBase, SQL Server, Oracle, SQLite, Presto, Hive and MongoDB alongside MySQL and PostgreSQL, each with its own icon and optional driver parameters; Presto opens a catalog, its schemas and their tables, and MongoDB gets a document console.
+- The database console is rebuilt around a collapsible, searchable schema tree, query tabs saved per host, SQL highlighting and completion, row limits, CSV export, execution plans and an AI panel.
+- Every database engine has a system monitor, refreshed every five seconds: gauges and sparklines for sessions, cache, queries, transactions, storage and replication, with Oracle, MongoDB, Presto and Hive reading their own system views.
+- Hovering a table in the SQL editor shows its definition with column comments and index statements, colored like the SQL editor.
+- A result grid click selects one cell, its row number selects the row, and the context menu copies either.
+- The connection editor returns to the main window after saving, instead of leaving the app behind other programs.
+- pgx, klauspost/compress and cloudflare/circl are updated for the Dependabot advisories.
+
+### 简体中文
+
+- 数据库连接新增 TiDB、OceanBase、SQL Server、Oracle、SQLite、Presto、Hive 和 MongoDB，各自有图标，连接页可以选填驱动参数；Presto 按 catalog、schema、表展开，MongoDB 使用文档控制台。
+- 数据库控制台重做：可折叠可搜索的数据源树、按主机保存的查询标签、SQL 高亮与补全、行数限制、CSV 导出、执行计划和 AI 面板。
+- 所有数据库引擎都有系统监控，每 5 秒刷新：连接、缓存、查询、事务、存储和复制的圆环与曲线；Oracle、MongoDB、Presto 和 Hive 读取各自的系统视图。
+- 在 SQL 编辑器里悬停表名，会显示带字段注释和索引语句的建表定义，并按 SQL 语法着色。
+- 结果表格点击单元格只选中该格，点击行号选中整行，右键可以复制单元格或整行。
+- 连接编辑器保存后会把主窗口带回前台，不再让程序落到其他窗口后面。
+- 升级 pgx、klauspost/compress 和 cloudflare/circl，修复 Dependabot 安全警报。
+
 ## 0.6.1
 
 ### English

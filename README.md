@@ -83,14 +83,23 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.6.1 <sub>最新</sub>
+### v0.7.0 <sub>最新</sub>
+
+- 数据库连接新增 TiDB、OceanBase、SQL Server、Oracle、SQLite、Presto、Hive 和 MongoDB，可选填驱动参数；Presto 按 catalog、schema、表展开，MongoDB 使用文档控制台。
+- 数据库控制台重做：可搜索的数据源树、按主机保存的查询标签、SQL 高亮与补全、行数限制、CSV 导出、执行计划和 AI 面板。
+- 所有数据库引擎都有系统监控：连接、缓存、查询、事务、存储和复制的圆环与曲线，Oracle、MongoDB、Presto、Hive 均已接入。
+- 表名悬停显示带字段注释和索引的建表语句，并按 SQL 语法着色。
+- 结果表格点击选中单元格、点击行号选中整行，右键复制；连接编辑器保存后回到主窗口。
+- 升级 pgx、klauspost/compress、cloudflare/circl，修复安全警报。
+
+<details>
+<summary><b>v0.6.1</b></summary>
 
 - 新增 Windows arm64 和 Windows amd64/arm64 免安装包；macOS 分开构建 arm64/amd64。
 - 发布前强制检查六个平台的签名更新清单，避免更新检查 404。
 - 更新签名密钥已更换；0.6.0 安装的副本需要手动安装一次 0.6.1。
 
-<details>
-<summary><b>v0.6.0</b></summary>
+</details>
 
 <details>
 <summary><b>v0.6.0</b></summary>

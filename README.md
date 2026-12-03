@@ -3,8 +3,8 @@
 </h1>
 
 <p align="center">
-  <b>FinalShell 的顺手，原生程序的速度。</b><br>
-  用 Go 和 MyGo 写的 SSH / SFTP 客户端：macOS、Windows、Linux 原生运行，不用装 Java，终端引擎来自 Ghostty。
+  <b>连接、终端、文件、数据库和笔记，一个窗口里完成。</b><br>
+  用 Go 和 MyGo 写的原生 SSH / SFTP 工作台：macOS、Windows、Linux 直接运行，不用装 Java，终端引擎来自 Ghostty。
 </p>
 
 <p align="center">
@@ -33,17 +33,6 @@
 | **监控** | 负载、CPU、内存、磁盘、网速与延迟两张曲线卡片，每 2 秒刷新；进程页可排序筛选，进程详情里一路显示**因果链**——从 init 到目标的每一层父进程与风险提示；网络页看谁在监听、谁连着、各自身份与归属地。 |
 | **命令** | 命令输入框带路径与命令补全、历史检索；快捷命令按分组存放、可拖动排序；命令编辑器随手发几行，`Cmd/Ctrl+Enter` 发送选中或全部。 |
 | **更多** | 本地终端标签、SSH Agent 认证、会话录制（带时间戳的 transcript）、连接诊断（往返延迟、能连通的端口、服务器自身的 DNS 与路由）、多机同步（gist / WebDAV / S3 / 已保存的对象存储，含笔记和可选密码）、托盘、自动更新、中英双语、浅色深色。 |
-
-<table>
-  <tr>
-    <td><img src="docs/screenshots/插件中心.png" alt="插件中心"></td>
-    <td><img src="docs/screenshots/系统信息.png" alt="系统信息"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/进程详情.png" alt="进程详情"></td>
-    <td><img src="docs/screenshots/资产大盘.png" alt="资产大盘"></td>
-  </tr>
-</table>
 
 每个功能的细节见 [功能说明](docs/zh-CN/features.md)，程序保存的文件见 [配置文件](docs/zh-CN/configuration.md)。
 

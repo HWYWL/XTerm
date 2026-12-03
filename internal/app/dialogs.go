@@ -54,6 +54,7 @@ func (a *App) dialogs(c *ui.Context) {
 	// The Connections page's names and questions (conntree.go).
 	a.managerPromptView(c, &a.connTree)
 	a.managerQuestionView(c, &a.connTree)
+	a.databaseDialogs(c)
 }
 
 func (a *App) passwordView(c *ui.Context) {

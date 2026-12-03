@@ -40,10 +40,7 @@ func (a *App) aiDatabaseSystem(s *Session) string {
 		return ""
 	}
 	h := s.Host
-	kind := "MySQL"
-	if h.IsPostgres() {
-		kind = "PostgreSQL"
-	}
+	kind := dbEngineLabel(h)
 	msg := fmt.Sprintf("\n\n[当前环境] 用户打开的是 %s 数据库 %s，主机 %s。", kind, h.DatabaseName(), h.AddrPort(h.DatabasePort()))
 	msg += "你可以调用 list_database_tables 查看表，调用 run_read_query 执行只读 SQL。"
 	msg += "不要生成或执行写操作；需要写操作时给出 SQL，让用户自己运行。"
@@ -80,7 +77,7 @@ func (a *App) aiDatabaseQuery(s *Session, call ai.ToolCall, sqlText string) {
 	}
 	seq := s.ai.seq
 	go func() {
-		cols, rows, msg, err := dbExecute(context.Background(), s.db, sqlText)
+		cols, _, rows, msg, err := dbExecute(context.Background(), s.db, sqlText)
 		var text string
 		if err != nil {
 			text = err.Error()
@@ -111,11 +108,11 @@ var dbWriteWord = regexp.MustCompile(`(?i)\b(insert|update|delete|merge|create|a
 
 func dbReadOnly(q string) bool {
 	for _, stmt := range splitSQL(q) {
-		fields := strings.Fields(strings.ToLower(strings.TrimSpace(stmt)))
-		if len(fields) == 0 {
+		word := dbLeadingWord(stmt)
+		if word == "" {
 			continue
 		}
-		switch fields[0] {
+		switch word {
 		case "select", "show", "explain", "describe", "desc", "values", "table":
 			continue
 		case "with":

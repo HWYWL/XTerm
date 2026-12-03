@@ -2,13 +2,20 @@ package app
 
 import (
 	"database/sql"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"finallyshell/internal/config"
+	"finallyshell/internal/icons"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func TestDatabaseEditor(t *testing.T) {
@@ -39,6 +46,9 @@ func TestDatabaseEditor(t *testing.T) {
 	if !h.IsMySQL() || h.DatabaseName() != "app" || h.User != "root" || h.DatabasePort() != 3306 {
 		t.Fatalf("host %+v", h)
 	}
+	if got := a.passwords[h.ID]; got != "secret" {
+		t.Errorf("saved password %q", got)
+	}
 }
 
 func TestDatabaseSQLSplit(t *testing.T) {
@@ -49,9 +59,391 @@ func TestDatabaseSQLSplit(t *testing.T) {
 	if !dbReadOnly("WITH x AS (SELECT 1) SELECT * FROM x") || dbReadOnly("delete from t") || dbReadOnly("SELECT 1; DELETE FROM t") {
 		t.Error("read-only detection")
 	}
+	if !dbReadOnly("-- note\nSELECT 1") {
+		t.Error("a commented read-only query")
+	}
+	if !dbReturnsRows("/* note */ SELECT 1") || dbReturnsRows("-- note\nUPDATE t SET a = 1") {
+		t.Error("rows detection past comments")
+	}
 	h := &config.Host{Protocol: config.ProtocolPostgres, Addr: "127.0.0.1", User: "u", Database: &config.DatabaseSettings{Name: "db"}}
-	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "postgres://") {
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "postgres://") || !strings.Contains(dsn, "/db") {
 		t.Errorf("dsn %q", dsn)
+	}
+	h.Database = nil
+	if dsn := databaseDSN(h, "p"); strings.Contains(dsn, "/postgres") || strings.Contains(dsn, "/db") {
+		t.Errorf("dsn without a database %q", dsn)
+	}
+}
+
+// A PostgreSQL connection remembers its password too.
+func TestDatabasePasswordRemembered(t *testing.T) {
+	a, _ := testApp(t)
+	h := &config.Host{ID: config.NewHostID()}
+	ed := &connEditor{
+		dbKind: config.ProtocolPostgres, name: "pg", addr: "db.example.com",
+		port: "5432", user: "reader", password: "secret", remember: true,
+	}
+	a.saveDatabase(h, ed)
+	if !h.IsPostgres() || !h.RemembersPassword() || a.passwords[h.ID] != "secret" {
+		t.Errorf("host %+v, password %q", h, a.passwords[h.ID])
+	}
+}
+
+// Query tabs and their SQL come back after a restart.
+func TestDatabaseQueriesPersist(t *testing.T) {
+	a, _ := testApp(t)
+	h := &config.Host{ID: config.NewHostID(), Name: "db", Addr: "db.example.com", Protocol: config.ProtocolPostgres}
+	a.hosts.Add(h)
+	s := newSession(h)
+	s.databaseStateInit()
+	st := &s.dbState
+	st.queries = []*dbQuery{
+		newDBQuery("查询 1", "SELECT 1;"),
+		newDBQuery("ad_alert_log · 查询", "SELECT * FROM ad_alert_log LIMIT 200;"),
+	}
+	st.active = 1
+	st.queries[1].limit = 100
+	st.queries[1].object = &dbObject{kind: dbObjectView, name: "ad_alert_log"}
+	a.saveDBQueries(s)
+
+	next := newSession(h)
+	next.databaseStateInit()
+	a.restoreDBQueries(next)
+	got := &next.dbState
+	if len(got.queries) != 2 || got.active != 1 {
+		t.Fatalf("tabs %d, active %d", len(got.queries), got.active)
+	}
+	if sql := got.queries[1].code.Buffer.String(); sql != "SELECT * FROM ad_alert_log LIMIT 200;" {
+		t.Errorf("SQL %q", sql)
+	}
+	if got.queries[1].limit != 100 {
+		t.Errorf("limit %d", got.queries[1].limit)
+	}
+	if got.queries[1].object == nil || got.queries[1].object.name != "ad_alert_log" {
+		t.Errorf("object %+v", got.queries[1].object)
+	}
+}
+
+// The engines have their drivers, ports and marks.
+func TestDatabaseEngines(t *testing.T) {
+	h := &config.Host{Addr: "db.example.com", User: "u", Database: &config.DatabaseSettings{Name: "app"}}
+	for _, tc := range []struct {
+		protocol, driver string
+		port             int
+		brand            string
+	}{
+		{config.ProtocolMySQL, "mysql", 3306, "mysql"},
+		{config.ProtocolTiDB, "mysql", 4000, "tidb"},
+		{config.ProtocolOceanBase, "mysql", 2881, "oceanbase"},
+		{config.ProtocolPostgres, "pgx", 5432, "postgresql"},
+		{config.ProtocolSQLServer, "sqlserver", 1433, "sqlserver"},
+		{config.ProtocolOracle, "oracle", 1521, "oracle"},
+		{config.ProtocolSQLite, "sqlite3", 0, "sqlite"},
+		{config.ProtocolPresto, "presto", 8080, "presto"},
+		{config.ProtocolHive, "hive", 10000, "hive"},
+		{config.ProtocolMongo, "mongodb", 27017, "mongodb"},
+	} {
+		h.Protocol = tc.protocol
+		if got := config.DatabaseDefaultPort(tc.protocol); got != tc.port {
+			t.Errorf("%s port %d", tc.protocol, got)
+		}
+		if got := databaseDriver(h); got != tc.driver {
+			t.Errorf("%s driver %q", tc.protocol, got)
+		}
+		if name, _ := hostBrand(h); name != tc.brand {
+			t.Errorf("%s brand %q", tc.protocol, name)
+		} else {
+			_ = icons.Brand(name)
+		}
+	}
+	h.Protocol = config.ProtocolSQLServer
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "sqlserver://") || !strings.Contains(dsn, "database=app") {
+		t.Errorf("SQL Server DSN %q", dsn)
+	}
+	h.Protocol = config.ProtocolOracle
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "oracle://u:p@") || !strings.HasSuffix(dsn, "/app") {
+		t.Errorf("Oracle DSN %q", dsn)
+	}
+	h.Protocol = config.ProtocolSQLite
+	h.Database = &config.DatabaseSettings{Name: "data.db"}
+	if dsn := databaseDSN(h, "p"); dsn != "data.db" {
+		t.Errorf("SQLite DSN %q", dsn)
+	}
+	h.Database = &config.DatabaseSettings{Name: "hive/user_center"}
+	h.Protocol = config.ProtocolPresto
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "http://") ||
+		!strings.Contains(dsn, "catalog=hive") || !strings.Contains(dsn, "schema=user_center") {
+		t.Errorf("Presto DSN %q", dsn)
+	}
+	h.Database = &config.DatabaseSettings{Name: "app"}
+	h.Protocol = config.ProtocolHive
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "hive://u:p@") || !strings.HasSuffix(dsn, "/app") {
+		t.Errorf("Hive DSN %q", dsn)
+	}
+	h.Protocol = config.ProtocolMongo
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "mongodb://") || !strings.Contains(dsn, "authSource=admin") {
+		t.Errorf("MongoDB DSN %q", dsn)
+	}
+	// The optional parameters go into the connection string, and may
+	// override the ones the console sets.
+	h.Database = &config.DatabaseSettings{Name: "ss", Params: "authSource=other&tls=true"}
+	if dsn := databaseDSN(h, "p"); !strings.Contains(dsn, "/ss?") ||
+		!strings.Contains(dsn, "authSource=other") || !strings.Contains(dsn, "tls=true") {
+		t.Errorf("MongoDB DSN with parameters %q", dsn)
+	}
+	h.Protocol = config.ProtocolPostgres
+	h.Database = &config.DatabaseSettings{Name: "app", Params: "sslmode=disable"}
+	if dsn := databaseDSN(h, "p"); !strings.Contains(dsn, "sslmode=disable") ||
+		strings.Contains(dsn, "sslmode=prefer") {
+		t.Errorf("PostgreSQL DSN with parameters %q", dsn)
+	}
+	if !sameDatabaseFamily(config.ProtocolMySQL, config.ProtocolTiDB) {
+		t.Error("MySQL and TiDB do not keep each other's port")
+	}
+	// A driver the app names but never imports fails at connect time with
+	// "unknown driver", so the console's imports must register them all.
+	for _, want := range []string{"mysql", "pgx", "sqlserver", "oracle", "sqlite3", "presto", "hive"} {
+		if !slices.Contains(sql.Drivers(), want) {
+			t.Errorf("driver %q is not registered; drivers %q", want, sql.Drivers())
+		}
+	}
+}
+
+// The SQLite driver runs its own WASM build, which database_view.go must
+// embed: without it the driver registers but cannot open a file.
+func TestDatabaseSQLite(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.Ping(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("CREATE TABLE t (id INTEGER)"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A Presto catalog is a database of schemas: the tree lists each schema
+// and, when open, the tables under it.
+func TestDatabasePrestoSchemas(t *testing.T) {
+	a, p := testApp(t)
+	s := demoSession(a, "presto", "presto.example.com")
+	s.Host.Protocol = config.ProtocolPresto
+	s.Host.Database = &config.DatabaseSettings{Name: "hive/user_center"}
+	s.status = statusConnected
+	s.db = &sql.DB{}
+	s.databaseStateInit()
+	s.dbState.loaded = true
+	s.dbState.database = "hive"
+	s.dbState.schemas = []string{"test_user_center", "user_center"}
+	s.dbState.schemaTables = map[string][]string{
+		"test_user_center": {"orders"},
+		"user_center":      {"users", "roles"},
+	}
+	s.dbState.schemaOpen["user_center"] = true
+	a.active = 0
+	tt := ui.NewTester(a.View, 1280, 820)
+	p.tt = tt
+	tt.Frame()
+	for _, want := range []string{"hive", "test_user_center", "user_center", "users", "roles"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q; texts %q", want, tt.Texts())
+		}
+	}
+	if tt.HasText("orders") {
+		t.Error("a closed schema shows its tables")
+	}
+}
+
+// A query tab's own menu runs it and closes it, the others or all.
+func TestDatabaseQueryTabMenu(t *testing.T) {
+	a, p := testApp(t)
+	s := demoSession(a, "db", "db.example.com")
+	s.Host.Protocol = config.ProtocolMySQL
+	s.status = statusConnected
+	s.db = &sql.DB{}
+	s.databaseStateInit()
+	s.dbState.loaded = true
+	a.active = 0
+	a.dbAddQuery(s)
+	q := s.dbState.currentQuery()
+	tt := ui.NewTester(a.View, 1280, 820)
+	p.tt = tt
+	tt.Frame()
+	if err := tt.RightClick(q.name); err != nil {
+		t.Fatalf("query tab menu: %v", err)
+	}
+	menu := strings.Join(tt.Menu(), "|")
+	for _, want := range []string{
+		locales.DatabaseRun(), locales.DatabaseCloseQuery(), locales.CloseOtherTabs(), locales.CloseAllTabs(),
+	} {
+		if !strings.Contains(menu, want) {
+			t.Errorf("query tab menu %q has no %q", menu, want)
+		}
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+
+	a.dbCloseOtherQueries(s, 1)
+	if len(s.dbState.queries) != 1 || s.dbState.active != 0 {
+		t.Fatalf("close others: %d tabs, active %d", len(s.dbState.queries), s.dbState.active)
+	}
+	a.dbAddQuery(s)
+	a.dbCloseAllQueries(s)
+	if len(s.dbState.queries) != 1 || s.dbState.active != 0 || s.dbState.queries[0].code.Buffer.String() != "" {
+		t.Errorf("close all: %d tabs, active %d", len(s.dbState.queries), s.dbState.active)
+	}
+}
+
+// MongoDB, Hive and Presto show the monitor's rings and the numbers each
+// engine exposes.
+func TestDatabaseMonitorNewEngines(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name    string
+		proto   string
+		monitor dbMonitor
+		want    []string
+	}{
+		{
+			name: "mongo", proto: config.ProtocolMongo,
+			monitor: dbMonitor{
+				at: now, latency: 12 * time.Millisecond, version: "MongoDB 7.0",
+				hasSessions: true, hasRates: true, hasTxn: true, hasCache: true,
+				hasStorage: true, hasRepl: true, hasErrors: true, hasCounts: true,
+				conn: 12, maxConn: 100, active: 3, idle: 9, cacheHit: 0.99,
+				qps: 120.5, memUsed: 512 << 20, collections: 23, uptime: time.Hour,
+				dbSize: 1 << 20, failed: 2,
+			},
+			want: []string{
+				locales.DatabaseOps(), locales.DatabaseCacheHit(), locales.DatabaseMemory(),
+				locales.DatabaseCollections(), locales.DatabaseTransactions(), locales.DatabaseReplication(),
+				locales.DatabaseErrors(), locales.DatabaseFailedQueries(), locales.DatabaseAssertions(),
+			},
+		},
+		{
+			name: "oracle", proto: config.ProtocolOracle,
+			monitor: dbMonitor{
+				at: now, latency: 18 * time.Millisecond, version: "Oracle Database 19c",
+				hasSessions: true, hasRates: true, hasTxn: true, hasCache: true,
+				hasStorage: true, hasRepl: true,
+				conn: 12, maxConn: 100, active: 3, idle: 9, cacheHit: 0.97,
+				qps: 88.5, longQuery: 2 * time.Second, uptime: time.Hour,
+				dbSize: 1 << 20, openTables: 42, memUsed: 1 << 30,
+			},
+			want: []string{
+				locales.DatabaseCacheHit(), locales.DatabaseMemory(), locales.DatabaseOpenTables(),
+				locales.DatabaseLongQuery(), locales.DatabaseUptime(), locales.DatabaseQueries(),
+			},
+		},
+		{
+			name: "hive", proto: config.ProtocolHive,
+			monitor: dbMonitor{
+				at: now, latency: 24 * time.Millisecond, version: "3.1.3",
+				hasCounts: true, databases: 5, tables: 12,
+			},
+			want: []string{
+				locales.DatabaseDatabases(), locales.DatabaseTables(), locales.DatabaseLatency(),
+			},
+		},
+		{
+			name: "presto", proto: config.ProtocolPresto,
+			monitor: dbMonitor{
+				at: now, latency: 30 * time.Millisecond, version: "Trino 451",
+				hasRates: true, hasCounts: true, hasErrors: true,
+				nodes: 3, running: 2, queued: 1, active: 2, conn: 2, qps: 4.2, failed: 1,
+			},
+			want: []string{
+				locales.DatabaseNodes(), locales.DatabaseRunningQueries(),
+				locales.DatabaseQueuedQueries(), locales.DatabaseFailedQueries(), locales.DatabaseQPS(),
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, p := testApp(t)
+			s := demoSession(a, tc.name, "db.example.com")
+			s.Host.Protocol = tc.proto
+			s.Host.Database = &config.DatabaseSettings{Name: "ss"}
+			s.status = statusConnected
+			s.db = &sql.DB{}
+			if tc.proto == config.ProtocolMongo {
+				// A document console has a client, not a SQL handle.
+				s.db, s.dbState.mongo = nil, &mongo.Client{}
+			}
+			s.databaseStateInit()
+			s.dbState.loaded = true
+			s.dbState.monitor = tc.monitor
+			s.dbState.monitorHistory = []float64{1, 2, 3, 4}
+			a.left.page = leftSystem
+			a.active = 0
+			tt := ui.NewTester(a.View, 1280, 820)
+			p.tt = tt
+			tt.Frame()
+			for _, want := range tc.want {
+				if !tt.HasText(want) {
+					t.Errorf("missing %q; texts %q", want, tt.Texts())
+				}
+			}
+		})
+	}
+}
+
+// The monitor's fields keep the names serverStatus gives them, spaces
+// included.
+func TestMongoMonitorDecode(t *testing.T) {
+	raw, err := bson.Marshal(bson.M{
+		"version": "7.0.5",
+		"transactions": bson.M{
+			"totalCommitted": int64(12),
+			"totalAborted":   int64(1),
+		},
+		"metrics": bson.M{
+			"wiredTiger": bson.M{"cache": bson.M{
+				"pages read into cache":          int64(10),
+				"pages requested from the cache": int64(100),
+			}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st mongoServerStatus
+	if err := bson.Unmarshal(raw, &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.Version != "7.0.5" || st.Transactions.TotalCommitted != 12 ||
+		st.Metrics.WiredTiger.Cache.PagesRead != 10 {
+		t.Errorf("status %+v", st)
+	}
+}
+
+// The definition keeps its text and colors keywords, types and strings
+// as the SQL editor does.
+func TestDatabaseDDLSpans(t *testing.T) {
+	ddl := "create table \"t\" (id NUMBER(10) not null, name VARCHAR2(32) -- 名称\n);"
+	th := editor.DefaultTheme(&ui.Theme{})
+	spans := dbDDLSpans(ddl, th)
+	var text strings.Builder
+	for _, span := range spans {
+		text.WriteString(span.Text)
+	}
+	if text.String() != ddl {
+		t.Errorf("spans say %q", text.String())
+	}
+	colored := map[string]bool{}
+	for _, span := range spans {
+		colored[strings.TrimSpace(span.Text)] = span.Color != th.Tokens[editor.TokenText].Color
+	}
+	for _, want := range []string{"create", "NUMBER", "VARCHAR2", "-- 名称"} {
+		if !colored[want] {
+			t.Errorf("%q is not colored; spans %+v", want, spans)
+		}
+	}
+	keyword := th.Tokens[editor.TokenKeyword].Color
+	if spans[0].Color != keyword {
+		t.Errorf("create in %v, want the keyword color %v", spans[0].Color, keyword)
 	}
 }
 
@@ -63,31 +455,258 @@ var _ = ui.Ctrl
 func TestDatabaseConsoleLayout(t *testing.T) {
 	a, p := testApp(t)
 	s := demoSession(a, "shop", "db.example.com")
+	s.Host.Name = "MySQL 配置中心"
 	s.Host.Protocol = config.ProtocolMySQL
-	s.Host.Database = &config.DatabaseSettings{Name: "shop"}
+	s.Host.Database = &config.DatabaseSettings{Name: "xxl_conf"}
 	s.status = statusConnected
 	s.db = &sql.DB{}
 	s.databaseStateInit()
-	s.dbState.tables = []string{"orders", "users"}
+	s.dbState.tables = []string{
+		"xxl_conf_env", "xxl_conf_node", "xxl_conf_node_log",
+		"xxl_conf_node_register", "xxl_conf_project", "xxl_conf_user",
+	}
 	s.dbState.loaded = true
 	s.dbState.views = []string{"active_users"}
-	s.dbState.collations, s.dbState.users = 12, 3
-	s.dbState.columns = []string{"id", "name"}
-	s.dbState.rows = [][]string{{"1", "alice"}, {"2", "bob"}}
-	s.dbState.message = "2 rows"
+	s.dbState.procedures = []string{"refresh_env"}
+	s.dbState.routinesOpen = true
+	s.dbState.routineTypes["refresh_env"] = dbObjectProcedure
+	s.dbState.tableComments["xxl_conf_env"] = "订单环境配置"
+	s.dbState.tableIndexes["xxl_conf_env"] = []string{
+		"CREATE UNIQUE INDEX `idx_env` ON `xxl_conf_env` (`env`);",
+		"CREATE INDEX `idx_title` ON `xxl_conf_env` (`title`);",
+	}
+	for i := 1; i <= 36; i++ {
+		s.dbState.users = append(s.dbState.users, "user"+strconv.Itoa(i))
+	}
+	s.dbState.activeTable = "xxl_conf_env"
+	s.dbState.expanded["xxl_conf_env"] = true
+	s.dbState.tableColumns["xxl_conf_env"] = &dbTableColumns{loaded: true, cols: []dbColumn{
+		{name: "id", typ: "bigint", pk: true},
+		{name: "env", typ: "varchar(32)", comment: "环境"},
+		{name: "title", typ: "varchar(128)"},
+		{name: "order", typ: "int"},
+		{name: "create_time", typ: "datetime"},
+		{name: "app_code", typ: "varchar(64)"},
+		{name: "ref_value", typ: "varchar(255)"},
+	}}
+	q := s.dbState.currentQuery()
+	// A column's comment shows in the definition the hover card draws.
+	if ddl := dbTableDDL(s, "xxl_conf_env"); !strings.Contains(ddl, "-- 环境") {
+		t.Errorf("table definition lacks the column comment: %q", ddl)
+	}
+	q.name = "xxl_conf_env · 查询"
+	q.code.Buffer.Set("-- 按环境排序，取生效中的配置\nSELECT id, env, title, `order`, create_time\nFROM xxl_conf_env\nWHERE env = 'dev'\nORDER BY `order` DESC;\n")
+	q.columns = []string{"id", "env", "title", "order", "create_time", "app_code", "ref_value"}
+	q.types = []string{"bigint", "varchar(32)", "varchar(128)", "int", "datetime", "varchar(64)", "varchar(255)"}
+	q.rows = [][]string{
+		{"1", "dev", "开发环境", "4", "2026-09-01 10:12:04", "olgame_order", "ad-match.callback.rate-map"},
+		{"2", "pre", "预发环境", "2", "2026-09-01 10:12:04", "olgame_order", "ad-match.huawei.new.callback"},
+		{"3", "preduct", "生产环境", "3", "2026-09-01 10:12:04", "olgame_order", "ad-match.log.app-eventdata"},
+		{"4", "test", "测试环境", "1", "2026-09-01 10:12:04", "olgame_order", "ali-tor-assets.access-key"},
+	}
+	q.message = "4 rows"
+	q.elapsed = 21 * time.Millisecond
+	q.executed, q.total = 1, 2
+	q.row = 0
 	a.active = 0
 	tt := ui.NewTester(a.View, 1280, 820)
 	p.tt = tt
 	tt.Frame()
-	saveShot(t, tt, "database-console-en.png")
-	st := &s.dbState
-	st.query, st.selFrom, st.selTo = "SELECT 1; SELECT 2;", 0, 9
-	if got := selectedSQL(st); got != "SELECT 1;" {
-		t.Errorf("selected SQL %q", got)
+	tt.Frame()
+	tt.Frame()
+	tt.Frame()
+	// A click on a cell chooses that cell, not the whole row; its menu
+	// copies the value.
+	if rect, ok := tt.Find("dev"); ok {
+		tt.ClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+		tt.Frame()
+		if s.dbState.cursorRow != q.row || s.dbState.cursorCol != 1 {
+			t.Errorf("cell click: row %d col %d, want row %d col 1",
+				s.dbState.cursorRow, s.dbState.cursorCol, q.row)
+		}
+		tt.RightClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+		menu := strings.Join(tt.Menu(), "|")
+		if !strings.Contains(menu, locales.Copy()) {
+			t.Errorf("cell menu %q has no %q", menu, locales.Copy())
+		}
+		tt.Key(0, ui.KeyEscape)
+		tt.Frame()
 	}
-	st.selFrom, st.selTo = 0, 0
-	if selectedSQL(st) != "" {
-		t.Error("an empty selection produced SQL")
+	s.dbState.cursorCol = -1
+	tt.Frame()
+	saveShot(t, tt, "database-console-en.png")
+	tt.SetDark(true)
+	tt.Frame()
+	saveShot(t, tt, "database-console-dark-en.png")
+	p.SetLocale("zh-Hans")
+	tt.Frame()
+	tt.Frame()
+	saveShot(t, tt, "database-console-zh.png")
+	p.SetLocale("")
+	tt.SetDark(false)
+	st := &s.dbState
+	st.databases = []string{"xxl_conf", "postgres"}
+	tt.Frame()
+	if err := tt.Click(locales.DatabaseSelect()); err != nil {
+		t.Fatalf("open the database picker: %v", err)
+	}
+	if m := tt.Menu(); len(m) != 2 || m[0] != "xxl_conf" || m[1] != "postgres" {
+		t.Errorf("database menu %q", m)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if err := tt.Click(locales.DatabaseRowLimit()); err != nil {
+		t.Fatalf("open the row picker: %v", err)
+	}
+	menu := strings.Join(tt.Menu(), "|")
+	for _, want := range []string{locales.DatabaseAllRows(), locales.DatabaseCustomRows(), locales.DatabaseSetDefault()} {
+		if !strings.Contains(menu, want) {
+			t.Errorf("row menu %q has no %q", menu, want)
+		}
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if err := tt.RightClick("active_users"); err != nil {
+		t.Fatalf("view menu: %v", err)
+	}
+	viewMenu := strings.Join(tt.Menu(), "|")
+	for _, want := range []string{locales.DatabaseEditDefinition(), locales.DatabaseQueryData(), locales.DatabaseCopyName(), locales.Rename(), locales.Delete()} {
+		if !strings.Contains(viewMenu, want) {
+			t.Errorf("view menu %q has no %q", viewMenu, want)
+		}
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if err := tt.RightClick("refresh_env"); err != nil {
+		t.Fatalf("routine menu: %v", err)
+	}
+	routineMenu := strings.Join(tt.Menu(), "|")
+	for _, want := range []string{locales.DatabaseEditDefinition(), locales.DatabaseCopyName(), locales.Rename(), locales.Delete()} {
+		if !strings.Contains(routineMenu, want) {
+			t.Errorf("routine menu %q has no %q", routineMenu, want)
+		}
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	// The SQL editor's menu keeps its own items and adds Run, which says
+	// it runs the selection when there is one.
+	q.code.SetSelections(editor.Selection{Anchor: 0, Head: 24})
+	tt.Frame()
+	tt.RightClickAt(700, 220)
+	editorMenu := strings.Join(tt.Menu(), "|")
+	if !strings.Contains(editorMenu, locales.DatabaseRun()) {
+		t.Errorf("SQL editor menu %q has no %q", editorMenu, locales.DatabaseRun())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	a.settings.AI.Enabled = true
+	st.aiOpen = true
+	tt.Frame()
+	tt.Frame()
+	saveShot(t, tt, "database-console-ai.png")
+	st.aiOpen = false
+	tt.Frame()
+	// The monitor stays beside the console when it is moved to the right.
+	a.setMonitorOnRight(true)
+	st.monitor = dbMonitor{
+		at: time.Now(), latency: 12 * time.Millisecond, version: "MySQL 8.0.32",
+		uptime: 41 * 24 * time.Hour, conn: 12, maxConn: 100, active: 3, idle: 9,
+		qps: 42.5, tps: 6.2, slow: 4, cacheHit: 0.993,
+		commitTotal: 12840, rollbackTotal: 7, slowTotal: 4,
+		deadlocks: 0, lockWaits: 2, openTables: 120, openFiles: 40,
+		dbSize: 125_000_000, longQuery: 2 * time.Second, longTxn: 0, waitLocks: 0,
+		abortedConnects: 3, abortedClients: 1, replKnown: true, replRunning: true,
+	}
+	st.monitorHistory = []float64{12, 18, 15, 22, 30, 26, 35, 42}
+	tt.Frame()
+	tt.Frame()
+	tt.Frame()
+	tt.Frame()
+	saveShot(t, tt, "database-console-monitor-right.png")
+	if !a.monitorOnRight() || a.rightWidth == 0 {
+		t.Errorf("monitor side %q, right column %v", a.monitorSide, a.rightWidth)
+	}
+	tt.SetSize(1280, 820)
+	rows := make([][]string, 100)
+	for i := range rows {
+		rows[i] = []string{strconv.Itoa(i + 1), "dev", "开发环境", "4", "2026-09-01 10:12:04", "olgame_order", "ad-match.callback.rate-map"}
+	}
+	q.rows = rows
+	q.row = 0
+	tt.Frame()
+	tt.Frame()
+	saveShot(t, tt, "database-console-many-rows.png")
+	st.cursorRow, st.cursorCol = 0, 1
+	a.dbAddQuery(s)
+	if len(st.queries) != 2 || st.active != 1 {
+		t.Fatalf("added a query: %d tabs, active %d", len(st.queries), st.active)
+	}
+	a.dbCloseQuery(s, 1)
+	if len(st.queries) != 1 || st.active != 0 {
+		t.Fatalf("closed a query: %d tabs, active %d", len(st.queries), st.active)
+	}
+	got := formatSQL("select id, name from users where id = 1;")
+	want := "SELECT id, name\nFROM users\nWHERE id = 1;"
+	if got != want {
+		t.Errorf("format SQL\n got %q\nwant %q", got, want)
+	}
+	got = formatSQL("-- keeps the comment\nselect count(*) from users where id in (1,2);")
+	want = "-- keeps the comment\nSELECT count(*)\nFROM users\nWHERE id IN (1, 2);"
+	if got != want {
+		t.Errorf("format commented SQL\n got %q\nwant %q", got, want)
+	}
+	if names := dbFiltered([]string{"orders", "users"}, "US"); len(names) != 1 || names[0] != "users" {
+		t.Errorf("filter tables %v", names)
+	}
+	text := "-- first\nSELECT 1;\nSELECT 2;"
+	if got := dbStatementAt(text, 4); !strings.Contains(got, "SELECT 1") {
+		t.Errorf("statement at the first statement %q", got)
+	}
+	if got := dbStatementAt(text, len(text)); !strings.Contains(got, "SELECT 2") || strings.Contains(got, "SELECT 1") {
+		t.Errorf("statement at the end %q", got)
+	}
+	query := "SELECT * FROM xxl_conf_env."
+	items := dbCompletionItems(s, query, len(query), "")
+	if len(items) != 7 || items[0].Label != "id" {
+		t.Errorf("column completions %+v", items)
+	}
+	if got := dbInsertIdent(s.Host, "order"); got != "`order`" {
+		t.Errorf("quoted identifier %q", got)
+	}
+	if _, _, word := dbWordAt("SELECT * FROM xxl_conf_env WHERE id = 1", 18); word != "xxl_conf_env" {
+		t.Errorf("hover word %q", word)
+	}
+	if got := dbTableNamed(&s.dbState, "public.xxl_conf_env.id"); got != "xxl_conf_env" {
+		t.Errorf("hovered table %q", got)
+	}
+	if name, _ := hostBrand(&config.Host{Protocol: config.ProtocolMySQL}); name != "mysql" {
+		t.Errorf("MySQL icon %q", name)
+	}
+	if name, _ := hostBrand(&config.Host{Protocol: config.ProtocolPostgres}); name != "postgresql" {
+		t.Errorf("PostgreSQL icon %q", name)
+	}
+	items = dbCompletionItems(s, "SEL", 3, "SEL")
+	if len(items) == 0 || items[0].Label != "SELECT" || items[0].Kind != editor.CompletionKeyword {
+		t.Errorf("keyword completions %+v", items)
+	}
+	sql := q.code.Buffer.String()
+	if i := strings.Index(sql, "xxl_conf_env"); i >= 0 {
+		q.code.ShowHover(i, i+len("xxl_conf_env"), "", func(c *ui.Context) {
+			a.dbTableCard(c, s, "xxl_conf_env")
+		})
+		tt.Frame()
+		saveShot(t, tt, "database-table-hover.png")
+	}
+	a.settings.DatabaseRowLimit = 250
+	if got := a.dbRowLimit(&dbQuery{}); got != 250 {
+		t.Errorf("default row limit %d", got)
+	}
+	if got := a.dbRowLimit(&dbQuery{limit: 10}); got != 10 {
+		t.Errorf("tab row limit %d", got)
+	}
+	a.settings.DatabaseRowLimit = -1
+	if got := a.dbRowLimit(&dbQuery{}); got != -1 {
+		t.Errorf("all rows limit %d", got)
 	}
 }
 

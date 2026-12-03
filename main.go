@@ -344,6 +344,10 @@ func main() {
 			TitleBarStyle: mygo.TitleBarHidden,
 			Content:       ui.View(a.View),
 		})
+		// The app opens maximized: a database console's tree and result
+		// grid need the room, and the window's own maximize button
+		// restores it.
+		plat.win.Maximize()
 		plat.win.OnLeaveFullScreen(a.WindowLeftFullScreen)
 		// The tray icon is there while the app runs: its menu shows the
 		// window again, sets what closing it does, or quits.

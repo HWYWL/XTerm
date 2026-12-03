@@ -33,10 +33,10 @@ func card(c *ui.Context, bg ui.Color, fn func()) ui.Element {
 // cardInset is card with gap in place of cardGap: the narrow column at the
 // right keeps none, as its panes are tight already.
 func cardInset(c *ui.Context, gap float32, bg ui.Color, fn func()) ui.Element {
-	return ui.Column(c).Fill().Padding(gap).Children(func() {
+	return ui.Column(c).Fill().MinHeight(0).Padding(gap).Children(func() {
 		// Clipped, so that what fills the pane keeps inside its round
 		// corners, as a table's rows would square them off.
-		pane := ui.Column(c).Fill().Radius(cardRadius).Border(1, colors.frame).Clip()
+		pane := ui.Column(c).Fill().MinHeight(0).Radius(cardRadius).Border(1, colors.frame).Clip()
 		if bg.A == 0 {
 			top, bottom := glassTone()
 			pane = pane.Gradient(top, bottom, 180)

@@ -40,6 +40,7 @@ XTerm 把主机和设置存在普通的 JSON 文件里。密码从不写进去�
 | `quickcommands.json` | 命令页的快捷命令（见 [quickcommands.json](#quickcommandsjson)）。 |
 | `quickcommands.json.broken-<日期-时间>` | 读不出来的 `quickcommands.json` 的副本。 |
 | `commandeditor.txt` | 命令页里命令编辑器的文本（见 [commandeditor.txt](#commandeditortxt)）。 |
+| `databasequeries.json` | 数据库控制台按主机保存的查询标签和 SQL（见 [databasequeries.json](#databasequeriesjson)）。 |
 | `geo/` | IP 位置数据，只在你同意时下载：`ip2region_v4.xdb`、`ip2region_v6.xdb`，以及在线查询结果的缓存 `cache.json`（见 [IP 归属地](features.md#ip-归属地)）。 |
 
 `mygo dev`、`go run` 和安装版用的是同一个目录，所以共用主机和设置。
@@ -222,6 +223,7 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 | `bottomPanelSide` | `right` 把底部面板放到终端右边的一栏。 | `""`，在终端下方。 |
 | `rightPanelWidth` | 终端右边那一栏的宽度，单位 DIP，最后一次拖动的结果。 | 程序的默认值（460）。 |
 | `monitorSide` | `right` 把服务器监控放到终端右边那一栏的上部，会话列表占满左边一栏。 | `""`，在左上。 |
+| `databaseRowLimit` | 数据库结果默认显示多少行；`-1` 表示全部。 | `500`。 |
 | `rightMonitorPercent` | 监控和底部面板都在右边时，监控占右边一栏高度的比例，单位是百分比。 | 程序的默认值（45）。 |
 | `commandEditorShown` | `true` 在命令页里显示命令编辑器。 | 隐藏。 |
 | `commandEditorWidth` | 命令编辑器在命令按钮旁边时的宽度，单位 DIP，最后一次拖动的结果。 | 程序的默认值（460）。 |
@@ -248,7 +250,7 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 | `auto` | `true` 时自动同步。 | 关闭。 |
 | `interval` | 自动同步的间隔分钟数：5、15、30 或 60。 | 15 |
 
-`settings.json` 的每个键要么同步，要么留在各自的电脑上，两个列表是 `internal/config/sync.go` 里的 `syncedSettings` 和 `localSettings`。留在本机的有：`sidebarWidth`、`monitorPercent`、`terminalPercent`、`treeWidth`、`procListPercent`、`procFieldsPercent`、`netListPercent`、`monitorHidden`、`sidebarHidden`、`bottomPanelHidden`、`bottomPanelSide`、`rightPanelWidth`、`monitorSide`、`rightMonitorPercent`、`commandEditorShown`、`commandEditorWidth`、`commandEditorPercent`、`commandEditorNoEnter`、`commandEditorClear`、`termBackground`、`localShell`、`sshAgent`、`downloadDir`、`askDownloadDir`、`sync`、`geoLocations`、`geoLocationsV6`、`geoOnline`、`leftPanelPage`、`connectionTreeExpanded` 和 `plugins`（左侧面板显示哪一页、展开了哪些文件夹、哪些插件停用或固定在工具栏上，都是这台电脑上窗口留下的样子，和窗格大小一样），以及从 VSIX 安装或在编辑器扩展里找到的 `fileIconTheme`。
+`settings.json` 的每个键要么同步，要么留在各自的电脑上，两个列表是 `internal/config/sync.go` 里的 `syncedSettings` 和 `localSettings`。留在本机的有：`sidebarWidth`、`monitorPercent`、`terminalPercent`、`treeWidth`、`procListPercent`、`procFieldsPercent`、`netListPercent`、`monitorHidden`、`sidebarHidden`、`bottomPanelHidden`、`bottomPanelSide`、`rightPanelWidth`、`monitorSide`、`rightMonitorPercent`、`databaseRowLimit`、`commandEditorShown`、`commandEditorWidth`、`commandEditorPercent`、`commandEditorNoEnter`、`commandEditorClear`、`termBackground`、`localShell`、`sshAgent`、`downloadDir`、`askDownloadDir`、`sync`、`geoLocations`、`geoLocationsV6`、`geoOnline`、`leftPanelPage`、`connectionTreeExpanded` 和 `plugins`（左侧面板显示哪一页、展开了哪些文件夹、哪些插件停用或固定在工具栏上，都是这台电脑上窗口留下的样子，和窗格大小一样），以及从 VSIX 安装或在编辑器扩展里找到的 `fileIconTheme`。
 
 另有两个文件属于同步，和 `hosts.json` 放在一起：
 
@@ -288,6 +290,10 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 ## commandeditor.txt
 
 命令页里[命令编辑器](features.md#命令编辑器)的文本，原样保存，UTF-8 编码，换行是 `\n`：所有会话共用，不参与同步。停止输入一秒后、以及退出应用时写入，先写临时文件再改名替换；文件不存在时编辑器为空。如果文件读不出来，编辑器里会提示，并且在程序重新启动前不会写入它。
+
+## databasequeries.json
+
+数据库控制台按主机 ID 保存打开过的查询标签：每个标签的名称、SQL、行数下拉的选择，以及如果它是视图/存储过程定义，对应的对象类型和名称。停止输入一秒后、关闭数据库标签时和退出应用时写入，先写临时文件再改名替换；下次连接同一个主机时恢复这些标签和当前选中的标签，不参与同步。文件读不出来时使用一个默认的 `SELECT 1;` 标签，并且下次保存会重建这个文件。
 
 ## updater.json
 

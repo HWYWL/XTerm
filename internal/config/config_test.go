@@ -514,3 +514,16 @@ func TestKeepAliveSetting(t *testing.T) {
 		t.Errorf("without the key: %d", got.KeepAliveInterval())
 	}
 }
+
+// A KingbaseES host saved before the engine was removed opens as a
+// PostgreSQL one, which speaks the same protocol.
+func TestParseHostsMigratesKingbase(t *testing.T) {
+	data := []byte(`{"version":2,"hosts":[{"id":"h1","name":"kb","addr":"db","protocol":"kingbase"}]}`)
+	s, _, err := ParseHosts(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Hosts) != 1 || s.Hosts[0].Protocol != ProtocolPostgres {
+		t.Errorf("hosts %+v", s.Hosts)
+	}
+}

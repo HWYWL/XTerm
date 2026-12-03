@@ -38,6 +38,26 @@ func hostBrand(h *config.Host) (name string, tint ui.Color) {
 		return "", ui.Color{}
 	}
 	switch {
+	case h.Protocol == config.ProtocolTiDB:
+		return "tidb", ui.Hex("#e64b45")
+	case h.Protocol == config.ProtocolOceanBase:
+		return "oceanbase", ui.Hex("#4aa3ff")
+	case h.Protocol == config.ProtocolSQLServer:
+		return "sqlserver", ui.Color{}
+	case h.Protocol == config.ProtocolOracle:
+		return "oracle", ui.Color{}
+	case h.Protocol == config.ProtocolSQLite:
+		return "sqlite", ui.Hex("#7aa2f7")
+	case h.Protocol == config.ProtocolPresto:
+		return "presto", ui.Hex("#dd00a1")
+	case h.Protocol == config.ProtocolHive:
+		return "hive", ui.Hex("#fda429")
+	case h.Protocol == config.ProtocolMongo:
+		return "mongodb", ui.Hex("#5fa54a")
+	case h.IsMySQL():
+		return "mysql", ui.Hex("#6fb3e0")
+	case h.IsPostgres():
+		return "postgresql", ui.Hex("#7aa2f7")
 	case h.IsRedis():
 		return "redis", ui.Color{}
 	case h.Protocol == "" || h.Protocol == config.ProtocolSSH:

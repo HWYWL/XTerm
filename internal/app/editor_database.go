@@ -10,30 +10,40 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// databasePage is the editor's page of a MySQL or PostgreSQL server: its
+// databasePage is the editor's page of a database server: its engine,
 // address, login and the database to open.
 func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	kinds := []string{locales.DatabaseKindMySQL(), locales.DatabaseKindPostgres()}
-	values := []string{config.ProtocolMySQL, config.ProtocolPostgres}
-	chosen := kinds[0]
-	if ed.dbKind == config.ProtocolPostgres {
-		chosen = kinds[1]
+	kinds := []string{
+		locales.DatabaseKindMySQL(), locales.DatabaseKindTiDB(), locales.DatabaseKindOceanBase(),
+		locales.DatabaseKindPostgres(),
+		locales.DatabaseKindSQLServer(),
+		locales.DatabaseKindOracle(), locales.DatabaseKindSQLite(),
+		locales.DatabaseKindPresto(), locales.DatabaseKindHive(), locales.DatabaseKindMongo(),
 	}
+	values := []string{
+		config.ProtocolMySQL, config.ProtocolTiDB, config.ProtocolOceanBase,
+		config.ProtocolPostgres,
+		config.ProtocolSQLServer,
+		config.ProtocolOracle, config.ProtocolSQLite,
+		config.ProtocolPresto, config.ProtocolHive, config.ProtocolMongo,
+	}
+	at := indexOfString(values, ed.dbKind)
+	if at < 0 {
+		at = 0
+	}
+	chosen := kinds[at]
 	ui.Form(c, func() {
 		ui.Fieldset(c, locales.SectionGeneral(), func() {
 			ui.Field(c, locales.FieldName(), func() {
 				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
 			ui.Field(c, locales.FieldDatabaseKind(), func() {
-				if ui.Select(c, &chosen, kinds).Width(200).Changed() {
+				if ui.Select(c, &chosen, kinds).Width(220).Changed() {
 					old := ed.dbKind
 					ed.dbKind = values[indexOfString(kinds, chosen)]
-					if old != ed.dbKind && isDefaultPort(ed.port, "3306", "5432") {
-						if ed.dbKind == config.ProtocolPostgres {
-							ed.port = "5432"
-						} else {
-							ed.port = "3306"
-						}
+					if old != ed.dbKind && !sameDatabaseFamily(old, ed.dbKind) && isDefaultPort(ed.port,
+						"3306", "4000", "2881", "5432", "1433", "1521", "0", "8080", "10000", "27017") {
+						ed.port = strconv.Itoa(config.DatabaseDefaultPort(ed.dbKind))
 					}
 				}
 			}).Description(locales.DatabaseKindHint())
@@ -46,6 +56,9 @@ func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]s
 			ui.Field(c, locales.FieldDatabase(), func() {
 				input(ui.TextInput(c, &ed.dbName).Placeholder("app"))
 			}).Description(locales.DatabaseNameHint())
+			ui.Field(c, locales.FieldDatabaseParams(), func() {
+				input(ui.TextInput(c, &ed.dbParams).Placeholder("authSource=admin&tls=true"))
+			}).Description(locales.DatabaseParamsHint())
 		})
 		ui.Fieldset(c, locales.SectionAuth(), func() {
 			ui.Field(c, locales.FieldUser(), func() {
@@ -73,7 +86,20 @@ func indexOfString(list []string, value string) int {
 	return 0
 }
 
+// sameDatabaseFamily tells whether two engines speak the same protocol, so
+// switching between them keeps the port the user gave: MySQL and its
+// forks all talk the MySQL wire protocol.
+func sameDatabaseFamily(a, b string) bool {
+	mysql := func(p string) bool {
+		return p == config.ProtocolMySQL || p == config.ProtocolTiDB || p == config.ProtocolOceanBase
+	}
+	return mysql(a) && mysql(b)
+}
+
 func (ed *connEditor) databaseProblems(errs map[editorField]string) {
+	if ed.dbKind == config.ProtocolSQLite {
+		return // a file path, no host, port or login
+	}
 	if strings.TrimSpace(ed.addr) == "" {
 		errs[fieldAddr] = locales.ErrHostRequired()
 	}
@@ -86,9 +112,9 @@ func (ed *connEditor) databaseProblems(errs map[editorField]string) {
 }
 
 func (a *App) saveDatabase(h *config.Host, ed *connEditor) {
-	h.Protocol = config.ProtocolMySQL
-	if ed.dbKind == config.ProtocolPostgres {
-		h.Protocol = config.ProtocolPostgres
+	h.Protocol = ed.dbKind
+	if h.Protocol == "" {
+		h.Protocol = config.ProtocolMySQL
 	}
 	h.Redis, h.Object, h.ADB, h.RDP, h.VNC, h.WSL, h.Serial = nil, nil, nil, nil, nil, nil, nil
 	h.Name, h.Notes = strings.TrimSpace(ed.name), ed.notes
@@ -97,8 +123,12 @@ func (a *App) saveDatabase(h *config.Host, ed *connEditor) {
 	h.User = strings.TrimSpace(ed.user)
 	h.Auth = config.AuthPassword
 	h.KeyPath = ""
+	a.keepLogin(h, ed.password, ed.remember, ed.readingSecret)
 	h.NoMonitor = true
 	h.TermType, h.Backspace, h.Delete, h.Encoding = "", "", "", ""
 	h.Proxy, h.Tunnels = nil, nil
-	h.Database = &config.DatabaseSettings{Name: strings.TrimSpace(ed.dbName)}
+	h.Database = &config.DatabaseSettings{
+		Name:   strings.TrimSpace(ed.dbName),
+		Params: strings.TrimSpace(ed.dbParams),
+	}
 }

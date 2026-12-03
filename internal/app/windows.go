@@ -117,6 +117,9 @@ func (a *App) openWindow(spec WindowSpec, view func(c *ui.Context)) {
 		// dialog shows the system's, not the app's.
 		a.backdrop(c, kind)
 		if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut(c)) {
+			if kind == WindowEditor {
+				a.focusBack = true
+			}
 			a.closeWindow(kind)
 		}
 		if !sheet {

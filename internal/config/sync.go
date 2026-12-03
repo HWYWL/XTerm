@@ -104,6 +104,7 @@ var (
 		"sidebarHidden",
 		"bottomPanelHidden", "bottomPanelSide", "rightPanelWidth",
 		"monitorSide", "rightMonitorPercent",
+		"databaseRowLimit",
 		// The command editor's layout and options, with its text in a
 		// file of this device's own.
 		"commandEditorShown", "commandEditorWidth", "commandEditorPercent",

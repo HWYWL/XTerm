@@ -239,6 +239,10 @@ type App struct {
 	objectPrompt    *objectPrompt
 	objectDeleteAsk *objectDeleteAsk
 
+	// The database object editor's prompts (database_object.go).
+	dbPrompt   *dbPrompt
+	dbQuestion *dbQuestion
+
 	// The assets window's counts (assets.go): this run's, the days kept in
 	// asset_stats.json, and the range the window shows.
 	assetRun   assetTotals
@@ -296,6 +300,10 @@ type App struct {
 
 	// The secondary windows that are open.
 	windows map[WindowKind]bool
+	// focusBack makes the connection editor bring the window it was opened
+	// from back to the front once it closes, as Windows otherwise leaves
+	// the app behind another program with the dialog gone.
+	focusBack bool
 
 	// The editor of remote files (fileeditor.go).
 	fe fileEditor
@@ -520,9 +528,14 @@ func (a *App) mainContent(c *ui.Context) {
 		return
 	}
 	// A database shows its SQL console and result grid: no terminal and no
-	// panel of the shell's tabs.
+	// panel of the shell's tabs, but the monitor still shows beside it
+	// when it is on the right.
 	if s := a.current(); s.isDatabase() {
-		a.databaseArea(c, s)
+		if a.monitorOnRight() {
+			a.withRightColumn(c, func() { a.databaseArea(c, s) }, func() { a.rightMonitor(c) }, nil)
+		} else {
+			a.databaseArea(c, s)
+		}
 		return
 	}
 	// An object storage shows its files: it has no terminal to put them
@@ -749,6 +762,9 @@ func (a *App) closeSession(s *Session) {
 		}
 		a.transfers.cancelSession(s)
 		a.stopRecording(s, locales.RecordSessionEnded())
+		if s.isDatabase() {
+			a.saveDBQueries(s)
+		}
 		s.end()
 	}
 	a.sessions = slices.Delete(a.sessions, i, i+1)
@@ -773,6 +789,9 @@ func (a *App) CloseAll() {
 	for _, s := range a.sessions {
 		if s.isPanelTab() {
 			continue // its session's
+		}
+		if s.isDatabase() {
+			a.saveDBQueries(s)
 		}
 		a.transfers.cancelSession(s)
 		s.end()

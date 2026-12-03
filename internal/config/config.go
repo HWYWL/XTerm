@@ -63,6 +63,10 @@ type Settings struct {
 	ProcFieldsPercent float32 `json:"procFieldsPercent,omitempty"`
 	NetListPercent    float32 `json:"netListPercent,omitempty"`
 
+	// DatabaseRowLimit is how many rows a database result shows, the
+	// default the result pane's page size sets: 0 for 500, -1 for all.
+	DatabaseRowLimit int `json:"databaseRowLimit,omitempty"`
+
 	// SidebarHidden hides the whole left side, the server monitor over the
 	// session list, as the user left it (sidebarhide.go).
 	SidebarHidden bool `json:"sidebarHidden,omitempty"`

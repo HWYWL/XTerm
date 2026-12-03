@@ -126,8 +126,8 @@ type connEditor struct {
 	protocol string
 
 	name, addr, port, notes string
-	dbName                  string
-	dbKind                  string // "mysql" or "postgres"
+	dbName, dbParams        string
+	dbKind                  string // a database protocol: mysql, tidb, oceanbase, postgres, sqlserver or oracle
 	auth                    config.AuthKind
 	user                    string
 	password                string
@@ -295,12 +295,13 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 			ed.serialPortCustom = s.Port == "" || !hasSerialPort(ed.serialPorts, s.Port)
 		} else if h.IsDatabase() {
 			ed.protocol, ed.nav.Page = editorDatabase, editorDatabase
-			ed.dbKind = config.ProtocolMySQL
-			if h.IsPostgres() {
-				ed.dbKind = config.ProtocolPostgres
+			ed.dbKind = h.Protocol
+			if ed.dbKind == "" {
+				ed.dbKind = config.ProtocolMySQL
 			}
 			ed.port = strconv.Itoa(h.DatabasePort())
 			ed.dbName = h.DatabaseName()
+			ed.dbParams = h.DatabaseParams()
 			ed.user, ed.auth = h.User, config.AuthPassword
 			ed.password = a.passwords[h.ID]
 		} else if h.IsTelnet() {
@@ -368,6 +369,22 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 		// on Linux GTK blocks the main window too while it is open, as
 		// FinalShell's own dialogs do. Saving shows in the manager.
 		spec.Parent, spec.Modal = WindowManager, true
+	}
+	parent := spec.Parent
+	spec.CloseRequested = func() bool {
+		a.focusBack = true
+		return true
+	}
+	spec.Closed = func() {
+		if !a.focusBack {
+			return
+		}
+		a.focusBack = false
+		if parent != "" && a.windowOpen(parent) {
+			a.plat.FocusWindow(parent)
+			return
+		}
+		a.plat.FocusWindow(WindowMain)
 	}
 	a.openWindow(spec, a.editorView)
 }
@@ -553,6 +570,7 @@ func (a *App) saveEditor() {
 		return
 	}
 	ed.saveErr = nil
+	a.focusBack = true
 	a.closeWindow(WindowEditor)
 }
 
@@ -672,12 +690,8 @@ func (a *App) chooseProtocol(ed *connEditor, id string) {
 		if ed.dbKind == "" {
 			ed.dbKind = config.ProtocolMySQL
 		}
-		if isDefaultPort(ed.port, "22", "23", "3306", "5432", "6379", "3389", "5900") {
-			if ed.dbKind == config.ProtocolPostgres {
-				ed.port = "5432"
-			} else {
-				ed.port = "3306"
-			}
+		if isDefaultPort(ed.port, "22", "23", "3306", "4000", "2881", "5432", "1433", "1521", "0", "8080", "10000", "27017", "6379", "3389", "5900") {
+			ed.port = strconv.Itoa(config.DatabaseDefaultPort(ed.dbKind))
 		}
 	}
 	if id == editorSerial {
@@ -794,6 +808,7 @@ func (a *App) editorView(c *ui.Context) {
 				ui.Spacer(c)
 			}
 			if ui.Button(c, locales.Cancel()).Clicked() {
+				a.focusBack = true
 				a.closeWindow(WindowEditor)
 			}
 			if ui.PrimaryButton(c, locales.Ok()).Clicked() {

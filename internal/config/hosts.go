@@ -69,8 +69,8 @@ type Host struct {
 	VNC *VNCSettings `json:"vnc,omitempty"`
 	// WSL holds the distribution's fields when Protocol is ProtocolWSL.
 	WSL *WSLSettings `json:"wsl,omitempty"`
-	// Database holds the database to open when Protocol is ProtocolMySQL
-	// or ProtocolPostgres.
+	// Database holds the database or schema to open when Protocol is one
+	// of the database engines.
 	Database *DatabaseSettings `json:"database,omitempty"`
 
 	// Folder is the ID of the folder the host is in, "" for the top level.
@@ -437,6 +437,21 @@ func NewStore() *Store { return &Store{Version: HostsVersion} }
 // ParseHosts reads the content of hosts.json, of any version. migrated
 // is true for a version 1 file, a bare list of hosts: each keeps all its
 // keys, has no folder and has monitoring on.
+// legacyKingbaseProtocol was KingbaseES's own protocol before the engine
+// was removed: it speaks PostgreSQL's wire protocol, so a saved host of
+// that kind opens as PostgreSQL.
+const legacyKingbaseProtocol = "kingbase"
+
+// migrateLegacyProtocols turns hosts of engines the app no longer lists
+// into the equivalent one it still has.
+func migrateLegacyProtocols(s *Store) {
+	for _, h := range s.Hosts {
+		if h != nil && h.Protocol == legacyKingbaseProtocol {
+			h.Protocol = ProtocolPostgres
+		}
+	}
+}
+
 func ParseHosts(data []byte) (s *Store, migrated bool, err error) {
 	data = bytes.TrimSpace(data)
 	switch {
@@ -449,12 +464,14 @@ func ParseHosts(data []byte) (s *Store, migrated bool, err error) {
 		}
 		s = NewStore()
 		s.Hosts = dropNil(hosts)
+		migrateLegacyProtocols(s)
 		return s, true, nil
 	}
 	s = &Store{}
 	if err := json.Unmarshal(data, s); err != nil {
 		return nil, false, err
 	}
+	migrateLegacyProtocols(s)
 	return s, false, nil
 }
 

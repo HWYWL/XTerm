@@ -18886,14 +18886,24 @@ func (msgs Messages) DatabaseHostHint() string {
 	return Catalog.Format(msgs.locale, "databaseHostHint", nil)
 }
 
-// DatabaseNameHint says "The database to open; empty uses the server default."
+// DatabaseNameHint says "The database to open; for SQLite, the database file path, empty for an in-memory database; for Presto, catalog/schema."
 // in the language the app shows.
 func DatabaseNameHint() string { return In(i18n.Locale()).DatabaseNameHint() }
 
-// DatabaseNameHint says "The database to open; empty uses the server default."
+// DatabaseNameHint says "The database to open; for SQLite, the database file path, empty for an in-memory database; for Presto, catalog/schema."
 // in the language of msgs.
 func (msgs Messages) DatabaseNameHint() string {
 	return Catalog.Format(msgs.locale, "databaseNameHint", nil)
+}
+
+// DatabaseParamsHint says "Optional connection parameters, as key=value pairs joined by &, added to the connection string; for example authSourc…"
+// in the language the app shows.
+func DatabaseParamsHint() string { return In(i18n.Locale()).DatabaseParamsHint() }
+
+// DatabaseParamsHint says "Optional connection parameters, as key=value pairs joined by &, added to the connection string; for example authSourc…"
+// in the language of msgs.
+func (msgs Messages) DatabaseParamsHint() string {
+	return Catalog.Format(msgs.locale, "databaseParamsHint", nil)
 }
 
 // DatabaseRun says "Run"
@@ -18914,6 +18924,16 @@ func DatabaseTables() string { return In(i18n.Locale()).DatabaseTables() }
 // in the language of msgs.
 func (msgs Messages) DatabaseTables() string {
 	return Catalog.Format(msgs.locale, "databaseTables", nil)
+}
+
+// DatabaseCollections says "Collections"
+// in the language the app shows.
+func DatabaseCollections() string { return In(i18n.Locale()).DatabaseCollections() }
+
+// DatabaseCollections says "Collections"
+// in the language of msgs.
+func (msgs Messages) DatabaseCollections() string {
+	return Catalog.Format(msgs.locale, "databaseCollections", nil)
 }
 
 // DatabaseReload says "Reload"
@@ -18996,11 +19016,11 @@ func (msgs Messages) EditorPageDatabase() string {
 	return Catalog.Format(msgs.locale, "editorPageDatabase", nil)
 }
 
-// DatabaseKindMySQL says "MySQL"
+// DatabaseKindMySQL says "MySQL/MariaDB"
 // in the language the app shows.
 func DatabaseKindMySQL() string { return In(i18n.Locale()).DatabaseKindMySQL() }
 
-// DatabaseKindMySQL says "MySQL"
+// DatabaseKindMySQL says "MySQL/MariaDB"
 // in the language of msgs.
 func (msgs Messages) DatabaseKindMySQL() string {
 	return Catalog.Format(msgs.locale, "databaseKindMySQL", nil)
@@ -19016,6 +19036,86 @@ func (msgs Messages) DatabaseKindPostgres() string {
 	return Catalog.Format(msgs.locale, "databaseKindPostgres", nil)
 }
 
+// DatabaseKindMongo says "MongoDB"
+// in the language the app shows.
+func DatabaseKindMongo() string { return In(i18n.Locale()).DatabaseKindMongo() }
+
+// DatabaseKindMongo says "MongoDB"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindMongo() string {
+	return Catalog.Format(msgs.locale, "databaseKindMongo", nil)
+}
+
+// DatabaseKindHive says "Hive"
+// in the language the app shows.
+func DatabaseKindHive() string { return In(i18n.Locale()).DatabaseKindHive() }
+
+// DatabaseKindHive says "Hive"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindHive() string {
+	return Catalog.Format(msgs.locale, "databaseKindHive", nil)
+}
+
+// DatabaseKindPresto says "Presto"
+// in the language the app shows.
+func DatabaseKindPresto() string { return In(i18n.Locale()).DatabaseKindPresto() }
+
+// DatabaseKindPresto says "Presto"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindPresto() string {
+	return Catalog.Format(msgs.locale, "databaseKindPresto", nil)
+}
+
+// DatabaseKindSQLite says "SQLite"
+// in the language the app shows.
+func DatabaseKindSQLite() string { return In(i18n.Locale()).DatabaseKindSQLite() }
+
+// DatabaseKindSQLite says "SQLite"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindSQLite() string {
+	return Catalog.Format(msgs.locale, "databaseKindSQLite", nil)
+}
+
+// DatabaseKindOracle says "Oracle"
+// in the language the app shows.
+func DatabaseKindOracle() string { return In(i18n.Locale()).DatabaseKindOracle() }
+
+// DatabaseKindOracle says "Oracle"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindOracle() string {
+	return Catalog.Format(msgs.locale, "databaseKindOracle", nil)
+}
+
+// DatabaseKindSQLServer says "SQL Server"
+// in the language the app shows.
+func DatabaseKindSQLServer() string { return In(i18n.Locale()).DatabaseKindSQLServer() }
+
+// DatabaseKindSQLServer says "SQL Server"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindSQLServer() string {
+	return Catalog.Format(msgs.locale, "databaseKindSQLServer", nil)
+}
+
+// DatabaseKindOceanBase says "OceanBase"
+// in the language the app shows.
+func DatabaseKindOceanBase() string { return In(i18n.Locale()).DatabaseKindOceanBase() }
+
+// DatabaseKindOceanBase says "OceanBase"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindOceanBase() string {
+	return Catalog.Format(msgs.locale, "databaseKindOceanBase", nil)
+}
+
+// DatabaseKindTiDB says "TiDB"
+// in the language the app shows.
+func DatabaseKindTiDB() string { return In(i18n.Locale()).DatabaseKindTiDB() }
+
+// DatabaseKindTiDB says "TiDB"
+// in the language of msgs.
+func (msgs Messages) DatabaseKindTiDB() string {
+	return Catalog.Format(msgs.locale, "databaseKindTiDB", nil)
+}
+
 // FieldDatabaseKind says "Database type"
 // in the language the app shows.
 func FieldDatabaseKind() string { return In(i18n.Locale()).FieldDatabaseKind() }
@@ -19026,11 +19126,21 @@ func (msgs Messages) FieldDatabaseKind() string {
 	return Catalog.Format(msgs.locale, "fieldDatabaseKind", nil)
 }
 
-// DatabaseKindHint says "Choose the database engine; more engines can be added here."
+// FieldDatabaseParams says "Parameters"
+// in the language the app shows.
+func FieldDatabaseParams() string { return In(i18n.Locale()).FieldDatabaseParams() }
+
+// FieldDatabaseParams says "Parameters"
+// in the language of msgs.
+func (msgs Messages) FieldDatabaseParams() string {
+	return Catalog.Format(msgs.locale, "fieldDatabaseParams", nil)
+}
+
+// DatabaseKindHint says "Choose the database engine; SQLite uses a database file, and MongoDB uses a document console."
 // in the language the app shows.
 func DatabaseKindHint() string { return In(i18n.Locale()).DatabaseKindHint() }
 
-// DatabaseKindHint says "Choose the database engine; more engines can be added here."
+// DatabaseKindHint says "Choose the database engine; SQLite uses a database file, and MongoDB uses a document console."
 // in the language of msgs.
 func (msgs Messages) DatabaseKindHint() string {
 	return Catalog.Format(msgs.locale, "databaseKindHint", nil)
@@ -19104,6 +19214,998 @@ func DatabaseViews() string { return In(i18n.Locale()).DatabaseViews() }
 // in the language of msgs.
 func (msgs Messages) DatabaseViews() string {
 	return Catalog.Format(msgs.locale, "databaseViews", nil)
+}
+
+// DatabaseSources says "Data sources"
+// in the language the app shows.
+func DatabaseSources() string { return In(i18n.Locale()).DatabaseSources() }
+
+// DatabaseSources says "Data sources"
+// in the language of msgs.
+func (msgs Messages) DatabaseSources() string {
+	return Catalog.Format(msgs.locale, "databaseSources", nil)
+}
+
+// DatabaseSearch says "Search tables / columns"
+// in the language the app shows.
+func DatabaseSearch() string { return In(i18n.Locale()).DatabaseSearch() }
+
+// DatabaseSearch says "Search tables / columns"
+// in the language of msgs.
+func (msgs Messages) DatabaseSearch() string {
+	return Catalog.Format(msgs.locale, "databaseSearch", nil)
+}
+
+// DatabaseQuery says "Query %d"
+// in the language the app shows.
+func DatabaseQuery() string { return In(i18n.Locale()).DatabaseQuery() }
+
+// DatabaseQuery says "Query %d"
+// in the language of msgs.
+func (msgs Messages) DatabaseQuery() string {
+	return Catalog.Format(msgs.locale, "databaseQuery", nil)
+}
+
+// DatabaseQueryWord says "Query"
+// in the language the app shows.
+func DatabaseQueryWord() string { return In(i18n.Locale()).DatabaseQueryWord() }
+
+// DatabaseQueryWord says "Query"
+// in the language of msgs.
+func (msgs Messages) DatabaseQueryWord() string {
+	return Catalog.Format(msgs.locale, "databaseQueryWord", nil)
+}
+
+// DatabaseNewQuery says "New query"
+// in the language the app shows.
+func DatabaseNewQuery() string { return In(i18n.Locale()).DatabaseNewQuery() }
+
+// DatabaseNewQuery says "New query"
+// in the language of msgs.
+func (msgs Messages) DatabaseNewQuery() string {
+	return Catalog.Format(msgs.locale, "databaseNewQuery", nil)
+}
+
+// DatabaseCloseQuery says "Close query"
+// in the language the app shows.
+func DatabaseCloseQuery() string { return In(i18n.Locale()).DatabaseCloseQuery() }
+
+// DatabaseCloseQuery says "Close query"
+// in the language of msgs.
+func (msgs Messages) DatabaseCloseQuery() string {
+	return Catalog.Format(msgs.locale, "databaseCloseQuery", nil)
+}
+
+// DatabaseExecuted says "Executed"
+// in the language the app shows.
+func DatabaseExecuted() string { return In(i18n.Locale()).DatabaseExecuted() }
+
+// DatabaseExecuted says "Executed"
+// in the language of msgs.
+func (msgs Messages) DatabaseExecuted() string {
+	return Catalog.Format(msgs.locale, "databaseExecuted", nil)
+}
+
+// DatabaseStatements says "%d statements"
+// in the language the app shows.
+func DatabaseStatements() string { return In(i18n.Locale()).DatabaseStatements() }
+
+// DatabaseStatements says "%d statements"
+// in the language of msgs.
+func (msgs Messages) DatabaseStatements() string {
+	return Catalog.Format(msgs.locale, "databaseStatements", nil)
+}
+
+// DatabaseResults says "Results"
+// in the language the app shows.
+func DatabaseResults() string { return In(i18n.Locale()).DatabaseResults() }
+
+// DatabaseResults says "Results"
+// in the language of msgs.
+func (msgs Messages) DatabaseResults() string {
+	return Catalog.Format(msgs.locale, "databaseResults", nil)
+}
+
+// DatabaseMessages says "Messages"
+// in the language the app shows.
+func DatabaseMessages() string { return In(i18n.Locale()).DatabaseMessages() }
+
+// DatabaseMessages says "Messages"
+// in the language of msgs.
+func (msgs Messages) DatabaseMessages() string {
+	return Catalog.Format(msgs.locale, "databaseMessages", nil)
+}
+
+// DatabaseExplain says "Execution plan"
+// in the language the app shows.
+func DatabaseExplain() string { return In(i18n.Locale()).DatabaseExplain() }
+
+// DatabaseExplain says "Execution plan"
+// in the language of msgs.
+func (msgs Messages) DatabaseExplain() string {
+	return Catalog.Format(msgs.locale, "databaseExplain", nil)
+}
+
+// DatabaseExplainHint says "Explain the query to see how the optimizer runs it."
+// in the language the app shows.
+func DatabaseExplainHint() string { return In(i18n.Locale()).DatabaseExplainHint() }
+
+// DatabaseExplainHint says "Explain the query to see how the optimizer runs it."
+// in the language of msgs.
+func (msgs Messages) DatabaseExplainHint() string {
+	return Catalog.Format(msgs.locale, "databaseExplainHint", nil)
+}
+
+// DatabaseFilter says "Filter"
+// in the language the app shows.
+func DatabaseFilter() string { return In(i18n.Locale()).DatabaseFilter() }
+
+// DatabaseFilter says "Filter"
+// in the language of msgs.
+func (msgs Messages) DatabaseFilter() string {
+	return Catalog.Format(msgs.locale, "databaseFilter", nil)
+}
+
+// DatabaseExport says "Export"
+// in the language the app shows.
+func DatabaseExport() string { return In(i18n.Locale()).DatabaseExport() }
+
+// DatabaseExport says "Export"
+// in the language of msgs.
+func (msgs Messages) DatabaseExport() string {
+	return Catalog.Format(msgs.locale, "databaseExport", nil)
+}
+
+// DatabaseExported says "Exported %d rows"
+// in the language the app shows.
+func DatabaseExported() string { return In(i18n.Locale()).DatabaseExported() }
+
+// DatabaseExported says "Exported %d rows"
+// in the language of msgs.
+func (msgs Messages) DatabaseExported() string {
+	return Catalog.Format(msgs.locale, "databaseExported", nil)
+}
+
+// DatabaseExportFailed says "Export failed: %s"
+// in the language the app shows.
+func DatabaseExportFailed() string { return In(i18n.Locale()).DatabaseExportFailed() }
+
+// DatabaseExportFailed says "Export failed: %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseExportFailed() string {
+	return Catalog.Format(msgs.locale, "databaseExportFailed", nil)
+}
+
+// DatabaseOperationFailed says "Operation failed: %s"
+// in the language the app shows.
+func DatabaseOperationFailed() string { return In(i18n.Locale()).DatabaseOperationFailed() }
+
+// DatabaseOperationFailed says "Operation failed: %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseOperationFailed() string {
+	return Catalog.Format(msgs.locale, "databaseOperationFailed", nil)
+}
+
+// DatabaseStoredProcedures says "Routines"
+// in the language the app shows.
+func DatabaseStoredProcedures() string { return In(i18n.Locale()).DatabaseStoredProcedures() }
+
+// DatabaseStoredProcedures says "Routines"
+// in the language of msgs.
+func (msgs Messages) DatabaseStoredProcedures() string {
+	return Catalog.Format(msgs.locale, "databaseStoredProcedures", nil)
+}
+
+// DatabaseRoutineLoaded says "Loaded the definition of %s"
+// in the language the app shows.
+func DatabaseRoutineLoaded() string { return In(i18n.Locale()).DatabaseRoutineLoaded() }
+
+// DatabaseRoutineLoaded says "Loaded the definition of %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseRoutineLoaded() string {
+	return Catalog.Format(msgs.locale, "databaseRoutineLoaded", nil)
+}
+
+// DatabaseRoutineMissing says "No definition of %s was found"
+// in the language the app shows.
+func DatabaseRoutineMissing() string { return In(i18n.Locale()).DatabaseRoutineMissing() }
+
+// DatabaseRoutineMissing says "No definition of %s was found"
+// in the language of msgs.
+func (msgs Messages) DatabaseRoutineMissing() string {
+	return Catalog.Format(msgs.locale, "databaseRoutineMissing", nil)
+}
+
+// DatabaseNoResult says "No results"
+// in the language the app shows.
+func DatabaseNoResult() string { return In(i18n.Locale()).DatabaseNoResult() }
+
+// DatabaseNoResult says "No results"
+// in the language of msgs.
+func (msgs Messages) DatabaseNoResult() string {
+	return Catalog.Format(msgs.locale, "databaseNoResult", nil)
+}
+
+// DatabaseRowCount says "%d rows"
+// in the language the app shows.
+func DatabaseRowCount() string { return In(i18n.Locale()).DatabaseRowCount() }
+
+// DatabaseRowCount says "%d rows"
+// in the language of msgs.
+func (msgs Messages) DatabaseRowCount() string {
+	return Catalog.Format(msgs.locale, "databaseRowCount", nil)
+}
+
+// DatabaseConnected says "Connected"
+// in the language the app shows.
+func DatabaseConnected() string { return In(i18n.Locale()).DatabaseConnected() }
+
+// DatabaseConnected says "Connected"
+// in the language of msgs.
+func (msgs Messages) DatabaseConnected() string {
+	return Catalog.Format(msgs.locale, "databaseConnected", nil)
+}
+
+// DatabaseCursor says "Row %d, column %d"
+// in the language the app shows.
+func DatabaseCursor() string { return In(i18n.Locale()).DatabaseCursor() }
+
+// DatabaseCursor says "Row %d, column %d"
+// in the language of msgs.
+func (msgs Messages) DatabaseCursor() string {
+	return Catalog.Format(msgs.locale, "databaseCursor", nil)
+}
+
+// DatabaseRunning says "Running…"
+// in the language the app shows.
+func DatabaseRunning() string { return In(i18n.Locale()).DatabaseRunning() }
+
+// DatabaseRunning says "Running…"
+// in the language of msgs.
+func (msgs Messages) DatabaseRunning() string {
+	return Catalog.Format(msgs.locale, "databaseRunning", nil)
+}
+
+// DatabaseStop says "Stop"
+// in the language the app shows.
+func DatabaseStop() string { return In(i18n.Locale()).DatabaseStop() }
+
+// DatabaseStop says "Stop"
+// in the language of msgs.
+func (msgs Messages) DatabaseStop() string {
+	return Catalog.Format(msgs.locale, "databaseStop", nil)
+}
+
+// DatabaseFormat says "Format"
+// in the language the app shows.
+func DatabaseFormat() string { return In(i18n.Locale()).DatabaseFormat() }
+
+// DatabaseFormat says "Format"
+// in the language of msgs.
+func (msgs Messages) DatabaseFormat() string {
+	return Catalog.Format(msgs.locale, "databaseFormat", nil)
+}
+
+// DatabaseNewConnection says "New connection"
+// in the language the app shows.
+func DatabaseNewConnection() string { return In(i18n.Locale()).DatabaseNewConnection() }
+
+// DatabaseNewConnection says "New connection"
+// in the language of msgs.
+func (msgs Messages) DatabaseNewConnection() string {
+	return Catalog.Format(msgs.locale, "databaseNewConnection", nil)
+}
+
+// DatabaseRowLimitInvalid says "Enter a number greater than 0"
+// in the language the app shows.
+func DatabaseRowLimitInvalid() string { return In(i18n.Locale()).DatabaseRowLimitInvalid() }
+
+// DatabaseRowLimitInvalid says "Enter a number greater than 0"
+// in the language of msgs.
+func (msgs Messages) DatabaseRowLimitInvalid() string {
+	return Catalog.Format(msgs.locale, "databaseRowLimitInvalid", nil)
+}
+
+// DatabaseTruncated says "Truncated"
+// in the language the app shows.
+func DatabaseTruncated() string { return In(i18n.Locale()).DatabaseTruncated() }
+
+// DatabaseTruncated says "Truncated"
+// in the language of msgs.
+func (msgs Messages) DatabaseTruncated() string {
+	return Catalog.Format(msgs.locale, "databaseTruncated", nil)
+}
+
+// DatabaseSetDefault says "Set as default"
+// in the language the app shows.
+func DatabaseSetDefault() string { return In(i18n.Locale()).DatabaseSetDefault() }
+
+// DatabaseSetDefault says "Set as default"
+// in the language of msgs.
+func (msgs Messages) DatabaseSetDefault() string {
+	return Catalog.Format(msgs.locale, "databaseSetDefault", nil)
+}
+
+// DatabaseCustomRows says "Custom…"
+// in the language the app shows.
+func DatabaseCustomRows() string { return In(i18n.Locale()).DatabaseCustomRows() }
+
+// DatabaseCustomRows says "Custom…"
+// in the language of msgs.
+func (msgs Messages) DatabaseCustomRows() string {
+	return Catalog.Format(msgs.locale, "databaseCustomRows", nil)
+}
+
+// DatabaseAllRows says "All"
+// in the language the app shows.
+func DatabaseAllRows() string { return In(i18n.Locale()).DatabaseAllRows() }
+
+// DatabaseAllRows says "All"
+// in the language of msgs.
+func (msgs Messages) DatabaseAllRows() string {
+	return Catalog.Format(msgs.locale, "databaseAllRows", nil)
+}
+
+// DatabasePageSize says "Page size"
+// in the language the app shows.
+func DatabasePageSize() string { return In(i18n.Locale()).DatabasePageSize() }
+
+// DatabasePageSize says "Page size"
+// in the language of msgs.
+func (msgs Messages) DatabasePageSize() string {
+	return Catalog.Format(msgs.locale, "databasePageSize", nil)
+}
+
+// DatabaseRowLimitValue says "%d rows"
+// in the language the app shows.
+func DatabaseRowLimitValue() string { return In(i18n.Locale()).DatabaseRowLimitValue() }
+
+// DatabaseRowLimitValue says "%d rows"
+// in the language of msgs.
+func (msgs Messages) DatabaseRowLimitValue() string {
+	return Catalog.Format(msgs.locale, "databaseRowLimitValue", nil)
+}
+
+// DatabaseKeyword says "Keyword"
+// in the language the app shows.
+func DatabaseKeyword() string { return In(i18n.Locale()).DatabaseKeyword() }
+
+// DatabaseKeyword says "Keyword"
+// in the language of msgs.
+func (msgs Messages) DatabaseKeyword() string {
+	return Catalog.Format(msgs.locale, "databaseKeyword", nil)
+}
+
+// DatabaseIndexes says "Indexes"
+// in the language the app shows.
+func DatabaseIndexes() string { return In(i18n.Locale()).DatabaseIndexes() }
+
+// DatabaseIndexes says "Indexes"
+// in the language of msgs.
+func (msgs Messages) DatabaseIndexes() string {
+	return Catalog.Format(msgs.locale, "databaseIndexes", nil)
+}
+
+// DatabaseTableStructure says "Table structure"
+// in the language the app shows.
+func DatabaseTableStructure() string { return In(i18n.Locale()).DatabaseTableStructure() }
+
+// DatabaseTableStructure says "Table structure"
+// in the language of msgs.
+func (msgs Messages) DatabaseTableStructure() string {
+	return Catalog.Format(msgs.locale, "databaseTableStructure", nil)
+}
+
+// DatabaseTable says "Table"
+// in the language the app shows.
+func DatabaseTable() string { return In(i18n.Locale()).DatabaseTable() }
+
+// DatabaseTable says "Table"
+// in the language of msgs.
+func (msgs Messages) DatabaseTable() string {
+	return Catalog.Format(msgs.locale, "databaseTable", nil)
+}
+
+// DatabaseSchema says "Schema"
+// in the language the app shows.
+func DatabaseSchema() string { return In(i18n.Locale()).DatabaseSchema() }
+
+// DatabaseSchema says "Schema"
+// in the language of msgs.
+func (msgs Messages) DatabaseSchema() string {
+	return Catalog.Format(msgs.locale, "databaseSchema", nil)
+}
+
+// DatabaseMonitorFailed says "Reading metrics failed: %s"
+// in the language the app shows.
+func DatabaseMonitorFailed() string { return In(i18n.Locale()).DatabaseMonitorFailed() }
+
+// DatabaseMonitorFailed says "Reading metrics failed: %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseMonitorFailed() string {
+	return Catalog.Format(msgs.locale, "databaseMonitorFailed", nil)
+}
+
+// DatabaseMonitorLoading says "Reading database metrics…"
+// in the language the app shows.
+func DatabaseMonitorLoading() string { return In(i18n.Locale()).DatabaseMonitorLoading() }
+
+// DatabaseMonitorLoading says "Reading database metrics…"
+// in the language of msgs.
+func (msgs Messages) DatabaseMonitorLoading() string {
+	return Catalog.Format(msgs.locale, "databaseMonitorLoading", nil)
+}
+
+// DatabaseMonitorUnsupportedEngine says "%s metrics are not available yet."
+// in the language the app shows.
+func DatabaseMonitorUnsupportedEngine() string {
+	return In(i18n.Locale()).DatabaseMonitorUnsupportedEngine()
+}
+
+// DatabaseMonitorUnsupportedEngine says "%s metrics are not available yet."
+// in the language of msgs.
+func (msgs Messages) DatabaseMonitorUnsupportedEngine() string {
+	return Catalog.Format(msgs.locale, "databaseMonitorUnsupportedEngine", nil)
+}
+
+// DatabaseServer says "Server"
+// in the language the app shows.
+func DatabaseServer() string { return In(i18n.Locale()).DatabaseServer() }
+
+// DatabaseServer says "Server"
+// in the language of msgs.
+func (msgs Messages) DatabaseServer() string {
+	return Catalog.Format(msgs.locale, "databaseServer", nil)
+}
+
+// DatabaseRunningQueries says "Running queries"
+// in the language the app shows.
+func DatabaseRunningQueries() string { return In(i18n.Locale()).DatabaseRunningQueries() }
+
+// DatabaseRunningQueries says "Running queries"
+// in the language of msgs.
+func (msgs Messages) DatabaseRunningQueries() string {
+	return Catalog.Format(msgs.locale, "databaseRunningQueries", nil)
+}
+
+// DatabaseQueuedQueries says "Queued queries"
+// in the language the app shows.
+func DatabaseQueuedQueries() string { return In(i18n.Locale()).DatabaseQueuedQueries() }
+
+// DatabaseQueuedQueries says "Queued queries"
+// in the language of msgs.
+func (msgs Messages) DatabaseQueuedQueries() string {
+	return Catalog.Format(msgs.locale, "databaseQueuedQueries", nil)
+}
+
+// DatabaseFailedQueries says "Failed queries"
+// in the language the app shows.
+func DatabaseFailedQueries() string { return In(i18n.Locale()).DatabaseFailedQueries() }
+
+// DatabaseFailedQueries says "Failed queries"
+// in the language of msgs.
+func (msgs Messages) DatabaseFailedQueries() string {
+	return Catalog.Format(msgs.locale, "databaseFailedQueries", nil)
+}
+
+// DatabaseNodes says "Nodes"
+// in the language the app shows.
+func DatabaseNodes() string { return In(i18n.Locale()).DatabaseNodes() }
+
+// DatabaseNodes says "Nodes"
+// in the language of msgs.
+func (msgs Messages) DatabaseNodes() string {
+	return Catalog.Format(msgs.locale, "databaseNodes", nil)
+}
+
+// DatabaseDatabases says "Databases"
+// in the language the app shows.
+func DatabaseDatabases() string { return In(i18n.Locale()).DatabaseDatabases() }
+
+// DatabaseDatabases says "Databases"
+// in the language of msgs.
+func (msgs Messages) DatabaseDatabases() string {
+	return Catalog.Format(msgs.locale, "databaseDatabases", nil)
+}
+
+// DatabaseMemory says "Memory"
+// in the language the app shows.
+func DatabaseMemory() string { return In(i18n.Locale()).DatabaseMemory() }
+
+// DatabaseMemory says "Memory"
+// in the language of msgs.
+func (msgs Messages) DatabaseMemory() string {
+	return Catalog.Format(msgs.locale, "databaseMemory", nil)
+}
+
+// DatabaseLatency says "Latency"
+// in the language the app shows.
+func DatabaseLatency() string { return In(i18n.Locale()).DatabaseLatency() }
+
+// DatabaseLatency says "Latency"
+// in the language of msgs.
+func (msgs Messages) DatabaseLatency() string {
+	return Catalog.Format(msgs.locale, "databaseLatency", nil)
+}
+
+// DatabaseOps says "Operations/s"
+// in the language the app shows.
+func DatabaseOps() string { return In(i18n.Locale()).DatabaseOps() }
+
+// DatabaseOps says "Operations/s"
+// in the language of msgs.
+func (msgs Messages) DatabaseOps() string {
+	return Catalog.Format(msgs.locale, "databaseOps", nil)
+}
+
+// DatabaseAssertions says "Assertions"
+// in the language the app shows.
+func DatabaseAssertions() string { return In(i18n.Locale()).DatabaseAssertions() }
+
+// DatabaseAssertions says "Assertions"
+// in the language of msgs.
+func (msgs Messages) DatabaseAssertions() string {
+	return Catalog.Format(msgs.locale, "databaseAssertions", nil)
+}
+
+// DatabaseWaitingLocks says "Waiting locks"
+// in the language the app shows.
+func DatabaseWaitingLocks() string { return In(i18n.Locale()).DatabaseWaitingLocks() }
+
+// DatabaseWaitingLocks says "Waiting locks"
+// in the language of msgs.
+func (msgs Messages) DatabaseWaitingLocks() string {
+	return Catalog.Format(msgs.locale, "databaseWaitingLocks", nil)
+}
+
+// DatabaseLongQuery says "Longest query"
+// in the language the app shows.
+func DatabaseLongQuery() string { return In(i18n.Locale()).DatabaseLongQuery() }
+
+// DatabaseLongQuery says "Longest query"
+// in the language of msgs.
+func (msgs Messages) DatabaseLongQuery() string {
+	return Catalog.Format(msgs.locale, "databaseLongQuery", nil)
+}
+
+// DatabaseConflicts says "Conflicts"
+// in the language the app shows.
+func DatabaseConflicts() string { return In(i18n.Locale()).DatabaseConflicts() }
+
+// DatabaseConflicts says "Conflicts"
+// in the language of msgs.
+func (msgs Messages) DatabaseConflicts() string {
+	return Catalog.Format(msgs.locale, "databaseConflicts", nil)
+}
+
+// DatabaseAbortedClients says "Aborted clients"
+// in the language the app shows.
+func DatabaseAbortedClients() string { return In(i18n.Locale()).DatabaseAbortedClients() }
+
+// DatabaseAbortedClients says "Aborted clients"
+// in the language of msgs.
+func (msgs Messages) DatabaseAbortedClients() string {
+	return Catalog.Format(msgs.locale, "databaseAbortedClients", nil)
+}
+
+// DatabaseAbortedConnects says "Refused connections"
+// in the language the app shows.
+func DatabaseAbortedConnects() string { return In(i18n.Locale()).DatabaseAbortedConnects() }
+
+// DatabaseAbortedConnects says "Refused connections"
+// in the language of msgs.
+func (msgs Messages) DatabaseAbortedConnects() string {
+	return Catalog.Format(msgs.locale, "databaseAbortedConnects", nil)
+}
+
+// DatabaseErrors says "Errors & alerts"
+// in the language the app shows.
+func DatabaseErrors() string { return In(i18n.Locale()).DatabaseErrors() }
+
+// DatabaseErrors says "Errors & alerts"
+// in the language of msgs.
+func (msgs Messages) DatabaseErrors() string {
+	return Catalog.Format(msgs.locale, "databaseErrors", nil)
+}
+
+// DatabaseReplLag says "Replication lag"
+// in the language the app shows.
+func DatabaseReplLag() string { return In(i18n.Locale()).DatabaseReplLag() }
+
+// DatabaseReplLag says "Replication lag"
+// in the language of msgs.
+func (msgs Messages) DatabaseReplLag() string {
+	return Catalog.Format(msgs.locale, "databaseReplLag", nil)
+}
+
+// DatabaseReplNone says "Not configured"
+// in the language the app shows.
+func DatabaseReplNone() string { return In(i18n.Locale()).DatabaseReplNone() }
+
+// DatabaseReplNone says "Not configured"
+// in the language of msgs.
+func (msgs Messages) DatabaseReplNone() string {
+	return Catalog.Format(msgs.locale, "databaseReplNone", nil)
+}
+
+// DatabaseReplStopped says "Stopped"
+// in the language the app shows.
+func DatabaseReplStopped() string { return In(i18n.Locale()).DatabaseReplStopped() }
+
+// DatabaseReplStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) DatabaseReplStopped() string {
+	return Catalog.Format(msgs.locale, "databaseReplStopped", nil)
+}
+
+// DatabaseReplRunning says "Running"
+// in the language the app shows.
+func DatabaseReplRunning() string { return In(i18n.Locale()).DatabaseReplRunning() }
+
+// DatabaseReplRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) DatabaseReplRunning() string {
+	return Catalog.Format(msgs.locale, "databaseReplRunning", nil)
+}
+
+// DatabaseReplication says "Replication"
+// in the language the app shows.
+func DatabaseReplication() string { return In(i18n.Locale()).DatabaseReplication() }
+
+// DatabaseReplication says "Replication"
+// in the language of msgs.
+func (msgs Messages) DatabaseReplication() string {
+	return Catalog.Format(msgs.locale, "databaseReplication", nil)
+}
+
+// DatabaseOpenFiles says "Open files"
+// in the language the app shows.
+func DatabaseOpenFiles() string { return In(i18n.Locale()).DatabaseOpenFiles() }
+
+// DatabaseOpenFiles says "Open files"
+// in the language of msgs.
+func (msgs Messages) DatabaseOpenFiles() string {
+	return Catalog.Format(msgs.locale, "databaseOpenFiles", nil)
+}
+
+// DatabaseOpenTables says "Open tables"
+// in the language the app shows.
+func DatabaseOpenTables() string { return In(i18n.Locale()).DatabaseOpenTables() }
+
+// DatabaseOpenTables says "Open tables"
+// in the language of msgs.
+func (msgs Messages) DatabaseOpenTables() string {
+	return Catalog.Format(msgs.locale, "databaseOpenTables", nil)
+}
+
+// DatabaseSize says "Database size"
+// in the language the app shows.
+func DatabaseSize() string { return In(i18n.Locale()).DatabaseSize() }
+
+// DatabaseSize says "Database size"
+// in the language of msgs.
+func (msgs Messages) DatabaseSize() string {
+	return Catalog.Format(msgs.locale, "databaseSize", nil)
+}
+
+// DatabaseStorage says "Storage"
+// in the language the app shows.
+func DatabaseStorage() string { return In(i18n.Locale()).DatabaseStorage() }
+
+// DatabaseStorage says "Storage"
+// in the language of msgs.
+func (msgs Messages) DatabaseStorage() string {
+	return Catalog.Format(msgs.locale, "databaseStorage", nil)
+}
+
+// DatabaseLongTxn says "Longest transaction"
+// in the language the app shows.
+func DatabaseLongTxn() string { return In(i18n.Locale()).DatabaseLongTxn() }
+
+// DatabaseLongTxn says "Longest transaction"
+// in the language of msgs.
+func (msgs Messages) DatabaseLongTxn() string {
+	return Catalog.Format(msgs.locale, "databaseLongTxn", nil)
+}
+
+// DatabaseLockWaits says "Lock waits"
+// in the language the app shows.
+func DatabaseLockWaits() string { return In(i18n.Locale()).DatabaseLockWaits() }
+
+// DatabaseLockWaits says "Lock waits"
+// in the language of msgs.
+func (msgs Messages) DatabaseLockWaits() string {
+	return Catalog.Format(msgs.locale, "databaseLockWaits", nil)
+}
+
+// DatabaseDeadlocks says "Deadlocks"
+// in the language the app shows.
+func DatabaseDeadlocks() string { return In(i18n.Locale()).DatabaseDeadlocks() }
+
+// DatabaseDeadlocks says "Deadlocks"
+// in the language of msgs.
+func (msgs Messages) DatabaseDeadlocks() string {
+	return Catalog.Format(msgs.locale, "databaseDeadlocks", nil)
+}
+
+// DatabaseRollbacks says "Rollbacks"
+// in the language the app shows.
+func DatabaseRollbacks() string { return In(i18n.Locale()).DatabaseRollbacks() }
+
+// DatabaseRollbacks says "Rollbacks"
+// in the language of msgs.
+func (msgs Messages) DatabaseRollbacks() string {
+	return Catalog.Format(msgs.locale, "databaseRollbacks", nil)
+}
+
+// DatabaseCommits says "Commits"
+// in the language the app shows.
+func DatabaseCommits() string { return In(i18n.Locale()).DatabaseCommits() }
+
+// DatabaseCommits says "Commits"
+// in the language of msgs.
+func (msgs Messages) DatabaseCommits() string {
+	return Catalog.Format(msgs.locale, "databaseCommits", nil)
+}
+
+// DatabaseTransactions says "Transactions & locks"
+// in the language the app shows.
+func DatabaseTransactions() string { return In(i18n.Locale()).DatabaseTransactions() }
+
+// DatabaseTransactions says "Transactions & locks"
+// in the language of msgs.
+func (msgs Messages) DatabaseTransactions() string {
+	return Catalog.Format(msgs.locale, "databaseTransactions", nil)
+}
+
+// DatabaseCacheHit says "Cache hit"
+// in the language the app shows.
+func DatabaseCacheHit() string { return In(i18n.Locale()).DatabaseCacheHit() }
+
+// DatabaseCacheHit says "Cache hit"
+// in the language of msgs.
+func (msgs Messages) DatabaseCacheHit() string {
+	return Catalog.Format(msgs.locale, "databaseCacheHit", nil)
+}
+
+// DatabaseSlowQueries says "Slow queries"
+// in the language the app shows.
+func DatabaseSlowQueries() string { return In(i18n.Locale()).DatabaseSlowQueries() }
+
+// DatabaseSlowQueries says "Slow queries"
+// in the language of msgs.
+func (msgs Messages) DatabaseSlowQueries() string {
+	return Catalog.Format(msgs.locale, "databaseSlowQueries", nil)
+}
+
+// DatabaseTPS says "Transactions/s"
+// in the language the app shows.
+func DatabaseTPS() string { return In(i18n.Locale()).DatabaseTPS() }
+
+// DatabaseTPS says "Transactions/s"
+// in the language of msgs.
+func (msgs Messages) DatabaseTPS() string {
+	return Catalog.Format(msgs.locale, "databaseTPS", nil)
+}
+
+// DatabaseQPS says "Queries/s"
+// in the language the app shows.
+func DatabaseQPS() string { return In(i18n.Locale()).DatabaseQPS() }
+
+// DatabaseQPS says "Queries/s"
+// in the language of msgs.
+func (msgs Messages) DatabaseQPS() string {
+	return Catalog.Format(msgs.locale, "databaseQPS", nil)
+}
+
+// DatabaseQueries says "Queries"
+// in the language the app shows.
+func DatabaseQueries() string { return In(i18n.Locale()).DatabaseQueries() }
+
+// DatabaseQueries says "Queries"
+// in the language of msgs.
+func (msgs Messages) DatabaseQueries() string {
+	return Catalog.Format(msgs.locale, "databaseQueries", nil)
+}
+
+// DatabaseVersionLabel says "Version"
+// in the language the app shows.
+func DatabaseVersionLabel() string { return In(i18n.Locale()).DatabaseVersionLabel() }
+
+// DatabaseVersionLabel says "Version"
+// in the language of msgs.
+func (msgs Messages) DatabaseVersionLabel() string {
+	return Catalog.Format(msgs.locale, "databaseVersionLabel", nil)
+}
+
+// DatabaseUptime says "Uptime"
+// in the language the app shows.
+func DatabaseUptime() string { return In(i18n.Locale()).DatabaseUptime() }
+
+// DatabaseUptime says "Uptime"
+// in the language of msgs.
+func (msgs Messages) DatabaseUptime() string {
+	return Catalog.Format(msgs.locale, "databaseUptime", nil)
+}
+
+// DatabaseIdleSessions says "Idle sessions"
+// in the language the app shows.
+func DatabaseIdleSessions() string { return In(i18n.Locale()).DatabaseIdleSessions() }
+
+// DatabaseIdleSessions says "Idle sessions"
+// in the language of msgs.
+func (msgs Messages) DatabaseIdleSessions() string {
+	return Catalog.Format(msgs.locale, "databaseIdleSessions", nil)
+}
+
+// DatabaseActiveSessions says "Active sessions"
+// in the language the app shows.
+func DatabaseActiveSessions() string { return In(i18n.Locale()).DatabaseActiveSessions() }
+
+// DatabaseActiveSessions says "Active sessions"
+// in the language of msgs.
+func (msgs Messages) DatabaseActiveSessions() string {
+	return Catalog.Format(msgs.locale, "databaseActiveSessions", nil)
+}
+
+// DatabaseConnections says "Connections"
+// in the language the app shows.
+func DatabaseConnections() string { return In(i18n.Locale()).DatabaseConnections() }
+
+// DatabaseConnections says "Connections"
+// in the language of msgs.
+func (msgs Messages) DatabaseConnections() string {
+	return Catalog.Format(msgs.locale, "databaseConnections", nil)
+}
+
+// DatabaseMonitor says "Database monitor"
+// in the language the app shows.
+func DatabaseMonitor() string { return In(i18n.Locale()).DatabaseMonitor() }
+
+// DatabaseMonitor says "Database monitor"
+// in the language of msgs.
+func (msgs Messages) DatabaseMonitor() string {
+	return Catalog.Format(msgs.locale, "databaseMonitor", nil)
+}
+
+// DatabaseRenameUnsupported says "MySQL cannot rename a routine directly."
+// in the language the app shows.
+func DatabaseRenameUnsupported() string { return In(i18n.Locale()).DatabaseRenameUnsupported() }
+
+// DatabaseRenameUnsupported says "MySQL cannot rename a routine directly."
+// in the language of msgs.
+func (msgs Messages) DatabaseRenameUnsupported() string {
+	return Catalog.Format(msgs.locale, "databaseRenameUnsupported", nil)
+}
+
+// DatabaseSaveReplaceBody says "Saving drops the object and creates it again; a bad definition can lose it. Continue?"
+// in the language the app shows.
+func DatabaseSaveReplaceBody() string { return In(i18n.Locale()).DatabaseSaveReplaceBody() }
+
+// DatabaseSaveReplaceBody says "Saving drops the object and creates it again; a bad definition can lose it. Continue?"
+// in the language of msgs.
+func (msgs Messages) DatabaseSaveReplaceBody() string {
+	return Catalog.Format(msgs.locale, "databaseSaveReplaceBody", nil)
+}
+
+// DatabaseSaveReplaceTitle says "Save and replace"
+// in the language the app shows.
+func DatabaseSaveReplaceTitle() string { return In(i18n.Locale()).DatabaseSaveReplaceTitle() }
+
+// DatabaseSaveReplaceTitle says "Save and replace"
+// in the language of msgs.
+func (msgs Messages) DatabaseSaveReplaceTitle() string {
+	return Catalog.Format(msgs.locale, "databaseSaveReplaceTitle", nil)
+}
+
+// DatabaseRenamed says "Renamed to %s"
+// in the language the app shows.
+func DatabaseRenamed() string { return In(i18n.Locale()).DatabaseRenamed() }
+
+// DatabaseRenamed says "Renamed to %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseRenamed() string {
+	return Catalog.Format(msgs.locale, "databaseRenamed", nil)
+}
+
+// DatabaseDropped says "Deleted %s"
+// in the language the app shows.
+func DatabaseDropped() string { return In(i18n.Locale()).DatabaseDropped() }
+
+// DatabaseDropped says "Deleted %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseDropped() string {
+	return Catalog.Format(msgs.locale, "databaseDropped", nil)
+}
+
+// DatabaseSaved says "Saved %s"
+// in the language the app shows.
+func DatabaseSaved() string { return In(i18n.Locale()).DatabaseSaved() }
+
+// DatabaseSaved says "Saved %s"
+// in the language of msgs.
+func (msgs Messages) DatabaseSaved() string {
+	return Catalog.Format(msgs.locale, "databaseSaved", nil)
+}
+
+// DatabaseDeleteBody says "Delete %s? This cannot be undone."
+// in the language the app shows.
+func DatabaseDeleteBody() string { return In(i18n.Locale()).DatabaseDeleteBody() }
+
+// DatabaseDeleteBody says "Delete %s? This cannot be undone."
+// in the language of msgs.
+func (msgs Messages) DatabaseDeleteBody() string {
+	return Catalog.Format(msgs.locale, "databaseDeleteBody", nil)
+}
+
+// DatabaseObjectName says "Object name"
+// in the language the app shows.
+func DatabaseObjectName() string { return In(i18n.Locale()).DatabaseObjectName() }
+
+// DatabaseObjectName says "Object name"
+// in the language of msgs.
+func (msgs Messages) DatabaseObjectName() string {
+	return Catalog.Format(msgs.locale, "databaseObjectName", nil)
+}
+
+// DatabaseCopyName says "Copy name"
+// in the language the app shows.
+func DatabaseCopyName() string { return In(i18n.Locale()).DatabaseCopyName() }
+
+// DatabaseCopyName says "Copy name"
+// in the language of msgs.
+func (msgs Messages) DatabaseCopyName() string {
+	return Catalog.Format(msgs.locale, "databaseCopyName", nil)
+}
+
+// DatabaseQueryData says "Query data"
+// in the language the app shows.
+func DatabaseQueryData() string { return In(i18n.Locale()).DatabaseQueryData() }
+
+// DatabaseQueryData says "Query data"
+// in the language of msgs.
+func (msgs Messages) DatabaseQueryData() string {
+	return Catalog.Format(msgs.locale, "databaseQueryData", nil)
+}
+
+// DatabaseEditDefinition says "Edit definition"
+// in the language the app shows.
+func DatabaseEditDefinition() string { return In(i18n.Locale()).DatabaseEditDefinition() }
+
+// DatabaseEditDefinition says "Edit definition"
+// in the language of msgs.
+func (msgs Messages) DatabaseEditDefinition() string {
+	return Catalog.Format(msgs.locale, "databaseEditDefinition", nil)
+}
+
+// DatabaseRowLimit says "Rows"
+// in the language the app shows.
+func DatabaseRowLimit() string { return In(i18n.Locale()).DatabaseRowLimit() }
+
+// DatabaseRowLimit says "Rows"
+// in the language of msgs.
+func (msgs Messages) DatabaseRowLimit() string {
+	return Catalog.Format(msgs.locale, "databaseRowLimit", nil)
+}
+
+// DatabaseNoDatabases says "No databases"
+// in the language the app shows.
+func DatabaseNoDatabases() string { return In(i18n.Locale()).DatabaseNoDatabases() }
+
+// DatabaseNoDatabases says "No databases"
+// in the language of msgs.
+func (msgs Messages) DatabaseNoDatabases() string {
+	return Catalog.Format(msgs.locale, "databaseNoDatabases", nil)
+}
+
+// DatabaseSelect says "Select database"
+// in the language the app shows.
+func DatabaseSelect() string { return In(i18n.Locale()).DatabaseSelect() }
+
+// DatabaseSelect says "Select database"
+// in the language of msgs.
+func (msgs Messages) DatabaseSelect() string {
+	return Catalog.Format(msgs.locale, "databaseSelect", nil)
 }
 
 // FieldScreens says "Screens"

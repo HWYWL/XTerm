@@ -268,3 +268,85 @@ func TestNotePasteShortcut(t *testing.T) {
 		t.Errorf("images %q", images)
 	}
 }
+
+// Any document can be uploaded; one that is not Markdown or text opens
+// with a note that it cannot be previewed or edited.
+func TestNoteUpload(t *testing.T) {
+	a, p := testApp(t)
+	root := notesRoot()
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "note.md"), []byte("# n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "report.docx")
+	if err := os.WriteFile(src, []byte("DOCX"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.left.page = leftNotes
+	a.notesRefresh()
+	tt := ui.NewTester(a.View, 1280, 820)
+	p.tt = tt
+	tt.Frame()
+	if err := tt.RightClick("note.md"); err != nil {
+		t.Fatal(err)
+	}
+	if menu := strings.Join(tt.Menu(), "|"); !strings.Contains(menu, locales.NoteUpload()) {
+		t.Errorf("menu %q has no upload", menu)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+
+	p.pick(src)
+	a.noteUpload(root)
+	p.until(t, "the upload", func() bool {
+		_, err := os.Stat(filepath.Join(root, "report.docx"))
+		return err == nil
+	})
+	a.notesOpen(filepath.Join(root, "report.docx"))
+	tt.Frame()
+	if !a.notes.unsupported {
+		t.Errorf("selected %q, unsupported %v", a.notes.sel, a.notes.unsupported)
+	}
+	if !tt.HasText(locales.NoteUnsupported()) || !tt.HasText("report.docx") {
+		t.Errorf("texts %q", tt.Texts())
+	}
+}
+
+// A document dragged from another app onto a note folder is copied into
+// it.
+func TestNoteDropDocument(t *testing.T) {
+	a, p := testApp(t)
+	root := notesRoot()
+	if err := os.MkdirAll(filepath.Join(root, "work"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "note.md"), []byte("# n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "dragged.pdf")
+	if err := os.WriteFile(src, []byte("%PDF"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.left.page = leftNotes
+	a.notesRefresh()
+	tt := ui.NewTester(a.View, 1280, 820)
+	p.tt = tt
+	tt.Frame()
+	row, ok := tt.Find("work")
+	if !ok {
+		t.Fatalf("no folder row; texts %q", tt.Texts())
+	}
+	if !tt.DropFiles(row.X+row.W/2, row.Y+row.H/2, src) {
+		t.Fatal("the folder took no files")
+	}
+	p.until(t, "the document", func() bool {
+		_, err := os.Stat(filepath.Join(root, "work", "dragged.pdf"))
+		return err == nil
+	})
+	files, _ := filepath.Glob(filepath.Join(root, "work", "dragged*.pdf"))
+	if len(files) != 1 {
+		t.Errorf("dropped %q", files)
+	}
+}

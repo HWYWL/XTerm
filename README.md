@@ -30,7 +30,7 @@
 | **连接** | 主窗口里就有连接树，双击开会话；支持 SOCKS5 / HTTP 代理与跳板机（`ssh -J`，可多级，能检测环路），跳板机也可以单独一页来选。对象存储也能当主机连：阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 Kodo、AWS S3、Google Cloud、Azure Blob、MinIO、RustFS 和本地目录，连上就是它的文件管理器。串口（`COM3`、`/dev/ttyUSB0`）、Telnet 服务器、ADB 设备（USB 或局域网）、MySQL/MariaDB、TiDB、OceanBase、PostgreSQL、SQL Server、Oracle、SQLite、Presto、Hive、MongoDB、RDP 桌面和 VNC 桌面也是主机，连上就是终端或桌面。从 FinalShell、Xshell、SecureCRT、MobaXterm、`~/.ssh/config`、CSV/Excel 导入连接，也能把连接导出成 JSON 再从这个 JSON 导入回来。 |
 | **终端** | Ghostty 的 libghostty-vt：分屏、查找、选中即复制、几百套配色、背景图片、连字、GBK/GB18030/Big5/Shift_JIS 等编码转换、可改的退格键与快捷键。 |
 | **文件** | SFTP 面板跟着终端的 `cd` 走；拖进来就上传，三个传输并行、可续、可打包 tar.gz；内置编辑器有语法高亮、查找替换、多光标、折叠，编码和换行符原样保存。 |
-| **笔记** | 左侧“笔记”页管理 `notes/` 里的 Markdown 和纯文本文档，支持文件夹、右键新建/重命名/删除/导出；点击后在右侧编辑，Markdown 边写边预览并自动保存，可以粘贴截图到 `notes/images/`，AI 也能整理文档。 |
+| **笔记** | 左侧“笔记”页管理 `notes/` 里的 Markdown 和纯文本文档，支持文件夹、右键新建/重命名/删除/导出/上传任意文档、从资源管理器拖入文档；Markdown 边写边预览并自动保存，可以粘贴截图到 `notes/images/`，AI 也能整理文档。 |
 | **监控** | 负载、CPU、内存、磁盘、网速与延迟两张曲线卡片，每 2 秒刷新；进程页可排序筛选，进程详情里一路显示**因果链**——从 init 到目标的每一层父进程与风险提示；网络页看谁在监听、谁连着、各自身份与归属地。 |
 | **命令** | 命令输入框带路径与命令补全、历史检索；快捷命令按分组存放、可拖动排序；命令编辑器随手发几行，`Cmd/Ctrl+Enter` 发送选中或全部。 |
 | **更多** | 本地终端标签、SSH Agent 认证、会话录制（带时间戳的 transcript）、连接诊断（往返延迟、能连通的端口、服务器自身的 DNS 与路由）、多机同步（gist / WebDAV / S3 / 已保存的对象存储，含笔记和可选密码）、托盘、自动更新、中英双语、浅色深色。 |

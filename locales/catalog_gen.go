@@ -8284,6 +8284,36 @@ func (msgs Messages) NoteNewFolder() string {
 	return Catalog.Format(msgs.locale, "noteNewFolder", nil)
 }
 
+// NoteUpload says "Upload document"
+// in the language the app shows.
+func NoteUpload() string { return In(i18n.Locale()).NoteUpload() }
+
+// NoteUpload says "Upload document"
+// in the language of msgs.
+func (msgs Messages) NoteUpload() string {
+	return Catalog.Format(msgs.locale, "noteUpload", nil)
+}
+
+// NoteUnsupported says "Preview and editing are not supported for this file."
+// in the language the app shows.
+func NoteUnsupported() string { return In(i18n.Locale()).NoteUnsupported() }
+
+// NoteUnsupported says "Preview and editing are not supported for this file."
+// in the language of msgs.
+func (msgs Messages) NoteUnsupported() string {
+	return Catalog.Format(msgs.locale, "noteUnsupported", nil)
+}
+
+// NoteUploadFailed says "Upload failed: %s"
+// in the language the app shows.
+func NoteUploadFailed() string { return In(i18n.Locale()).NoteUploadFailed() }
+
+// NoteUploadFailed says "Upload failed: %s"
+// in the language of msgs.
+func (msgs Messages) NoteUploadFailed() string {
+	return Catalog.Format(msgs.locale, "noteUploadFailed", nil)
+}
+
 // NoteShowInFolder says "Show in file manager"
 // in the language the app shows.
 func NoteShowInFolder() string { return In(i18n.Locale()).NoteShowInFolder() }

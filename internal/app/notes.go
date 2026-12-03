@@ -84,6 +84,9 @@ type notesState struct {
 	aiSeq    int
 	// aiPending waits for the API key the assistant reads.
 	aiPending bool
+	// unsupported is set when the chosen file is not a Markdown or text
+	// document, so the main area says it cannot be previewed or edited.
+	unsupported bool
 	// images are the note pictures decoded for the preview, by path.
 	images map[string]ui.ImageSource
 }
@@ -122,9 +125,6 @@ func (a *App) notesRefresh() {
 			if depth == 0 && e.IsDir() && e.Name() == "images" {
 				continue // the note pictures, not a note folder
 			}
-			if !e.IsDir() && !isNoteFile(e.Name()) {
-				continue
-			}
 			path := filepath.Join(dir, e.Name())
 			n.entries = append(n.entries, noteEntry{path: path, name: e.Name(), dir: e.IsDir(), depth: depth})
 			if e.IsDir() && n.open[path] {
@@ -151,11 +151,13 @@ func (a *App) notesPage(c *ui.Context) {
 			for _, e := range n.entries {
 				a.noteRow(c, e)
 			}
-			ui.Box(c).Height(48).ContextMenu(func(m *ui.Menu) { a.noteMenu(c, m, "") })
+			blank := ui.Box(c).Height(48).ContextMenu(func(m *ui.Menu) { a.noteMenu(c, m, "") })
+			a.noteDropZone(blank, notesRoot())
 		})
 	}
-	ui.Scroll(c).Grow(1).MinHeight(0).Children(tree).
+	scroll := ui.Scroll(c).Grow(1).MinHeight(0).Children(tree).
 		ContextMenu(func(m *ui.Menu) { a.noteMenu(c, m, "") })
+	a.noteDropZone(scroll, notesRoot())
 }
 
 // noteRow is a document or a folder of the notes tree.
@@ -188,6 +190,11 @@ func (a *App) noteRow(c *ui.Context, e noteEntry) {
 		}
 	})
 	row.ContextMenu(func(m *ui.Menu) { a.noteMenu(c, m, e.path) })
+	if e.dir {
+		a.noteDropZone(row, e.path)
+	} else {
+		a.noteDropZone(row, filepath.Dir(e.path))
+	}
 	if row.Clicked() {
 		if e.dir {
 			n.open[e.path] = !n.open[e.path]
@@ -219,6 +226,9 @@ func (a *App) noteMenu(c *ui.Context, m *ui.Menu, path string) {
 	}
 	if m.Item(locales.NoteNewFolder()).Chosen() {
 		a.noteCreate(dir, "dir")
+	}
+	if m.Item(locales.NoteUpload()).Chosen() {
+		a.noteUpload(dir)
 	}
 	m.Separator()
 	if m.Item(locales.NoteShowInFolder()).Chosen() {
@@ -278,6 +288,74 @@ func (a *App) noteCreate(dir, kind string) {
 	}
 }
 
+// noteUpload copies a document of any kind into dir, asking where it is,
+// and opens or notes it.
+func (a *App) noteUpload(dir string) {
+	go func() {
+		path, err := a.plat.OpenFile(WindowMain, locales.NoteUpload(), dir)
+		if err != nil || path == "" {
+			return
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			a.post(func() { a.notify(fmt.Sprintf(locales.NoteUploadFailed(), err.Error())) })
+			return
+		}
+		to := noteUniquePath(dir, filepath.Base(path), false)
+		if err := os.WriteFile(to, data, 0o644); err != nil {
+			a.post(func() { a.notify(fmt.Sprintf(locales.NoteUploadFailed(), err.Error())) })
+			return
+		}
+		a.post(func() {
+			a.notesRefresh()
+			a.notesOpen(to)
+			a.redraw()
+		})
+	}()
+}
+
+// noteDropZone takes documents dragged from another application onto e,
+// copying them into dir.
+func (a *App) noteDropZone(e ui.Element, dir string) {
+	if files := e.DroppedFiles(); len(files) > 0 {
+		a.noteDropFiles(dir, files)
+	}
+}
+
+// noteDropFiles copies documents of any kind into dir, opening one that
+// is alone.
+func (a *App) noteDropFiles(dir string, paths []string) {
+	go func() {
+		var last string
+		copied := 0
+		for _, src := range paths {
+			st, err := os.Stat(src)
+			if err != nil || st.IsDir() {
+				continue
+			}
+			data, err := os.ReadFile(src)
+			if err != nil {
+				continue
+			}
+			to := noteUniquePath(dir, filepath.Base(src), false)
+			if err := os.WriteFile(to, data, 0o644); err != nil {
+				continue
+			}
+			last, copied = to, copied+1
+		}
+		if copied == 0 {
+			return
+		}
+		a.post(func() {
+			a.notesRefresh()
+			if copied == 1 {
+				a.notesOpen(last)
+			}
+			a.redraw()
+		})
+	}()
+}
+
 // noteUniquePath is dir/name, with a number before its extension when a
 // file or folder has that name already.
 func noteUniquePath(dir, name string, isDir bool) string {
@@ -322,6 +400,11 @@ func (a *App) notesOpen(path string) {
 			return
 		}
 	}
+	if !isNoteFile(filepath.Base(path)) {
+		n.sel, n.code, n.unsupported, n.err = path, nil, true, ""
+		n.aiOpen, n.aiPending = false, false
+		return
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		n.err = fmt.Sprintf(locales.NoteOpenFailed(), filepath.Base(path), err)
@@ -335,6 +418,7 @@ func (a *App) notesOpen(path string) {
 	n.saved = buf.Version()
 	n.dirty = false
 	n.err = ""
+	n.unsupported = false
 }
 
 // notesSave writes the open note. It reports whether the text on screen
@@ -387,9 +471,13 @@ func (a *App) notesArea(c *ui.Context) {
 		cardInset(c, 4, ui.Color{}, func() {
 			if n.code == nil {
 				ui.Column(c).Fill().Center().Gap(8).Children(func() {
-					if n.err != "" {
+					switch {
+					case n.unsupported && n.sel != "":
+						ui.Text(c, filepath.Base(n.sel)).FontSize(13).Bold()
+						widgets.Muted(c, locales.NoteUnsupported()).FontSize(11.5)
+					case n.err != "":
 						ui.Text(c, n.err).FontSize(11).TextColor(theme.Danger).Wrap()
-					} else {
+					default:
 						widgets.Muted(c, locales.NoteNoSelection()).FontSize(11.5)
 					}
 				})

@@ -119,6 +119,9 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 		if newComm {
 			comm = sh.Comm
 		}
+		// The UI thread gets the program now, not the variable the next
+		// read changes: reading it there would race with this goroutine.
+		sentComm := comm
 		a.post(func() {
 			if ctx.Err() != nil || p.shell.wake != wake {
 				return
@@ -127,7 +130,7 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 				a.shellDirRead(s, p, d, baseline)
 			}
 			if newComm {
-				p.shell.comm = comm
+				p.shell.comm = sentComm
 			}
 			if newAgent {
 				a.shellAgentRead(p, ag)

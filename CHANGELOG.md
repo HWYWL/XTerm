@@ -9,6 +9,18 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.3
+
+### English
+
+- The Notes page takes documents of any kind: the tree lists every file in notes/, "Upload document" in the menu copies a file from disk into the folder, and files dragged from another application land in the folder they are dropped on, or in the notes folder when dropped on empty space.
+- A document that is not Markdown or text says preview and editing are not supported instead of opening an editor; it can still be renamed, exported or deleted.
+
+### 简体中文
+
+- 笔记页接受任意类型的文档：树里列出 notes/ 下的所有文件，右键“上传文档…”把磁盘上的文件复制进当前文件夹，从资源管理器拖进来的文件放进拖到的文件夹，拖到空白处则放进笔记根目录。
+- 不是 Markdown 或纯文本的文件打开时提示“暂不支持预览和编辑”，不再进入编辑器；仍可以重命名、导出或删除。
+
 ## 0.7.2
 
 ### English

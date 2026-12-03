@@ -74,13 +74,20 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.7.1 <sub>最新</sub>
+### v0.7.2 <sub>最新</sub>
+
+- 升级 Apache Thrift 到 0.24.0，修复 Hive 驱动依赖的两个 Dependabot 安全警报（无限循环、整数溢出）。
+
+<details>
+<summary><b>v0.7.1</b></summary>
 
 - 左侧新增“笔记”页：Markdown/纯文本文档、文件夹、右键新建/重命名/删除/导出，左右可拖动的编辑与预览，自动保存。
 - 笔记可以粘贴截图，图片按时间命名存到 `notes/images/` 并显示在预览里；AI 面板可以整理文档并替换或追加正文。
 - 同步新增“已保存的存储”，复用已有对象存储连接；笔记和图片按 `XTerm/notes/` 下的独立加密文件同步，同步文件默认 `XTerm/finallyshell-sync.json`。
 - 软件数据目录从 `finallyshell` 迁到 `XTerm`；导出的 JSON 可以重新导入；连接支持 Ctrl/Shift 多选和整组拖动。
 - Oracle 图标与监控、表字段注释和 SQL 着色、结果单元格/整行选择与复制、AI 测试连接结果和 API Key 显示/隐藏。
+
+</details>
 
 <details>
 <summary><b>v0.7.0</b></summary>

@@ -9,6 +9,16 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.2
+
+### English
+
+- Apache Thrift is updated to 0.24.0, fixing the two Dependabot alerts in the Hive driver's dependency: an infinite loop and an integer overflow.
+
+### 简体中文
+
+- 升级 Apache Thrift 到 0.24.0，修复 Hive 驱动依赖的两个 Dependabot 安全警报：无限循环和整数溢出。
+
 ## 0.7.1
 
 ### English

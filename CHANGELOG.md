@@ -9,6 +9,30 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.1
+
+### English
+
+- A new Notes page beside System, Sessions and Connections keeps Markdown and text documents in notes/, with folders, new/rename/delete/export, an editor with a draggable Markdown preview, and automatic saving.
+- Notes accept pasted pictures: they are saved to notes/images with a timestamp name and shown in the preview; the notes' AI panel can organize a document and replace or append its text.
+- Sync gains a saved-storage provider that uses an object storage connection already in the app, keeps each note and picture as its own encrypted file under XTerm/notes, and defaults the sync file to XTerm/finallyshell-sync.json.
+- The app's files move from the finallyshell folder to XTerm on first launch; hosts, settings, history, notes and other files are carried over.
+- Connections can be chosen several at a time with Ctrl-click, Shift-click or Ctrl-drag, and moved to a folder together.
+- Exported connections can be imported again as XTerm JSON; hosts without an address no longer count as duplicates of each other.
+- Oracle gets its own icon and system monitor; database table hovers show column comments with SQL highlighting, and result cells and rows can be selected and copied separately.
+- AI options show the connection test's result beside its button, API keys can be shown or hidden, and the notes assistant waits for the key instead of failing.
+
+### 简体中文
+
+- 在“系统 / 会话 / 连接”后面新增“笔记”页：用 notes/ 保存 Markdown 和纯文本文档，支持文件夹、新建/重命名/删除/导出，编辑器和可拖动的 Markdown 预览，以及自动保存。
+- 笔记可以粘贴图片，图片按时间命名保存到 notes/images 并显示在预览里；笔记的 AI 面板可以整理文档，并替换或追加正文。
+- 同步新增“已保存的存储”，使用软件里已有的对象存储连接；每篇笔记和图片单独加密成文件放在 XTerm/notes，同步文件默认 XTerm/finallyshell-sync.json。
+- 第一次启动时把软件文件从 finallyshell 目录迁到 XTerm，主机、设置、历史、笔记等都带过去。
+- 连接支持 Ctrl 点按、Shift 点按和 Ctrl 拖动多选，并整组移动到文件夹。
+- 导出的连接可以再作为 XTerm JSON 导入；没有地址的主机不再互相判重。
+- Oracle 有独立图标和系统监控；数据库表悬停显示字段注释并按 SQL 着色，结果表格的单元格和整行可以分别选择和复制。
+- AI 选项在“测试连接”旁显示成功或失败，API Key 可以显示/隐藏；笔记助手会等待密钥读取完成，不再直接报错。
+
 ## 0.7.0
 
 ### English

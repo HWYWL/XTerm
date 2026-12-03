@@ -110,7 +110,7 @@ jobs:
           name="xterm-${VERSION}-${platform//\//-}-portable.zip"
           cd "$dir"
           zip -q -r "../$name" XTerm.exe ghostty-vt.dll icon.png icon.svg .mygo-files
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: release-${{ strategy.job-index }}
           path: dist/release
@@ -134,7 +134,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26.14.0"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           pattern: release-*
           path: dist/artifacts

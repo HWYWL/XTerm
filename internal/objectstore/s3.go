@@ -17,6 +17,15 @@ import (
 	"time"
 )
 
+// The sizes a put keeps: an object above defaultPartAbove goes in parts,
+// each of defaultPartSize bytes, the last one shorter. A server takes at
+// most maxParts of them, so a larger object gets larger parts.
+const (
+	defaultPartAbove = 64 << 20
+	defaultPartSize  = 8 << 20
+	maxParts         = 10000
+)
+
 // S3Config is how an S3 server is reached: its endpoint, its region, the
 // bucket, and the access key the signature is made with.
 type S3Config struct {
@@ -37,6 +46,9 @@ type S3 struct {
 	cfg    S3Config
 	base   *url.URL
 	client *http.Client
+
+	partAbove int64 // the size above which an object goes in parts
+	partSize  int64 // the size of one part
 }
 
 // NewS3 opens the bucket, signing with the key.
@@ -55,7 +67,10 @@ func NewS3(cfg S3Config) (*S3, error) {
 	if timeout <= 0 {
 		timeout = 60 * time.Second
 	}
-	return &S3{cfg: cfg, base: u, client: &http.Client{Timeout: timeout}}, nil
+	return &S3{
+		cfg: cfg, base: u, client: &http.Client{Timeout: timeout},
+		partAbove: defaultPartAbove, partSize: defaultPartSize,
+	}, nil
 }
 
 // parseEndpoint reads an endpoint as a URL, https unless it says otherwise.
@@ -164,8 +179,18 @@ func (s *S3) Put(ctx context.Context, key string, r io.ReadSeeker, size int64, c
 	return s.put(ctx, CleanKey(key), r, size, contentType, progress)
 }
 
-// put writes the key as it is: a folder's keeps the slash at its end.
+// put writes the key as it is: a folder's keeps the slash at its end, and
+// an object above partAbove goes in parts.
 func (s *S3) put(ctx context.Context, key string, r io.ReadSeeker, size int64, contentType string, progress Progress) error {
+	if s.partAbove > 0 && size > s.partAbove {
+		return s.putParts(ctx, key, r, size, contentType, progress)
+	}
+	return s.putOne(ctx, key, r, size, contentType, progress)
+}
+
+// putOne writes the object in one request, signed with the hash of all of
+// it.
+func (s *S3) putOne(ctx context.Context, key string, r io.ReadSeeker, size int64, contentType string, progress Progress) error {
 	sum := sha256.New()
 	if _, err := io.Copy(sum, r); err != nil {
 		return err
@@ -187,6 +212,115 @@ func (s *S3) put(ctx context.Context, key string, r io.ReadSeeker, size int64, c
 	}
 	resp.Body.Close()
 	return nil
+}
+
+// putParts writes the object in parts: the upload is opened, every part
+// sent as its own PUT signed with that part's hash, and the parts put
+// together by a last request. A failure aborts the upload, so its parts do
+// not stay behind.
+func (s *S3) putParts(ctx context.Context, key string, r io.ReadSeeker, size int64, contentType string, progress Progress) error {
+	partSize := s.partSize
+	if partSize <= 0 {
+		partSize = defaultPartSize
+	}
+	// A server takes a limited number of parts: a bigger object gets
+	// bigger parts.
+	if need := (size + maxParts - 1) / maxParts; need > partSize {
+		partSize = need
+	}
+	headers := map[string]string{"Content-Length": "0"}
+	if contentType != "" {
+		headers["Content-Type"] = contentType
+	}
+	resp, err := s.do(ctx, http.MethodPost, key, url.Values{"uploads": {""}}, headers, emptySHA, nil)
+	if err != nil {
+		return err
+	}
+	var opened struct {
+		ID string `xml:"UploadId"`
+	}
+	err = xml.NewDecoder(resp.Body).Decode(&opened)
+	resp.Body.Close()
+	if err != nil {
+		return err
+	}
+	if opened.ID == "" {
+		return fmt.Errorf("put %s: the server opened no upload", key)
+	}
+
+	buf := make([]byte, partSize)
+	var parts []completePart
+	for offset := int64(0); offset < size; {
+		n := min(partSize, size-offset)
+		if _, err := io.ReadFull(r, buf[:n]); err != nil {
+			s.abortParts(ctx, key, opened.ID)
+			return err
+		}
+		sum := sha256.Sum256(buf[:n])
+		var body io.Reader = bytes.NewReader(buf[:n])
+		if progress != nil {
+			body = &countingReader{r: bytes.NewReader(buf[:n]), done: offset, report: progress}
+		}
+		number := len(parts) + 1
+		resp, err := s.do(ctx, http.MethodPut, key, url.Values{
+			"partNumber": {strconv.Itoa(number)},
+			"uploadId":   {opened.ID},
+		}, map[string]string{"Content-Length": strconv.FormatInt(n, 10)}, hex.EncodeToString(sum[:]), body)
+		if err != nil {
+			s.abortParts(ctx, key, opened.ID)
+			return err
+		}
+		etag := resp.Header.Get("ETag")
+		resp.Body.Close()
+		if etag == "" {
+			s.abortParts(ctx, key, opened.ID)
+			return fmt.Errorf("put %s: part %d came back without an ETag", key, number)
+		}
+		parts = append(parts, completePart{Number: number, ETag: etag})
+		offset += n
+	}
+
+	body, err := xml.Marshal(completeUpload{Parts: parts})
+	if err != nil {
+		s.abortParts(ctx, key, opened.ID)
+		return err
+	}
+	sum := sha256.Sum256(body)
+	resp, err = s.do(ctx, http.MethodPost, key, url.Values{"uploadId": {opened.ID}}, map[string]string{
+		"Content-Length": strconv.Itoa(len(body)),
+		"Content-Type":   "application/xml",
+	}, hex.EncodeToString(sum[:]), bytes.NewReader(body))
+	if err != nil {
+		s.abortParts(ctx, key, opened.ID)
+		return err
+	}
+	resp.Body.Close()
+	return nil
+}
+
+// completeUpload is the body of the request that puts the parts together.
+type completeUpload struct {
+	XMLName xml.Name       `xml:"CompleteMultipartUpload"`
+	Parts   []completePart `xml:"Part"`
+}
+
+// completePart is one part in that body: its number, and the ETag the
+// server gave it.
+type completePart struct {
+	Number int    `xml:"PartNumber"`
+	ETag   string `xml:"ETag"`
+}
+
+// abortParts drops the parts of an upload that failed, best effort: the
+// context of the failure may be cancelled, so the request gets one of its
+// own.
+func (s *S3) abortParts(ctx context.Context, key, id string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	resp, err := s.do(ctx, http.MethodDelete, key, url.Values{"uploadId": {id}}, nil, emptySHA, nil)
+	if err == nil {
+		resp.Body.Close()
+	}
 }
 
 // Delete removes an object, or every key under a folder.

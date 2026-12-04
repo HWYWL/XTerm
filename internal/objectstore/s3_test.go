@@ -1,10 +1,14 @@
 package objectstore
 
 import (
+	"bytes"
 	"context"
+	"encoding/xml"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -160,5 +164,159 @@ func TestS3PathStyle(t *testing.T) {
 	}
 	if got := (*seen)[0]; !strings.HasPrefix(got, "GET /cache/?") || !strings.Contains(got, "prefix=backups%2F") {
 		t.Errorf("the listing went to %q", got)
+	}
+}
+
+// s3Parts is what the tests' multipart server saw: the requests in order,
+// the parts with their sizes, the parts the upload was completed with, and
+// whether it was aborted.
+type s3Parts struct {
+	mu        sync.Mutex
+	order     []string
+	sizes     []int64
+	completed []completePart
+	aborted   bool
+}
+
+// s3PartServer answers the parts of a multipart upload, and fails the part
+// failPart when it is not zero.
+func s3PartServer(t *testing.T, seen *s3Parts, failPart int) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "AWS4-HMAC-SHA256 Credential=AK/") {
+			t.Errorf("%s %s: not signed", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		q := r.URL.Query()
+		switch {
+		case r.Method == http.MethodPost && q.Has("uploads"):
+			seen.mu.Lock()
+			seen.order = append(seen.order, "open")
+			seen.mu.Unlock()
+			io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?>
+<InitiateMultipartUploadResult><Bucket>cache</Bucket><Key>big.bin</Key><UploadId>up-1</UploadId></InitiateMultipartUploadResult>`)
+		case r.Method == http.MethodPut && q.Get("partNumber") != "":
+			n, _ := io.Copy(io.Discard, r.Body)
+			num, err := strconv.Atoi(q.Get("partNumber"))
+			if err != nil {
+				t.Errorf("part number %q", q.Get("partNumber"))
+			}
+			seen.mu.Lock()
+			seen.order = append(seen.order, fmt.Sprintf("part %d", num))
+			seen.sizes = append(seen.sizes, n)
+			seen.mu.Unlock()
+			if num == failPart {
+				http.Error(w, "the part failed", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("ETag", fmt.Sprintf("%q", "etag-"+strconv.Itoa(num)))
+			w.WriteHeader(http.StatusOK)
+		case r.Method == http.MethodPost && q.Get("uploadId") != "":
+			var body completeUpload
+			if err := xml.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("the complete body: %v", err)
+			}
+			seen.mu.Lock()
+			seen.order = append(seen.order, "complete")
+			seen.completed = body.Parts
+			seen.mu.Unlock()
+			io.WriteString(w, `<CompleteMultipartUploadResult><ETag>"whole"</ETag></CompleteMultipartUploadResult>`)
+		case r.Method == http.MethodDelete && q.Get("uploadId") != "":
+			seen.mu.Lock()
+			seen.order = append(seen.order, "abort")
+			seen.aborted = true
+			seen.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// An object above the part size goes up in parts: the upload is opened,
+// each part sent with its own number, and the parts completed in order,
+// with the ETags the server gave them.
+func TestS3PutParts(t *testing.T) {
+	seen := &s3Parts{}
+	srv := s3PartServer(t, seen, 0)
+	s, err := NewS3(S3Config{
+		Endpoint: srv.URL, Region: "us-east-1", Bucket: "cache",
+		AccessKey: "AK", SecretKey: "SK", PathStyle: true,
+	})
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	s.partAbove = 1
+	s.partSize = 5 << 20
+
+	data := bytes.Repeat([]byte("x"), 12<<20)
+	var mu sync.Mutex
+	var top int64
+	err = s.Put(context.Background(), "big.bin", bytes.NewReader(data), int64(len(data)), "application/octet-stream", func(done int64) {
+		mu.Lock()
+		top = max(top, done)
+		mu.Unlock()
+	})
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	mu.Lock()
+	got := top
+	mu.Unlock()
+	if got != int64(len(data)) {
+		t.Errorf("progress stopped at %d, of %d", got, len(data))
+	}
+
+	seen.mu.Lock()
+	defer seen.mu.Unlock()
+	if want := []int64{5 << 20, 5 << 20, 2 << 20}; fmt.Sprint(seen.sizes) != fmt.Sprint(want) {
+		t.Errorf("the parts were %v, want %v", seen.sizes, want)
+	}
+	if len(seen.order) != 5 || seen.order[0] != "open" || seen.order[4] != "complete" {
+		t.Errorf("the requests were %v", seen.order)
+	}
+	if len(seen.completed) != 3 {
+		t.Fatalf("the upload was completed with %d parts", len(seen.completed))
+	}
+	for i, p := range seen.completed {
+		if p.Number != i+1 || p.ETag != fmt.Sprintf("%q", "etag-"+strconv.Itoa(i+1)) {
+			t.Errorf("part %d of the completion is %+v", i+1, p)
+		}
+	}
+	if seen.aborted {
+		t.Error("a good upload was aborted")
+	}
+}
+
+// A part that fails aborts the upload, so the server drops what it holds.
+func TestS3PutPartsAborts(t *testing.T) {
+	seen := &s3Parts{}
+	srv := s3PartServer(t, seen, 2)
+	s, err := NewS3(S3Config{
+		Endpoint: srv.URL, Region: "us-east-1", Bucket: "cache",
+		AccessKey: "AK", SecretKey: "SK", PathStyle: true,
+	})
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	s.partAbove = 1
+	s.partSize = 5 << 20
+
+	data := bytes.Repeat([]byte("x"), 12<<20)
+	if err := s.Put(context.Background(), "big.bin", bytes.NewReader(data), int64(len(data)), "", nil); err == nil {
+		t.Fatal("the failed part was not reported")
+	}
+	seen.mu.Lock()
+	defer seen.mu.Unlock()
+	if !seen.aborted {
+		t.Error("the upload was not aborted")
+	}
+	for _, got := range seen.order {
+		if got == "complete" {
+			t.Error("a failed upload was completed")
+		}
 	}
 }

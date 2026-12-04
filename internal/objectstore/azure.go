@@ -1,6 +1,7 @@
 package objectstore
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/xml"
@@ -12,6 +13,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+)
+
+// The sizes an upload keeps: a blob above defaultBlockAbove goes in
+// blocks, each of defaultBlockSize bytes, the last one shorter. A blob
+// takes at most maxBlocks of them, so a larger one gets larger blocks.
+const (
+	defaultBlockAbove = 64 << 20
+	defaultBlockSize  = 8 << 20
+	maxBlocks         = 50000
 )
 
 // AzureConfig is how a container of Azure Blob is reached: the account's
@@ -29,6 +39,9 @@ type Azure struct {
 	cfg    AzureConfig
 	base   *url.URL
 	client *http.Client
+
+	blockAbove int64 // the size above which a blob goes in blocks
+	blockSize  int64 // the size of one block
 }
 
 // NewAzure opens the container.
@@ -48,7 +61,10 @@ func NewAzure(cfg AzureConfig) (*Azure, error) {
 	if timeout <= 0 {
 		timeout = 60 * time.Second
 	}
-	return &Azure{cfg: cfg, base: u, client: &http.Client{Timeout: timeout}}, nil
+	return &Azure{
+		cfg: cfg, base: u, client: &http.Client{Timeout: timeout},
+		blockAbove: defaultBlockAbove, blockSize: defaultBlockSize,
+	}, nil
 }
 
 // Kind is the storage's name.
@@ -136,8 +152,17 @@ func (a *Azure) Put(ctx context.Context, key string, r io.ReadSeeker, size int64
 	return a.put(ctx, CleanKey(key), r, size, contentType, progress)
 }
 
-// put writes the key as it is: a folder's keeps the slash at its end.
+// put writes the key as it is: a folder's keeps the slash at its end, and
+// a blob above blockAbove goes in blocks.
 func (a *Azure) put(ctx context.Context, key string, r io.ReadSeeker, size int64, contentType string, progress Progress) error {
+	if a.blockAbove > 0 && size > a.blockAbove {
+		return a.putBlocks(ctx, key, r, size, contentType, progress)
+	}
+	return a.putOne(ctx, key, r, size, contentType, progress)
+}
+
+// putOne writes the blob in one request, which Azure takes up to 5000 MiB.
+func (a *Azure) putOne(ctx context.Context, key string, r io.ReadSeeker, size int64, contentType string, progress Progress) error {
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
@@ -156,6 +181,73 @@ func (a *Azure) put(ctx context.Context, key string, r io.ReadSeeker, size int64
 	}
 	resp.Body.Close()
 	return nil
+}
+
+// putBlocks writes the blob in blocks: every block is its own PUT, and a
+// last request lists them in order and makes the blob of them. Blocks that
+// are never listed are dropped by the service, so a failure needs no
+// cleanup.
+func (a *Azure) putBlocks(ctx context.Context, key string, r io.ReadSeeker, size int64, contentType string, progress Progress) error {
+	blockSize := a.blockSize
+	if blockSize <= 0 {
+		blockSize = defaultBlockSize
+	}
+	// The service takes a limited number of blocks: a bigger blob gets
+	// bigger blocks.
+	if need := (size + maxBlocks - 1) / maxBlocks; need > blockSize {
+		blockSize = need
+	}
+	buf := make([]byte, blockSize)
+	var ids []string
+	for offset := int64(0); offset < size; {
+		n := min(blockSize, size-offset)
+		if _, err := io.ReadFull(r, buf[:n]); err != nil {
+			return err
+		}
+		// The id is the block's place in the list, the same length for
+		// every block, as the service asks.
+		id := base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("%08d", len(ids)+1)))
+		var body io.Reader = bytes.NewReader(buf[:n])
+		if progress != nil {
+			body = &countingReader{r: bytes.NewReader(buf[:n]), done: offset, report: progress}
+		}
+		resp, err := a.do(ctx, http.MethodPut, key, url.Values{
+			"comp": {"block"}, "blockid": {id},
+		}, map[string]string{
+			"Content-Length": strconv.FormatInt(n, 10),
+			"Content-Type":   "application/octet-stream",
+		}, body)
+		if err != nil {
+			return err
+		}
+		resp.Body.Close()
+		ids = append(ids, id)
+		offset += n
+	}
+
+	body, err := xml.Marshal(blockList{Latest: ids})
+	if err != nil {
+		return err
+	}
+	headers := map[string]string{
+		"Content-Length": strconv.Itoa(len(body)),
+		"Content-Type":   "application/xml",
+	}
+	if contentType != "" {
+		headers["x-ms-blob-content-type"] = contentType
+	}
+	resp, err := a.do(ctx, http.MethodPut, key, url.Values{"comp": {"blocklist"}}, headers, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	return nil
+}
+
+// blockList is the body that makes a blob of the blocks, in this order.
+type blockList struct {
+	XMLName xml.Name `xml:"BlockList"`
+	Latest  []string `xml:"Latest"`
 }
 
 // Delete removes a blob, or every blob under a folder.

@@ -35,8 +35,9 @@ type Store interface {
 	// Get opens an object for reading.
 	Get(ctx context.Context, key string) (io.ReadCloser, error)
 	// Put writes an object, of size bytes, which the reader holds from
-	// its start; it is read twice, once to sign it, and progress, when it
-	// is not nil, is told how many bytes have been written as they are.
+	// its start; the object goes up in one request, or in parts when it
+	// is large, and progress, when it is not nil, is told how many bytes
+	// have been written as they are.
 	Put(ctx context.Context, key string, r io.ReadSeeker, size int64, contentType string, progress Progress) error
 	// Delete removes an object, or a folder and what it holds.
 	Delete(ctx context.Context, key string, dir bool) error

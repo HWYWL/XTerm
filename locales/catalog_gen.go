@@ -4216,6 +4216,16 @@ func (msgs Messages) TransferFailed(error string) string {
 	return Catalog.Format(msgs.locale, "transferFailed", map[string]any{"error": error})
 }
 
+// TransferResumeHint says "Kept {done}; retry goes on from there."
+// in the language the app shows.
+func TransferResumeHint(done string) string { return In(i18n.Locale()).TransferResumeHint(done) }
+
+// TransferResumeHint says "Kept {done}; retry goes on from there."
+// in the language of msgs.
+func (msgs Messages) TransferResumeHint(done string) string {
+	return Catalog.Format(msgs.locale, "transferResumeHint", map[string]any{"done": done})
+}
+
 // TransferProgress says "{done} of {total}, {speed}/s"
 // in the language the app shows.
 func TransferProgress(done string, total string, speed string) string {

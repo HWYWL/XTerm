@@ -296,6 +296,79 @@ func (c *counter) add(n int) {
 	c.mu.Unlock()
 }
 
+// seed counts the bytes an earlier attempt had copied of a file, so that
+// the progress of a resumed transfer starts where it goes on.
+func (c *counter) seed(n int64) {
+	if n <= 0 {
+		return
+	}
+	c.mu.Lock()
+	c.done += n
+	done := c.done
+	if c.progress != nil {
+		c.progress(done)
+	}
+	c.mu.Unlock()
+}
+
+// Partial is what a stopped transfer had copied of one file: the bytes it
+// got to, and the source it was copying then, so that a file that changed
+// since starts over instead of resuming into different content.
+type Partial struct {
+	Done int64
+	Size int64
+	Mod  time.Time
+}
+
+// Resume is what a retried transfer already copied, by destination: a
+// transfer's goroutines record each file as they stop, and the next
+// attempt goes on from there. A nil Resume is a transfer that starts from
+// the beginning, as a new one does.
+type Resume struct {
+	mu sync.Mutex
+	at map[string]Partial
+}
+
+// get is what an earlier attempt copied of dst, if it did.
+func (r *Resume) get(dst string) (Partial, bool) {
+	if r == nil {
+		return Partial{}, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.at[dst]
+	return p, ok
+}
+
+// set records what an attempt copied of dst, whole or in part.
+func (r *Resume) set(dst string, p Partial) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.at == nil {
+		r.at = map[string]Partial{}
+	}
+	r.at[dst] = p
+}
+
+// Done is how many bytes the earlier attempts of the transfer copied: the
+// whole of the files they finished, and the part of the one they stopped
+// on.
+func (r *Resume) Done() int64 {
+	if r == nil {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var n int64
+	for _, p := range r.at {
+		n += p.Done
+	}
+	return n
+}
+
 // countingReader counts what is read, and stops when the context ends.
 // Its Size lets sftp write several chunks at once.
 type countingReader struct {
@@ -391,8 +464,9 @@ feed:
 
 // Upload copies the local file or directory src into the remote directory
 // dstDir, as dstDir/<name of src>, replacing files that are there. A
-// directory's files go transferWorkers at a time.
-func Upload(ctx context.Context, c *sftp.Client, src, dstDir string, progress Progress) error {
+// directory's files go transferWorkers at a time. resume, when not nil, is
+// what an earlier attempt copied, which the files go on from.
+func Upload(ctx context.Context, c *sftp.Client, src, dstDir string, progress Progress, resume *Resume) error {
 	cnt := &counter{progress: progress}
 	fi, err := os.Stat(src)
 	if err != nil {
@@ -400,7 +474,7 @@ func Upload(ctx context.Context, c *sftp.Client, src, dstDir string, progress Pr
 	}
 	dst := path.Join(dstDir, filepath.Base(src))
 	if !fi.IsDir() {
-		return uploadFile(ctx, c, src, dst, fi, cnt)
+		return uploadFile(ctx, c, src, dst, fi, cnt, resume)
 	}
 	if err := c.MkdirAll(dst); err != nil {
 		return err
@@ -435,29 +509,72 @@ func Upload(ctx context.Context, c *sftp.Client, src, dstDir string, progress Pr
 		return err
 	}
 	return eachFile(ctx, files, func(ctx context.Context, f pair) error {
-		return uploadFile(ctx, c, f.src, f.dst, f.fi, cnt)
+		return uploadFile(ctx, c, f.src, f.dst, f.fi, cnt, resume)
 	})
 }
 
-func uploadFile(ctx context.Context, c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter) (err error) {
+func uploadFile(ctx context.Context, c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter, resume *Resume) (err error) {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := c.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+	// A part an earlier attempt left is gone on with when the server still
+	// holds exactly that part, and the file is the one it was copying.
+	off := int64(0)
+	if p, ok := resume.get(dst); ok && p.Size == fi.Size() && p.Mod.Equal(fi.ModTime()) {
+		switch {
+		case p.Done == fi.Size():
+			if st, serr := c.Stat(dst); serr == nil && st.Size() == fi.Size() {
+				cnt.seed(p.Done)
+				c.Chmod(dst, fi.Mode().Perm()) // best effort: some servers refuse it
+				return nil
+			}
+		case p.Done > 0:
+			if st, serr := c.Stat(dst); serr == nil && st.Size() == p.Done {
+				off = p.Done
+			}
+		}
+	}
+	if off > 0 {
+		if _, err := in.Seek(off, io.SeekStart); err != nil {
+			return err
+		}
+	}
+	flags := os.O_WRONLY | os.O_CREATE
+	if off == 0 {
+		flags |= os.O_TRUNC
+	}
+	out, err := c.OpenFile(dst, flags)
 	if err != nil {
 		return fmt.Errorf("%s: %w", dst, err)
+	}
+	if off > 0 {
+		if _, err := out.Seek(off, io.SeekStart); err != nil {
+			out.Close()
+			return fmt.Errorf("%s: %w", dst, err)
+		}
+		cnt.seed(off)
 	}
 	defer func() {
 		if cerr := out.Close(); err == nil {
 			err = cerr
 		}
 		if err != nil {
+			// A file shorter than the one it copies may be this transfer's
+			// beginning: it stays, for a retry to go on from.
+			if resume != nil {
+				if st, serr := c.Stat(dst); serr == nil && st.Size() > 0 && st.Size() < fi.Size() {
+					resume.set(dst, Partial{Done: st.Size(), Size: fi.Size(), Mod: fi.ModTime()})
+					return
+				}
+			}
 			c.Remove(dst) // what was written is a part of the file
+			return
 		}
+		resume.set(dst, Partial{Done: fi.Size(), Size: fi.Size(), Mod: fi.ModTime()})
 	}()
-	if _, err = out.ReadFrom(&countingReader{ctx: ctx, r: in, size: fi.Size(), counter: cnt}); err != nil {
+	if _, err = out.ReadFrom(&countingReader{ctx: ctx, r: in, size: fi.Size() - off, counter: cnt}); err != nil {
 		return err
 	}
 	c.Chmod(dst, fi.Mode().Perm()) // best effort: some servers refuse it
@@ -467,8 +584,9 @@ func uploadFile(ctx context.Context, c *sftp.Client, src, dst string, fi fs.File
 // Download copies the remote file or directory src into the local
 // directory dstDir, as dstDir/<name of src>, replacing files that are
 // there, and returns the local path. A directory's files go
-// transferWorkers at a time.
-func Download(ctx context.Context, c *sftp.Client, src, dstDir string, progress Progress) (string, error) {
+// transferWorkers at a time. resume, when not nil, is what an earlier
+// attempt copied, which the files go on from.
+func Download(ctx context.Context, c *sftp.Client, src, dstDir string, progress Progress, resume *Resume) (string, error) {
 	cnt := &counter{progress: progress}
 	fi, err := c.Stat(src)
 	if err != nil {
@@ -476,7 +594,7 @@ func Download(ctx context.Context, c *sftp.Client, src, dstDir string, progress 
 	}
 	dst := filepath.Join(dstDir, path.Base(src))
 	if !fi.IsDir() {
-		return dst, downloadFile(ctx, c, src, dst, fi, cnt)
+		return dst, downloadFile(ctx, c, src, dst, fi, cnt, resume)
 	}
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return dst, err
@@ -505,7 +623,7 @@ func Download(ctx context.Context, c *sftp.Client, src, dstDir string, progress 
 		return dst, err
 	}
 	return dst, eachFile(ctx, files, func(ctx context.Context, f pair) error {
-		return downloadFile(ctx, c, f.src, f.dst, f.fi, cnt)
+		return downloadFile(ctx, c, f.src, f.dst, f.fi, cnt, resume)
 	})
 }
 
@@ -516,31 +634,81 @@ func isInside(dir, p string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
-func downloadFile(ctx context.Context, c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter) (err error) {
+func downloadFile(ctx context.Context, c *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter, resume *Resume) (err error) {
+	// A part an earlier attempt left is gone on with when this machine
+	// still holds exactly that part, and the file is the one it was
+	// copying.
+	off := int64(0)
+	if p, ok := resume.get(dst); ok && p.Size == fi.Size() && p.Mod.Equal(fi.ModTime()) {
+		switch {
+		case p.Done == fi.Size():
+			if st, serr := os.Stat(dst); serr == nil && st.Size() == fi.Size() {
+				cnt.seed(p.Done)
+				chmodExecutable(dst, fi)
+				return nil
+			}
+		case p.Done > 0:
+			if st, serr := os.Stat(dst); serr == nil && st.Size() == p.Done {
+				off = p.Done
+			}
+		}
+	}
 	in, err := c.Open(src)
 	if err != nil {
 		return fmt.Errorf("%s: %w", src, err)
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	if off > 0 {
+		if _, err := in.Seek(off, io.SeekStart); err != nil {
+			return err
+		}
+	}
+	flags := os.O_WRONLY | os.O_CREATE
+	if off == 0 {
+		flags |= os.O_TRUNC
+	}
+	out, err := os.OpenFile(dst, flags, 0o644)
 	if err != nil {
 		return err
+	}
+	if off > 0 {
+		if _, err := out.Seek(off, io.SeekStart); err != nil {
+			out.Close()
+			return err
+		}
+		cnt.seed(off)
 	}
 	defer func() {
 		if cerr := out.Close(); err == nil {
 			err = cerr
 		}
 		if err != nil {
+			// A file shorter than the one it copies may be this transfer's
+			// beginning: it stays, for a retry to go on from.
+			if resume != nil {
+				if st, serr := os.Stat(dst); serr == nil && st.Size() > 0 && st.Size() < fi.Size() {
+					resume.set(dst, Partial{Done: st.Size(), Size: fi.Size(), Mod: fi.ModTime()})
+					return
+				}
+			}
 			os.Remove(dst)
+			return
 		}
+		resume.set(dst, Partial{Done: fi.Size(), Size: fi.Size(), Mod: fi.ModTime()})
 	}()
 	if _, err = in.WriteTo(&countingWriter{ctx: ctx, w: out, counter: cnt}); err != nil {
 		return err
 	}
-	if perm := fi.Mode().Perm(); perm&0o111 != 0 {
-		os.Chmod(dst, 0o755) // keep scripts and programs runnable
-	}
+	chmodExecutable(dst, fi)
 	return nil
+}
+
+// chmodExecutable keeps scripts and programs runnable after a download,
+// whether this attempt copied the file or an earlier one did.
+func chmodExecutable(dst string, fi fs.FileInfo) {
+	if perm := fi.Mode().Perm(); perm&0o111 != 0 {
+		os.Chmod(dst, 0o755)
+	}
 }
 
 // IsCanceled reports whether err is a transfer stopped by its context.

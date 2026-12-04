@@ -416,6 +416,7 @@
   "transferDone": "完成",
   "transferCanceled": "已取消",
   "transferFailed": "失败：{error}",
+  "transferResumeHint": "已保留已传的 {done}，重试会从断点继续。",
   "transferProgress": "{done} / {total}，{speed}/s",
   "cancel": "取消",
   "showInFolder": "在文件夹中显示",

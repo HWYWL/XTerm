@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -69,7 +70,7 @@ func TestUploadDownloadDirectory(t *testing.T) {
 		t.Fatalf("local size %d %v", size, err)
 	}
 	var last int64
-	if err := Upload(context.Background(), c, filepath.Join(local, "site"), remote, func(n int64) { last = n }); err != nil {
+	if err := Upload(context.Background(), c, filepath.Join(local, "site"), remote, func(n int64) { last = n }, nil); err != nil {
 		t.Fatal(err)
 	}
 	if last != size {
@@ -87,7 +88,7 @@ func TestUploadDownloadDirectory(t *testing.T) {
 	if err != nil || rsize != size {
 		t.Fatalf("remote size %d %v", rsize, err)
 	}
-	dst, err := Download(context.Background(), c, filepath.Join(remote, "site"), back, func(n int64) { last = n })
+	dst, err := Download(context.Background(), c, filepath.Join(remote, "site"), back, func(n int64) { last = n }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func TestCancel(t *testing.T) {
 		if n > 1<<20 {
 			cancel()
 		}
-	})
+	}, nil)
 	if !IsCanceled(err) {
 		t.Fatalf("upload: %v, want canceled", err)
 	}
@@ -140,7 +141,7 @@ func TestCancel(t *testing.T) {
 		if n > 1<<20 {
 			cancel()
 		}
-	})
+	}, nil)
 	if !IsCanceled(err) {
 		t.Fatalf("download: %v, want canceled", err)
 	}
@@ -166,7 +167,7 @@ func TestUploadDownloadManyFiles(t *testing.T) {
 		writeFile(t, filepath.Join(local, "many", filepath.FromSlash(name)), data)
 	}
 	var up int64
-	if err := Upload(context.Background(), c, filepath.Join(local, "many"), remote, func(n int64) { up = n }); err != nil {
+	if err := Upload(context.Background(), c, filepath.Join(local, "many"), remote, func(n int64) { up = n }, nil); err != nil {
 		t.Fatal(err)
 	}
 	if up != total {
@@ -185,7 +186,7 @@ func TestUploadDownloadManyFiles(t *testing.T) {
 		t.Fatalf("remote size %d of %d: %v", size, total, err)
 	}
 	var down int64
-	dst, err := Download(context.Background(), c, src, back, func(n int64) { down = n })
+	dst, err := Download(context.Background(), c, src, back, func(n int64) { down = n }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +216,7 @@ func TestCancelFolder(t *testing.T) {
 		if n > 300<<10 {
 			cancel()
 		}
-	})
+	}, nil)
 	if !IsCanceled(err) {
 		t.Fatalf("download: %v, want canceled", err)
 	}
@@ -297,5 +298,116 @@ func TestReadDirLinks(t *testing.T) {
 	}
 	if e := got["real.conf"]; e.Link || e.Target != "" || e.Broken {
 		t.Errorf("a file: %+v", e)
+	}
+}
+
+// An upload a retried transfer resumes goes on from the part the server
+// still holds, and the file ends up whole.
+func TestUploadResume(t *testing.T) {
+	c := newTestClient(t)
+	local, remote := t.TempDir(), t.TempDir()
+	data := randomBytes(2 << 20)
+	src := filepath.Join(local, "big.bin")
+	writeFile(t, src, data)
+	fi, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := path.Join(remote, "big.bin")
+	writeFile(t, dst, data[:1<<20])
+
+	resume := &Resume{}
+	resume.set(dst, Partial{Done: 1 << 20, Size: fi.Size(), Mod: fi.ModTime()})
+	var first, last int64 = -1, -1
+	if err := Upload(context.Background(), c, src, remote, func(n int64) {
+		if first < 0 {
+			first = n
+		}
+		last = n
+	}, resume); err != nil {
+		t.Fatal(err)
+	}
+	if first < 1<<20 {
+		t.Errorf("the resume started at %d, want the part already there", first)
+	}
+	if last != fi.Size() {
+		t.Errorf("progress ended at %d of %d", last, fi.Size())
+	}
+	got, _ := os.ReadFile(dst)
+	if !bytes.Equal(got, data) {
+		t.Errorf("the resumed file differs (%d bytes)", len(got))
+	}
+}
+
+// A part the server does not hold anymore starts the file over rather than
+// resuming into bytes that are not there.
+func TestUploadResumeStale(t *testing.T) {
+	c := newTestClient(t)
+	local, remote := t.TempDir(), t.TempDir()
+	data := randomBytes(2 << 20)
+	src := filepath.Join(local, "big.bin")
+	writeFile(t, src, data)
+	fi, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := path.Join(remote, "big.bin")
+	writeFile(t, dst, data[:512<<10])
+
+	resume := &Resume{}
+	resume.set(dst, Partial{Done: 1 << 20, Size: fi.Size(), Mod: fi.ModTime()})
+	var first int64 = -1
+	if err := Upload(context.Background(), c, src, remote, func(n int64) {
+		if first < 0 {
+			first = n
+		}
+	}, resume); err != nil {
+		t.Fatal(err)
+	}
+	if first >= 1<<20 {
+		t.Errorf("the upload resumed at %d over a part that was not there", first)
+	}
+	if got, _ := os.ReadFile(dst); !bytes.Equal(got, data) {
+		t.Errorf("the rewritten file differs (%d bytes)", len(got))
+	}
+}
+
+// A download a retried transfer resumes goes on from the part this machine
+// still holds, and the file ends up whole.
+func TestDownloadResume(t *testing.T) {
+	c := newTestClient(t)
+	remote, back := t.TempDir(), t.TempDir()
+	data := randomBytes(2 << 20)
+	writeFile(t, filepath.Join(remote, "big.bin"), data)
+	// The remote file's time, as the SFTP server reports it: the resume's
+	// record is made of that, not of the local file's nanoseconds.
+	src := filepath.ToSlash(filepath.Join(remote, "big.bin"))
+	fi, err := c.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(back, path.Base(src))
+	if err := os.WriteFile(dst, data[:1<<20], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resume := &Resume{}
+	resume.set(dst, Partial{Done: 1 << 20, Size: fi.Size(), Mod: fi.ModTime()})
+	var first, last int64 = -1, -1
+	if _, err := Download(context.Background(), c, src, back, func(n int64) {
+		if first < 0 {
+			first = n
+		}
+		last = n
+	}, resume); err != nil {
+		t.Fatal(err)
+	}
+	if first < 1<<20 {
+		t.Errorf("the resume started at %d, want the part already there", first)
+	}
+	if last != fi.Size() {
+		t.Errorf("progress ended at %d of %d", last, fi.Size())
+	}
+	if got, _ := os.ReadFile(dst); !bytes.Equal(got, data) {
+		t.Errorf("the resumed file differs (%d bytes)", len(got))
 	}
 }

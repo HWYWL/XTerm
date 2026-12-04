@@ -494,6 +494,7 @@
   "transferDone": "Done",
   "transferCanceled": "Canceled",
   "transferFailed": "Failed: {error}",
+  "transferResumeHint": "Kept {done}; retry goes on from there.",
   "transferProgress": "{done} of {total}, {speed}/s",
   "cancel": "Cancel",
   "showInFolder": "Show in folder",

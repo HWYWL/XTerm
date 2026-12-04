@@ -69,6 +69,10 @@ type transferJob struct {
 	sampleAt   time.Time
 	sampleDone int64
 	cancel     context.CancelFunc
+
+	// resume is what an earlier attempt copied of the files: a retry goes
+	// on from it (remotefs.Resume). An archive has none.
+	resume *remotefs.Resume
 }
 
 func (t *transferJob) name() string {
@@ -272,6 +276,9 @@ func (a *App) run(t *transferJob) {
 	q := &a.transfers
 	q.running++
 	t.state = transferRunning
+	if t.resume == nil && !t.archive {
+		t.resume = &remotefs.Resume{}
+	}
 	t.sampleAt = time.Now()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.cancel = cancel
@@ -353,9 +360,9 @@ func (a *App) copyFiles(ctx context.Context, t *transferJob, report remotefs.Arc
 	}
 	progress := func(done int64) { report(done, "") }
 	if t.dir == upload {
-		return "", remotefs.Upload(ctx, t.sftp, t.src, t.dstDir, progress)
+		return "", remotefs.Upload(ctx, t.sftp, t.src, t.dstDir, progress, t.resume)
 	}
-	return remotefs.Download(ctx, t.sftp, t.src, t.dstDir, progress)
+	return remotefs.Download(ctx, t.sftp, t.src, t.dstDir, progress, t.resume)
 }
 
 // measure counts the bytes t copies.
@@ -449,8 +456,10 @@ func (a *App) transferRow(c *ui.Context, t *transferJob) {
 				skippedLinesOf(c, t.skipped)
 			case transferCanceled:
 				widgets.Muted(c, locales.TransferCanceled()).FontSize(11.5)
+				t.resumeHint(c)
 			case transferFailed:
 				ui.Text(c, locales.TransferFailed(transferErrorText(t.err))).FontSize(11.5).TextColor(theme.Danger).MaxLines(2)
+				t.resumeHint(c)
 			}
 		})
 		switch {
@@ -475,6 +484,17 @@ func (a *App) transferRow(c *ui.Context, t *transferJob) {
 			}
 		}
 	})
+}
+
+// resumeHint says what a retry of t goes on from, when an earlier attempt
+// left a part of its files. Archive transfers keep none.
+func (t *transferJob) resumeHint(c *ui.Context) {
+	if t.archive || t.resume == nil {
+		return
+	}
+	if n := t.resume.Done(); n > 0 {
+		widgets.Muted(c, locales.TransferResumeHint(formatSize(n))).FontSize(11).SingleLine()
+	}
 }
 
 // progressText is how far a running transfer is: the bytes done of all,

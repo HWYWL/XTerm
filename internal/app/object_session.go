@@ -100,7 +100,7 @@ func objectOptions(h *config.Host, secret string) objectstore.Options {
 		Provider: o.Provider, Endpoint: o.Endpoint, Region: o.Region, Bucket: o.Bucket,
 		AccessKey: o.AccessKey, SecretKey: secret, Root: h.ObjectRoot(),
 		LocalPath: o.LocalPath, PathStyle: o.PathStyle, Insecure: o.Insecure,
-		Timeout: objectTimeout,
+		TLSInsecure: o.TLSInsecure, Timeout: objectTimeout,
 	}
 }
 

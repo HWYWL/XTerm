@@ -587,6 +587,9 @@ func (s *Session) disconnect() {
 		s.db.Close()
 		s.db = nil
 	}
+	if c, ok := s.object.(io.Closer); ok {
+		c.Close()
+	}
 	s.object = nil
 	if s.sftp != nil {
 		s.sftp.Close()

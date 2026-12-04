@@ -199,6 +199,14 @@ func (r *rooted) Mkdir(ctx context.Context, key string) error {
 
 func (r *rooted) Probe(ctx context.Context) error { return r.Store.Probe(ctx) }
 
+// Close closes the storage under the root, when it holds a connection.
+func (r *rooted) Close() error {
+	if c, ok := r.Store.(io.Closer); ok {
+		return c.Close()
+	}
+	return nil
+}
+
 func (r *rooted) Stat(ctx context.Context, key string) (Entry, error) {
 	e, err := r.Store.Stat(ctx, r.inner(key))
 	if err != nil {
@@ -207,4 +215,51 @@ func (r *rooted) Stat(ctx context.Context, key string) (Entry, error) {
 	e.Key = r.outer(e.Key)
 	e.Name = BaseKey(e.Key)
 	return e, nil
+}
+
+// ctxCountingReader is a reader that stops when its context ends, and
+// tells progress how many bytes it has read: the protocols whose client
+// takes an io.Reader (FTP, SMB, NFS) copy through it.
+type ctxCountingReader struct {
+	ctx      context.Context
+	r        io.Reader
+	done     int64
+	progress Progress
+}
+
+func (c *ctxCountingReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := c.r.Read(p)
+	if n > 0 {
+		c.done += int64(n)
+		if c.progress != nil {
+			c.progress(c.done)
+		}
+	}
+	return n, err
+}
+
+// ctxCountingWriter is a writer that stops when its context ends, and
+// tells progress how many bytes it has written.
+type ctxCountingWriter struct {
+	ctx      context.Context
+	w        io.Writer
+	done     int64
+	progress Progress
+}
+
+func (c *ctxCountingWriter) Write(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := c.w.Write(p)
+	if n > 0 {
+		c.done += int64(n)
+		if c.progress != nil {
+			c.progress(c.done)
+		}
+	}
+	return n, err
 }

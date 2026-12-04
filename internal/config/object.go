@@ -19,7 +19,23 @@ const (
 	ObjectMinIO      = "minio"
 	ObjectRustFS     = "rustfs"
 	ObjectAzure      = "azure"
+	ObjectWebDAV     = "webdav"
+	ObjectFTP        = "ftp"
+	ObjectSMB        = "smb"
+	ObjectNFS        = "nfs"
 	ObjectLocal      = "local"
+)
+
+// The kinds of storage: how the app reaches one. The clouds speak S3 (or
+// Azure's own protocol), the file servers their own.
+const (
+	ObjectKindS3     = "s3"
+	ObjectKindAzure  = "azure"
+	ObjectKindWebDAV = "webdav"
+	ObjectKindFTP    = "ftp"
+	ObjectKindSMB    = "smb"
+	ObjectKindNFS    = "nfs"
+	ObjectKindLocal  = "local"
 )
 
 // ObjectProvider is a storage the editor offers: its name, the fields it
@@ -35,6 +51,7 @@ type ObjectProvider struct {
 	PathStyle bool     // whether the bucket is a path, as MinIO wants it
 	S3        bool     // whether the S3 protocol reaches it
 	Local     bool     // whether it is a directory of this machine
+	Kind      string   // how it is reached: ObjectKindS3 and the others
 
 	// RegionPrefix and RegionSuffix build the endpoint of a region:
 	// RegionPrefix+region+RegionSuffix, "" for the servers whose endpoint
@@ -67,7 +84,26 @@ var ObjectProviders = []ObjectProvider{
 		Regions: []string{"us-east-1"}},
 	{ID: ObjectRustFS, Name: "RustFS", Endpoint: "http://127.0.0.1:9000", Region: "us-east-1", PathStyle: true, S3: true,
 		Regions: []string{"us-east-1"}},
+	{ID: ObjectWebDAV, Name: "WebDAV", Kind: ObjectKindWebDAV},
+	{ID: ObjectFTP, Name: "FTP", Kind: ObjectKindFTP},
+	{ID: ObjectSMB, Name: "SMB", Kind: ObjectKindSMB},
+	{ID: ObjectNFS, Name: "NFS", Kind: ObjectKindNFS},
 	{ID: ObjectLocal, Name: "本地文件系统", Local: true},
+}
+
+// KindOf is how the storage is reached; a provider without a kind is an
+// S3 one, or Azure or a directory.
+func (p ObjectProvider) KindOf() string {
+	if p.Kind != "" {
+		return p.Kind
+	}
+	switch {
+	case p.Local:
+		return ObjectKindLocal
+	case p.ID == ObjectAzure:
+		return ObjectKindAzure
+	}
+	return ObjectKindS3
 }
 
 // EndpointForRegion is the endpoint a region is served by, "" when the
@@ -123,6 +159,9 @@ type ObjectSettings struct {
 	PathStyle bool `json:"pathStyle,omitempty"`
 	// Insecure allows an endpoint of http, as a local server's.
 	Insecure bool `json:"insecure,omitempty"`
+	// TLSInsecure accepts a self-signed certificate, as a NAS's HTTPS
+	// endpoint often has.
+	TLSInsecure bool `json:"tlsInsecure,omitempty"`
 }
 
 // IsObject tells whether the host is an object storage; false for nil.

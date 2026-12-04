@@ -164,6 +164,7 @@ type connEditor struct {
 	objectRoot     string
 	localPath      string
 	pathStyle      bool
+	tlsInsecure    bool // a WebDAV server's self-signed certificate is accepted
 	regionCustom   bool // the region is typed, not one of the cloud's
 
 	// The serial page's fields (editor_serial.go): the port, and the line
@@ -341,6 +342,7 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 				ed.endpoint, ed.region, ed.bucket = h.Object.Endpoint, h.Object.Region, h.Object.Bucket
 				ed.accessKey, ed.objectRoot, ed.localPath = h.Object.AccessKey, h.Object.Root, h.Object.LocalPath
 				ed.pathStyle = h.Object.PathStyle
+				ed.tlsInsecure = h.Object.TLSInsecure
 			}
 			ed.regionCustom = !slices.Contains(p.Regions, ed.region)
 			ed.password = a.passwords[h.ID]

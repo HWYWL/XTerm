@@ -7724,6 +7724,56 @@ func (msgs Messages) FieldObjectRootHint() string {
 	return Catalog.Format(msgs.locale, "fieldObjectRootHint", nil)
 }
 
+// FieldStorageUser says "User"
+// in the language the app shows.
+func FieldStorageUser() string { return In(i18n.Locale()).FieldStorageUser() }
+
+// FieldStorageUser says "User"
+// in the language of msgs.
+func (msgs Messages) FieldStorageUser() string {
+	return Catalog.Format(msgs.locale, "fieldStorageUser", nil)
+}
+
+// ObjectTLSInsecure says "Allow a self-signed certificate"
+// in the language the app shows.
+func ObjectTLSInsecure() string { return In(i18n.Locale()).ObjectTLSInsecure() }
+
+// ObjectTLSInsecure says "Allow a self-signed certificate"
+// in the language of msgs.
+func (msgs Messages) ObjectTLSInsecure() string {
+	return Catalog.Format(msgs.locale, "objectTLSInsecure", nil)
+}
+
+// ObjectTLSInsecureHint says "For an HTTPS server whose certificate this computer does not trust, as a NAS's own."
+// in the language the app shows.
+func ObjectTLSInsecureHint() string { return In(i18n.Locale()).ObjectTLSInsecureHint() }
+
+// ObjectTLSInsecureHint says "For an HTTPS server whose certificate this computer does not trust, as a NAS's own."
+// in the language of msgs.
+func (msgs Messages) ObjectTLSInsecureHint() string {
+	return Catalog.Format(msgs.locale, "objectTLSInsecureHint", nil)
+}
+
+// FieldSMBShare says "Share"
+// in the language the app shows.
+func FieldSMBShare() string { return In(i18n.Locale()).FieldSMBShare() }
+
+// FieldSMBShare says "Share"
+// in the language of msgs.
+func (msgs Messages) FieldSMBShare() string {
+	return Catalog.Format(msgs.locale, "fieldSMBShare", nil)
+}
+
+// FieldNFSExport says "Export path"
+// in the language the app shows.
+func FieldNFSExport() string { return In(i18n.Locale()).FieldNFSExport() }
+
+// FieldNFSExport says "Export path"
+// in the language of msgs.
+func (msgs Messages) FieldNFSExport() string {
+	return Catalog.Format(msgs.locale, "fieldNFSExport", nil)
+}
+
 // FieldLocalPath says "Directory"
 // in the language the app shows.
 func FieldLocalPath() string { return In(i18n.Locale()).FieldLocalPath() }
@@ -7772,6 +7822,26 @@ func ErrObjectBucketRequired() string { return In(i18n.Locale()).ErrObjectBucket
 // in the language of msgs.
 func (msgs Messages) ErrObjectBucketRequired() string {
 	return Catalog.Format(msgs.locale, "errObjectBucketRequired", nil)
+}
+
+// ErrSMBShareRequired says "The share is required"
+// in the language the app shows.
+func ErrSMBShareRequired() string { return In(i18n.Locale()).ErrSMBShareRequired() }
+
+// ErrSMBShareRequired says "The share is required"
+// in the language of msgs.
+func (msgs Messages) ErrSMBShareRequired() string {
+	return Catalog.Format(msgs.locale, "errSMBShareRequired", nil)
+}
+
+// ErrNFSExportRequired says "The export path is required"
+// in the language the app shows.
+func ErrNFSExportRequired() string { return In(i18n.Locale()).ErrNFSExportRequired() }
+
+// ErrNFSExportRequired says "The export path is required"
+// in the language of msgs.
+func (msgs Messages) ErrNFSExportRequired() string {
+	return Catalog.Format(msgs.locale, "errNFSExportRequired", nil)
 }
 
 // ErrObjectKeyRequired says "The access key is required"

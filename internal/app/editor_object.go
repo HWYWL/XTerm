@@ -22,6 +22,7 @@ const (
 // is, where it is, the credential, and the folder it opens on.
 func (a *App) objectPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
 	p := config.ObjectProviderOf(ed.objectProvider)
+	kind := p.KindOf()
 	ui.Form(c, func() {
 		ui.Fieldset(c, locales.SectionGeneral(), func() {
 			ui.Field(c, locales.FieldName(), func() {
@@ -44,11 +45,52 @@ func (a *App) objectPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 					}
 				}
 			})
-			if p.Local {
+			switch kind {
+			case config.ObjectKindLocal:
 				ui.Field(c, locales.FieldLocalPath(), func() {
 					input(ui.TextInput(c, &ed.localPath).Placeholder(locales.FieldLocalPathHint()).AutoFocus())
 				}).Error(errs[fieldLocalPath])
-			} else {
+			case config.ObjectKindWebDAV:
+				ui.Field(c, locales.FieldEndpoint(), func() {
+					input(ui.TextInput(c, &ed.endpoint).Placeholder("https://example.com/dav").AutoFocus())
+				}).Error(errs[fieldEndpoint])
+				ui.Field(c, locales.FieldStorageUser(), func() {
+					input(ui.TextInput(c, &ed.accessKey))
+				})
+				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
+				ui.Field(c, "", func() {
+					ui.Checkbox(c, &ed.tlsInsecure, locales.ObjectTLSInsecure())
+				}).Description(locales.ObjectTLSInsecureHint())
+				a.rememberField(c, &ed.remember, false)
+			case config.ObjectKindFTP:
+				ui.Field(c, locales.FieldEndpoint(), func() {
+					input(ui.TextInput(c, &ed.endpoint).Placeholder("127.0.0.1:21").AutoFocus())
+				}).Error(errs[fieldEndpoint])
+				ui.Field(c, locales.FieldStorageUser(), func() {
+					input(ui.TextInput(c, &ed.accessKey).Placeholder("anonymous"))
+				})
+				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
+				a.rememberField(c, &ed.remember, false)
+			case config.ObjectKindSMB:
+				ui.Field(c, locales.FieldEndpoint(), func() {
+					input(ui.TextInput(c, &ed.endpoint).Placeholder("127.0.0.1").AutoFocus())
+				}).Error(errs[fieldEndpoint])
+				ui.Field(c, locales.FieldSMBShare(), func() {
+					input(ui.TextInput(c, &ed.bucket).Placeholder("share"))
+				}).Error(errs[fieldBucket])
+				ui.Field(c, locales.FieldStorageUser(), func() {
+					input(ui.TextInput(c, &ed.accessKey).Placeholder(`DOMAIN\user`))
+				})
+				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
+				a.rememberField(c, &ed.remember, false)
+			case config.ObjectKindNFS:
+				ui.Field(c, locales.FieldEndpoint(), func() {
+					input(ui.TextInput(c, &ed.endpoint).Placeholder("127.0.0.1:111").AutoFocus())
+				}).Error(errs[fieldEndpoint])
+				ui.Field(c, locales.FieldNFSExport(), func() {
+					input(ui.TextInput(c, &ed.bucket).Placeholder("/data"))
+				}).Error(errs[fieldBucket])
+			default:
 				ui.Field(c, locales.FieldEndpoint(), func() {
 					input(ui.TextInput(c, &ed.endpoint).Placeholder("s3.amazonaws.com").AutoFocus())
 				}).Error(errs[fieldEndpoint])
@@ -131,23 +173,38 @@ func (ed *connEditor) setObjectProvider(p config.ObjectProvider) {
 }
 
 // objectProblems are what is wrong with the page's fields: where the
-// storage is, the bucket or the directory, and the access key.
+// storage is, and what the app needs to reach it.
 func (ed *connEditor) objectProblems(errs map[editorField]string) {
 	p := config.ObjectProviderOf(ed.objectProvider)
-	if p.Local {
+	switch p.KindOf() {
+	case config.ObjectKindLocal:
 		if strings.TrimSpace(ed.localPath) == "" {
 			errs[fieldLocalPath] = locales.ErrObjectLocalRequired()
 		}
-		return
-	}
-	if strings.TrimSpace(ed.endpoint) == "" {
-		errs[fieldEndpoint] = locales.ErrObjectEndpointRequired()
-	}
-	if strings.TrimSpace(ed.bucket) == "" {
-		errs[fieldBucket] = locales.ErrObjectBucketRequired()
-	}
-	if strings.TrimSpace(ed.accessKey) == "" {
-		errs[fieldAccessKey] = locales.ErrObjectKeyRequired()
+	case config.ObjectKindWebDAV, config.ObjectKindFTP, config.ObjectKindNFS:
+		if strings.TrimSpace(ed.endpoint) == "" {
+			errs[fieldEndpoint] = locales.ErrObjectEndpointRequired()
+		}
+		if p.KindOf() == config.ObjectKindNFS && strings.TrimSpace(ed.bucket) == "" {
+			errs[fieldBucket] = locales.ErrNFSExportRequired()
+		}
+	case config.ObjectKindSMB:
+		if strings.TrimSpace(ed.endpoint) == "" {
+			errs[fieldEndpoint] = locales.ErrObjectEndpointRequired()
+		}
+		if strings.TrimSpace(ed.bucket) == "" {
+			errs[fieldBucket] = locales.ErrSMBShareRequired()
+		}
+	default:
+		if strings.TrimSpace(ed.endpoint) == "" {
+			errs[fieldEndpoint] = locales.ErrObjectEndpointRequired()
+		}
+		if strings.TrimSpace(ed.bucket) == "" {
+			errs[fieldBucket] = locales.ErrObjectBucketRequired()
+		}
+		if strings.TrimSpace(ed.accessKey) == "" {
+			errs[fieldAccessKey] = locales.ErrObjectKeyRequired()
+		}
 	}
 }
 
@@ -155,6 +212,7 @@ func (ed *connEditor) objectProblems(errs map[editorField]string) {
 // and the secret key, which the credential store keeps as any password.
 func (a *App) saveObject(h *config.Host, ed *connEditor) {
 	p := config.ObjectProviderOf(ed.objectProvider)
+	kind := p.KindOf()
 	h.Protocol = config.ProtocolObject
 	h.Redis, h.Serial, h.ADB, h.RDP, h.VNC, h.WSL = nil, nil, nil, nil, nil, nil
 	h.Name, h.Notes = strings.TrimSpace(ed.name), ed.notes
@@ -163,10 +221,13 @@ func (a *App) saveObject(h *config.Host, ed *connEditor) {
 	h.NoMonitor = true
 	h.Redis, h.Proxy, h.Tunnels = nil, nil, nil
 	if h.Name == "" {
-		if p.Local {
+		switch {
+		case kind == config.ObjectKindLocal:
 			h.Name = strings.TrimSpace(ed.localPath)
-		} else {
+		case strings.TrimSpace(ed.bucket) != "":
 			h.Name = strings.TrimSpace(ed.bucket)
+		default:
+			h.Name = strings.TrimSpace(ed.endpoint)
 		}
 	}
 	if h.Object == nil {
@@ -175,15 +236,31 @@ func (a *App) saveObject(h *config.Host, ed *connEditor) {
 	h.Object.Provider = p.ID
 	h.Object.PathStyle = ed.pathStyle && p.S3
 	h.Object.Insecure = strings.HasPrefix(strings.TrimSpace(ed.endpoint), "http://")
-	if p.Local {
+	h.Object.Endpoint, h.Object.Region, h.Object.Bucket, h.Object.AccessKey = "", "", "", ""
+	h.Object.LocalPath = ""
+	switch kind {
+	case config.ObjectKindLocal:
 		h.Object.LocalPath = strings.TrimSpace(ed.localPath)
-		h.Object.Endpoint, h.Object.Bucket, h.Object.AccessKey = "", "", ""
-	} else {
+	case config.ObjectKindWebDAV:
+		h.Object.Endpoint = strings.TrimSpace(ed.endpoint)
+		h.Object.AccessKey = strings.TrimSpace(ed.accessKey)
+	case config.ObjectKindFTP:
+		h.Object.Endpoint = strings.TrimSpace(ed.endpoint)
+		h.Object.AccessKey = strings.TrimSpace(ed.accessKey)
+	case config.ObjectKindSMB:
+		h.Object.Endpoint = strings.TrimSpace(ed.endpoint)
+		h.Object.Bucket = strings.TrimSpace(ed.bucket)
+		h.Object.AccessKey = strings.TrimSpace(ed.accessKey)
+	case config.ObjectKindNFS:
+		h.Object.Endpoint = strings.TrimSpace(ed.endpoint)
+		h.Object.Bucket = strings.TrimSpace(ed.bucket)
+	default:
 		h.Object.Endpoint = strings.TrimSpace(ed.endpoint)
 		h.Object.Region = strings.TrimSpace(ed.region)
 		h.Object.Bucket = strings.TrimSpace(ed.bucket)
 		h.Object.AccessKey = strings.TrimSpace(ed.accessKey)
 	}
+	h.Object.TLSInsecure = kind == config.ObjectKindWebDAV && ed.tlsInsecure
 	h.Object.Root = strings.Trim(strings.TrimSpace(ed.objectRoot), "/")
 	a.keepLogin(h, ed.password, ed.remember, ed.readingSecret)
 }

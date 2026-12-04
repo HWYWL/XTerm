@@ -9,17 +9,18 @@ import (
 // Options are how a storage is opened: the provider's name, where it is,
 // and the credential.
 type Options struct {
-	Provider  string
-	Endpoint  string
-	Region    string
-	Bucket    string
-	AccessKey string
-	SecretKey string
-	Root      string
-	LocalPath string
-	PathStyle bool
-	Insecure  bool
-	Timeout   time.Duration
+	Provider    string
+	Endpoint    string
+	Region      string
+	Bucket      string
+	AccessKey   string
+	SecretKey   string
+	Root        string
+	LocalPath   string
+	TLSInsecure bool
+	PathStyle   bool
+	Insecure    bool
+	Timeout     time.Duration
 }
 
 // Open opens the storage the options describe, from the root the host
@@ -34,6 +35,25 @@ func Open(opts Options) (Store, error) {
 		s, err = NewAzure(AzureConfig{
 			Endpoint: opts.Endpoint, Container: opts.Bucket,
 			AccessKey: opts.SecretKey, Timeout: opts.Timeout,
+		})
+	case "webdav":
+		s, err = NewWebDAV(WebDAVConfig{
+			URL: opts.Endpoint, User: opts.AccessKey, Password: opts.SecretKey,
+			TLSInsecure: opts.TLSInsecure, Timeout: opts.Timeout,
+		})
+	case "ftp":
+		s, err = NewFTP(FTPConfig{
+			Endpoint: opts.Endpoint, User: opts.AccessKey, Password: opts.SecretKey,
+			Timeout: opts.Timeout,
+		})
+	case "smb":
+		s, err = NewSMB(SMBConfig{
+			Endpoint: opts.Endpoint, Share: opts.Bucket, User: opts.AccessKey,
+			Password: opts.SecretKey, Timeout: opts.Timeout,
+		})
+	case "nfs":
+		s, err = NewNFS(NFSConfig{
+			Endpoint: opts.Endpoint, Export: opts.Bucket, Timeout: opts.Timeout,
 		})
 	default:
 		s, err = NewS3(S3Config{
@@ -51,7 +71,7 @@ func Open(opts Options) (Store, error) {
 // ProviderS3 tells whether the provider is reached with the S3 protocol.
 func ProviderS3(provider string) bool {
 	switch strings.ToLower(provider) {
-	case "local", "azure":
+	case "local", "azure", "webdav", "ftp", "smb", "nfs":
 		return false
 	}
 	return true
@@ -78,6 +98,14 @@ func ProviderName(provider string) string {
 		return "MinIO"
 	case "rustfs":
 		return "RustFS"
+	case "webdav":
+		return "WebDAV"
+	case "ftp":
+		return "FTP"
+	case "smb":
+		return "SMB"
+	case "nfs":
+		return "NFS"
 	case "local":
 		return "本地文件系统"
 	}

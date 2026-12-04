@@ -2,11 +2,14 @@ package app
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"finallyshell/internal/config"
+	"finallyshell/internal/record"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -54,10 +57,11 @@ type assetTotals struct {
 
 // assetWindow is everything the window draws, counted at the frame.
 type assetWindow struct {
-	assets int
-	online int
-	failed int
-	closed int
+	assets     int
+	online     int
+	connecting int
+	failed     int
+	closed     int
 
 	never  int
 	recent int
@@ -71,6 +75,10 @@ type assetWindow struct {
 	unavailable int
 
 	assetTotals
+	recordings int
+
+	// protocols is the ring of the ways the assets are reached.
+	protocols []assetSlice
 
 	// heat is the commands a day, the oldest week first, Monday first
 	// within a week.
@@ -83,8 +91,10 @@ func (a *App) assetWindowAt(now time.Time) assetWindow {
 	var st assetWindow
 	today := startOfDay(now)
 	weekStart := startOfWeek(today)
+	protos := map[string]int{}
 	for _, h := range a.hosts.Live() {
 		st.assets++
+		protos[assetProtocolOf(h)]++
 		switch h.Auth {
 		case config.AuthKey:
 			st.authKey++
@@ -93,19 +103,23 @@ func (a *App) assetWindowAt(now time.Time) assetWindow {
 		default:
 			st.authPassword++
 		}
-		switch {
-		case h.LastConnectedAt.IsZero():
+		if h.LastConnectedAt.IsZero() {
 			st.never++
-			st.unavailable++
-		case now.Sub(h.LastConnectedAt) <= 7*24*time.Hour:
+		} else if now.Sub(h.LastConnectedAt) <= 7*24*time.Hour {
 			st.recent++
-			st.available++
-		case now.Sub(h.LastConnectedAt) <= 30*24*time.Hour:
+		}
+		// The health is the last thing known of the host: a connection
+		// that worked, one that failed, or nothing tried yet.
+		switch {
+		case h.LastConnectedAt.IsZero() && h.LastFailedAt.IsZero():
 			st.unknown++
-		default:
+		case h.LastFailedAt.After(h.LastConnectedAt):
 			st.unavailable++
+		default:
+			st.available++
 		}
 	}
+	st.protocols = assetProtocolSlices(protos)
 	for _, s := range a.sessions {
 		if s.Host == nil {
 			continue
@@ -113,6 +127,8 @@ func (a *App) assetWindowAt(now time.Time) assetWindow {
 		switch s.status {
 		case statusConnected:
 			st.online++
+		case statusConnecting:
+			st.connecting++
 		case statusFailed:
 			st.failed++
 		default:
@@ -120,6 +136,7 @@ func (a *App) assetWindowAt(now time.Time) assetWindow {
 		}
 	}
 	st.assetTotals = a.assetTotalsAt(now, a.assetRange)
+	st.recordings = a.assetRecordingCount(now, a.assetRange)
 	st.heat = a.assetHeat(today, weekStart)
 	for _, week := range st.heat {
 		for _, n := range week {
@@ -136,21 +153,7 @@ func (a *App) assetTotalsAt(now time.Time, rng string) assetTotals {
 	if rng == assetRangeRun {
 		return a.assetRun
 	}
-	days := 0
-	switch rng {
-	case assetRange3d:
-		days = 3
-	case assetRange7d:
-		days = 7
-	case assetRange15d:
-		days = 15
-	case assetRange30d:
-		days = 30
-	}
-	from := ""
-	if days > 0 {
-		from = config.DayKey(now.AddDate(0, 0, -(days - 1)))
-	}
+	from := assetRangeFrom(now, rng)
 	var t assetTotals
 	for _, d := range a.assetDays {
 		if from != "" && d.Day < from {
@@ -162,6 +165,143 @@ func (a *App) assetTotalsAt(now time.Time, rng string) assetTotals {
 		t.risk += d.Risk
 	}
 	return t
+}
+
+// assetRangeFrom is the first day a range counts, as a day key; empty for
+// every day kept, and for this run, which the days do not hold.
+func assetRangeFrom(now time.Time, rng string) string {
+	days := 0
+	switch rng {
+	case assetRange3d:
+		days = 3
+	case assetRange7d:
+		days = 7
+	case assetRange15d:
+		days = 15
+	case assetRange30d:
+		days = 30
+	}
+	if days <= 0 {
+		return ""
+	}
+	return config.DayKey(now.AddDate(0, 0, -(days - 1)))
+}
+
+// recCountCache is the transcripts of each day, as the assets window counts
+// them: it is read again every recCountAfter, as the window counts on each
+// frame and walking the folder that often is too much. run is the
+// transcripts this run started.
+type recCountCache struct {
+	at   time.Time
+	days map[string]int
+	run  int
+}
+
+// recCountAfter is how long the transcripts' counts are kept before their
+// folder is read again.
+const recCountAfter = 2 * time.Second
+
+// assetRecordingCount is how many transcripts the range covers: the ones
+// this run started for "run", the files of its days otherwise. A file
+// belongs to the day its folder names, or to the day it was written when
+// the folder is not one.
+func (a *App) assetRecordingCount(now time.Time, rng string) int {
+	if rng == assetRangeRun {
+		return a.assetRecs.run
+	}
+	days := a.recordingDays(now)
+	from := assetRangeFrom(now, rng)
+	today := config.DayKey(now)
+	n := 0
+	for day, count := range days {
+		if day > today || (from != "" && day < from) {
+			continue
+		}
+		n += count
+	}
+	return n
+}
+
+// recordingDays reads the transcripts' folder, by day.
+func (a *App) recordingDays(now time.Time) map[string]int {
+	if a.assetRecs.days != nil && now.Sub(a.assetRecs.at) < recCountAfter {
+		return a.assetRecs.days
+	}
+	days := map[string]int{}
+	_ = filepath.WalkDir(record.Dir(config.Dir()), func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(strings.ToLower(d.Name()), ".log") {
+			return nil
+		}
+		day := filepath.Base(filepath.Dir(path))
+		if _, perr := time.ParseInLocation("2006-01-02", day, now.Location()); perr != nil {
+			info, ierr := d.Info()
+			if ierr != nil {
+				return nil
+			}
+			day = config.DayKey(info.ModTime())
+		}
+		days[day]++
+		return nil
+	})
+	a.assetRecs.at, a.assetRecs.days = now, days
+	return days
+}
+
+// assetProtocols are the ways an asset is reached, as the protocol card
+// names and colors them, in the card's order.
+var assetProtocols = []struct {
+	id    string
+	label func() string
+	color ui.Color
+}{
+	{"ssh", locales.AssetsSsh, assetBlue},
+	{"telnet", locales.ProtocolTelnet, assetCyan},
+	{"serial", locales.ProtocolSerial, assetOrange},
+	{"adb", locales.ProtocolADB, assetGreen},
+	{"rdp", locales.ProtocolRDP, assetPurple},
+	{"vnc", locales.ProtocolVNC, assetPink},
+	{"redis", locales.ProtocolRedis, assetLime},
+	{"database", locales.ProtocolDatabase, assetIndigo},
+	{"object", locales.ProtocolObject, assetTeal},
+	{"wsl", locales.ProtocolWSL, assetYellow},
+}
+
+// assetProtocolOf is the family h belongs to: every database engine is
+// "database", whatever it speaks, and a host with no protocol is SSH.
+func assetProtocolOf(h *config.Host) string {
+	switch {
+	case h.IsDatabase():
+		return "database"
+	case h.IsObject():
+		return "object"
+	case h.IsRedis():
+		return "redis"
+	case h.IsRDP():
+		return "rdp"
+	case h.IsVNC():
+		return "vnc"
+	case h.IsADB():
+		return "adb"
+	case h.IsSerial():
+		return "serial"
+	case h.IsTelnet():
+		return "telnet"
+	case h.IsWSL():
+		return "wsl"
+	}
+	return "ssh"
+}
+
+// assetProtocolSlices is the protocol card's ring: the families that have
+// an asset, in the card's order.
+func assetProtocolSlices(counts map[string]int) []assetSlice {
+	var slices []assetSlice
+	for _, p := range assetProtocols {
+		if n := counts[p.id]; n > 0 {
+			slices = append(slices, assetSlice{n: n, color: p.color, label: p.label()})
+		}
+	}
+	return slices
 }
 
 // assetHeat puts the commands of the days kept on the grid: the last week
@@ -215,11 +355,16 @@ func (a *App) assetAdd(login, fail, cmd, risk int) {
 	_ = config.SaveAssetStats(a.assetDays) // the next frame counts them again
 }
 
-// assetLogin counts a login that worked, or one that did not.
-func (a *App) assetLogin(ok bool) {
+// assetLogin counts a login that worked, or one that did not; a failure is
+// noted on the host too, so the window's health knows the last thing that
+// happened to it.
+func (a *App) assetLogin(h *config.Host, ok bool) {
 	if ok {
 		a.assetAdd(1, 0, 0, 0)
 		return
+	}
+	if h != nil && a.hosts.MarkFailed(h.ID, time.Now()) {
+		a.saveHosts(a.hosts)
 	}
 	a.assetAdd(0, 1, 0, 0)
 }
@@ -312,6 +457,7 @@ func movingKey(key ui.Key) bool {
 func (a *App) resetAssetStats() {
 	a.assetRun = assetTotals{}
 	a.assetDays = nil
+	a.assetRecs = recCountCache{}
 	_ = config.SaveAssetStats(nil)
 }
 
@@ -334,9 +480,16 @@ func (a *App) assetsView(c *ui.Context) {
 	st := a.assetWindowAt(time.Now())
 	ui.Column(c).Fill().Padding(12, 14, 12, 14).Gap(10).Children(func() {
 		a.assetsHeader(c)
-		a.assetCounts(c, st)
-		a.assetCards(c, st)
-		assetHeatCard(c, st)
+		// The cards keep their own heights, and the window scrolls when
+		// they are taller than it: a squeezed card would draw its grid or
+		// its note past its border.
+		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
+			ui.Column(c).FillWidth().Gap(10).Children(func() {
+				a.assetCounts(c, st)
+				a.assetCards(c, st)
+				assetHeatCard(c, st)
+			})
+		})
 	})
 }
 
@@ -372,7 +525,7 @@ func (a *App) assetCounts(c *ui.Context, st assetWindow) {
 	}{
 		{locales.AssetsTotal(), st.assets},
 		{locales.AssetsOnline(), st.online},
-		{locales.AssetsRecordings(), 0},
+		{locales.AssetsRecordings(), st.recordings},
 		{locales.AssetsCommands(), st.cmd},
 		{locales.AssetsLoginOK(), st.login},
 		{locales.AssetsLoginFail(), st.fail},
@@ -404,9 +557,7 @@ type assetSlice struct {
 // the sessions, then the risky commands, the logins and the scale.
 func (a *App) assetCards(c *ui.Context, st assetWindow) {
 	ui.Row(c).Gap(8).Children(func() {
-		assetRing(c, locales.AssetsProtocols(), []assetSlice{
-			{n: st.assets, color: assetPurple, label: locales.AssetsSsh()},
-		})
+		assetRing(c, locales.AssetsProtocols(), st.protocols)
 		assetBarCard(c, locales.AssetsHealth(), []assetBar{
 			{label: locales.AssetsAvailable(), n: st.available, color: assetGreen},
 			{label: locales.AssetsUnavailable(), n: st.unavailable, color: assetRed},
@@ -414,6 +565,7 @@ func (a *App) assetCards(c *ui.Context, st assetWindow) {
 		})
 		assetRing(c, locales.AssetsSessions(), []assetSlice{
 			{n: st.online, color: assetGreen, label: locales.AssetsOnline()},
+			{n: st.connecting, color: assetOrange, label: locales.StatusConnecting()},
 			{n: st.closed, color: assetBlue, label: locales.AssetsOffline()},
 			{n: st.failed, color: assetRed, label: locales.StatusFailed()},
 		})
@@ -429,7 +581,7 @@ func (a *App) assetCards(c *ui.Context, st assetWindow) {
 		})
 		assetBarCard(c, locales.AssetsScale(), []assetBar{
 			{label: locales.AssetsCommands(), n: st.cmd, color: assetOrange},
-			{label: locales.AssetsRecordings(), n: 0, color: assetPurple},
+			{label: locales.AssetsRecordings(), n: st.recordings, color: assetPurple},
 			{label: locales.AssetsOnline(), n: st.online, color: assetCyan},
 			{label: locales.AssetsTotal(), n: st.assets, color: assetBlue},
 		})
@@ -459,20 +611,37 @@ func assetRing(c *ui.Context, title string, slices []assetSlice) {
 					drawRing(p, r, slices, total)
 				}
 			})
-			ui.Column(c).Gap(4).Grow(1).MinWidth(0).Children(func() {
-				if total == 0 {
-					ui.Text(c, locales.AssetsEmpty()).FontSize(11).TextColor(theme.TextMuted)
-					return
-				}
-				for _, s := range slices {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Box(c).Size(8, 8).Radius(4).Background(s.color).Shrink(0)
-						ui.Text(c, s.label).FontSize(11).SingleLine().MinWidth(0).Grow(1)
-						ui.Text(c, strconv.Itoa(s.n)).FontSize(11).TextColor(theme.TextMuted)
+			if total == 0 {
+				ui.Text(c, locales.AssetsEmpty()).FontSize(11).TextColor(theme.TextMuted)
+				return
+			}
+			// A long legend is split in two columns, so the card keeps
+			// about the ring's height instead of growing with it.
+			perCol := len(slices)
+			if perCol > 6 {
+				perCol = (perCol + 1) / 2
+			}
+			ui.Row(c).Gap(8).Grow(1).MinWidth(0).AlignItems(ui.Start).Children(func() {
+				for start := 0; start < len(slices); start += perCol {
+					group := slices[start:min(start+perCol, len(slices))]
+					ui.Column(c).Gap(4).Basis(0).Grow(1).MinWidth(0).Children(func() {
+						for _, s := range group {
+							assetLegendRow(c, s)
+						}
 					})
 				}
 			})
 		})
+	})
+}
+
+// assetLegendRow is a slice's line of the legend: its color, its name and
+// its count.
+func assetLegendRow(c *ui.Context, s assetSlice) {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).Size(8, 8).Radius(4).Background(s.color).Shrink(0)
+		ui.Text(c, s.label).FontSize(11).SingleLine().MinWidth(0).Grow(1).Tooltip(s.label)
+		ui.Text(c, strconv.Itoa(s.n)).FontSize(11).TextColor(theme.TextMuted)
 	})
 }
 
@@ -523,6 +692,11 @@ var (
 	assetPurple = ui.RGBA(163, 113, 247, 1)
 	assetCyan   = ui.RGBA(57, 197, 207, 1)
 	assetOrange = ui.RGBA(250, 173, 20, 1)
+	assetPink   = ui.RGBA(236, 72, 153, 1)
+	assetLime   = ui.RGBA(132, 204, 22, 1)
+	assetIndigo = ui.RGBA(99, 102, 241, 1)
+	assetTeal   = ui.RGBA(20, 184, 166, 1)
+	assetYellow = ui.RGBA(234, 179, 8, 1)
 	assetTrack  = ui.RGBA(128, 128, 128, 0.25)
 )
 
@@ -554,18 +728,17 @@ func drawRing(p *ui.Painter, r ui.Rect, slices []assetSlice, total int) {
 
 // assetHeatCard is the activity card: a column a week, the last one this
 // week, a row a day from Monday, a cell darker with more commands that day.
-// The cells take the width of the card, taller with it up to the square they
-// are at most.
+// The cells fill the card's width and the grid's own height, so the grid
+// stays inside the card whatever the window's size.
 func assetHeatCard(c *ui.Context, st assetWindow) {
 	assetCardFrame(c, locales.AssetsActivity()).Children(func() {
-		ui.Box(c).FillWidth().Grow(1).MinHeight(96).Draw(func(p *ui.Painter, r ui.Rect) {
-			w, h := r.W/assetsWeeks, min(r.H/7, r.W/assetsWeeks) // square at most
-			oy := r.Y + (r.H-h*7)/2
+		ui.Box(c).FillWidth().Height(132).Draw(func(p *ui.Painter, r ui.Rect) {
+			w, h := r.W/assetsWeeks, r.H/7
 			for col := 0; col < assetsWeeks; col++ {
 				for row := 0; row < 7; row++ {
 					p.Fill(ui.Rect{
 						X: r.X + float32(col)*w + 0.5,
-						Y: oy + float32(row)*h + 0.5,
+						Y: r.Y + float32(row)*h + 0.5,
 						W: w - 1,
 						H: h - 1,
 					}, assetHeatColor(st.heat[col][row], st.heatMax), 1.5)

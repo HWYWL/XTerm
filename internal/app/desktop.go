@@ -518,7 +518,7 @@ func (a *App) connectDesktop(s *Session) {
 			a.post(func() {
 				if ctx.Err() == nil {
 					s.status, s.err = statusFailed, err
-					a.assetLogin(false)
+					a.assetLogin(s.Host, false)
 				}
 			})
 			return
@@ -539,7 +539,7 @@ func (a *App) connectDesktop(s *Session) {
 			s.status, s.err = statusConnected, nil
 			a.loggedIn(h)
 			a.noteConnected(h)
-			a.assetLogin(true)
+			a.assetLogin(s.Host, true)
 			a.setLeftPage(leftSystem)
 			a.desktopLoop(s, d, ctx)
 		})
@@ -577,7 +577,7 @@ func (a *App) desktopLoop(s *Session, d *desktopState, ctx context.Context) {
 						return
 					}
 					s.status, s.err = statusFailed, err
-					a.assetLogin(false)
+					a.assetLogin(s.Host, false)
 				})
 				return
 			case <-changed:

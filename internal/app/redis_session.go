@@ -72,7 +72,7 @@ func (a *App) connectRedis(s *Session, secret string) {
 				return
 			}
 			s.status, s.err = statusFailed, err
-			a.assetLogin(false)
+			a.assetLogin(s.Host, false)
 		})
 	}
 	go func() {
@@ -151,7 +151,7 @@ func (a *App) connectRedis(s *Session, secret string) {
 			}
 			s.panes.refocus = true
 			s.status, s.err = statusConnected, nil
-			a.assetLogin(true)
+			a.assetLogin(s.Host, true)
 			a.noteConnected(s.Host)
 			// Its server's page is what one wants next, as for an SSH one.
 			a.showMonitorOfConnection()

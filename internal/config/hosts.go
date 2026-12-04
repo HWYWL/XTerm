@@ -91,6 +91,10 @@ type Host struct {
 	// LastConnectedAt is when a session to the host last connected; zero
 	// for never, or since the recent list was cleared.
 	LastConnectedAt time.Time `json:"lastConnectedAt,omitzero"`
+	// LastFailedAt is when a session to the host last failed to connect;
+	// zero for never. The assets window tells a host's health from it and
+	// LastConnectedAt: the later of the two is the last thing known.
+	LastFailedAt time.Time `json:"lastFailedAt,omitzero"`
 	// DeletedAt is when the host was moved to the deleted hosts; zero for
 	// a host that is not deleted.
 	DeletedAt time.Time `json:"deletedAt,omitzero"`
@@ -593,12 +597,22 @@ func (s *Store) Recent(n int) []*Host {
 	return hosts
 }
 
-// MarkConnected notes that the host with the ID connected at t. It
+// MarkConnected sets when a session to the host last connected, and
 // reports whether there is such a host.
 func (s *Store) MarkConnected(id string, t time.Time) bool {
 	h := s.Host(id)
 	if h != nil {
 		h.LastConnectedAt = t
+	}
+	return h != nil
+}
+
+// MarkFailed sets when a session to the host last failed to connect, and
+// reports whether there is such a host.
+func (s *Store) MarkFailed(id string, t time.Time) bool {
+	h := s.Host(id)
+	if h != nil {
+		h.LastFailedAt = t
 	}
 	return h != nil
 }

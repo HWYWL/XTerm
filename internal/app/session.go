@@ -272,7 +272,7 @@ func (a *App) connect(s *Session, secret string) {
 	opts, err := a.dialOptions(s.Host, secret, func(q *sshx.HostKeyQuestion) { a.post(func() { s.hostKeyQ = q }) })
 	if err != nil {
 		s.status, s.err = statusFailed, err
-		a.assetLogin(false)
+		a.assetLogin(s.Host, false)
 		return
 	}
 	// On the host's connection and each jump host's, as long as each is
@@ -292,7 +292,7 @@ func (a *App) connect(s *Session, secret string) {
 		a.post(func() {
 			s.status, s.err = statusFailed, err
 			if ctx.Err() == nil {
-				a.assetLogin(false)
+				a.assetLogin(s.Host, false)
 				a.loginFailed(s, err)
 			}
 		})
@@ -371,7 +371,7 @@ func (a *App) connect(s *Session, secret string) {
 				a.notify(paneError(refused))
 			}
 			s.status, s.err = statusConnected, nil
-			a.assetLogin(true)
+			a.assetLogin(s.Host, true)
 			a.noteConnected(s.Host)
 			a.autoRecord(s)
 			a.showMonitorOfConnection()

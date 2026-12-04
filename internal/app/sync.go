@@ -301,7 +301,9 @@ func (a *App) localPayload() *cloudsync.Payload {
 	}
 	for _, h := range a.hosts.Hosts {
 		c := h.Clone()
+		// The times of this computer's own attempts stay here.
 		c.LastConnectedAt = time.Time{}
+		c.LastFailedAt = time.Time{}
 		if b, err := json.Marshal(c); err == nil {
 			p.Hosts = append(p.Hosts, b)
 		}
@@ -515,8 +517,9 @@ func (a *App) syncDone(res *cloudsync.Result, err error, run syncRun) {
 }
 
 // applyPayload makes this device's folders, hosts and synced settings
-// those of p. Hosts keep the time they last connected here, and their
-// Host values, which sessions point at. hosts.json is copied first.
+// those of p. Hosts keep the times they last connected and last failed
+// here, and their Host values, which sessions point at. hosts.json is
+// copied first.
 func (a *App) applyPayload(p *cloudsync.Payload, beforeNotes map[string]string) {
 	local := a.localPayload()
 	if !sameList(local.Folders, p.Folders) || !sameList(local.Hosts, p.Hosts) {
@@ -538,6 +541,7 @@ func (a *App) applyPayload(p *cloudsync.Payload, beforeNotes map[string]string) 
 			kept[h.ID] = true
 			if old := a.hosts.Host(h.ID); old != nil {
 				h.LastConnectedAt = old.LastConnectedAt
+				h.LastFailedAt = old.LastFailedAt
 				*old = *h
 				h = old
 			}

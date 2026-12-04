@@ -247,10 +247,12 @@ type App struct {
 	notes notesState
 
 	// The assets window's counts (assets.go): this run's, the days kept in
-	// asset_stats.json, and the range the window shows.
+	// asset_stats.json, and the range the window shows; the transcripts
+	// counted for it, which it reads in again now and then.
 	assetRun   assetTotals
 	assetDays  []config.AssetDay
 	assetRange string
+	assetRecs  recCountCache
 
 	// The plugin center (plugins.go): which plugins are on or pinned, and
 	// the category its window shows; the host keys and danger rules windows'

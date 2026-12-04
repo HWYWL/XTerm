@@ -250,7 +250,7 @@ func (a *App) connectDirect(s *Session) {
 				return
 			}
 			s.status, s.err = statusFailed, err
-			a.assetLogin(false)
+			a.assetLogin(s.Host, false)
 		})
 	}
 	go func() {
@@ -301,7 +301,7 @@ func (a *App) connectDirect(s *Session) {
 			}
 			s.panes.refocus = true
 			s.status, s.err = statusConnected, nil
-			a.assetLogin(true)
+			a.assetLogin(s.Host, true)
 			a.noteConnected(s.Host)
 			a.autoRecord(s)
 			// The System page is what a port or a Telnet server has to

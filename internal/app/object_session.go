@@ -124,7 +124,7 @@ func (a *App) connectObject(s *Session, secret string) {
 			}
 			if err != nil {
 				s.status, s.err = statusFailed, err
-				a.assetLogin(false)
+				a.assetLogin(s.Host, false)
 				return
 			}
 			s.object = store
@@ -132,7 +132,7 @@ func (a *App) connectObject(s *Session, secret string) {
 			s.objects.cwd, s.objects.pathEdit, s.objects.entries = store.Home(), objectPath(store.Home()), entries
 			s.objects.sortEntries()
 			s.status, s.err = statusConnected, nil
-			a.assetLogin(true)
+			a.assetLogin(s.Host, true)
 			a.noteConnected(s.Host)
 			// Its storage's page is what one wants next, as an SSH tab's
 			// server page is.

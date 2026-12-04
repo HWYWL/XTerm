@@ -80,6 +80,10 @@ func (a *App) startRecording(s *Session) bool {
 		return false
 	}
 	a.records.bySession[s.ID] = rec
+	// The assets window counts the transcripts this run started, and reads
+	// their folder again for the ranges of the days.
+	a.assetRecs.run++
+	a.assetRecs.days = nil
 	a.notify(locales.RecordStarted(filepath.Base(path)))
 	return true
 }
@@ -92,6 +96,7 @@ func (a *App) stopRecording(s *Session, reason string) {
 	}
 	delete(a.records.bySession, s.ID)
 	rec.Stop(reason)
+	a.assetRecs.days = nil
 	a.notify(locales.RecordSaved(filepath.Base(rec.Path())))
 }
 
@@ -262,6 +267,7 @@ func (a *App) recFilesView(c *ui.Context) {
 									f.msg = describeError(err)
 								} else {
 									f.msg = locales.RecordDeleted()
+									a.assetRecs.days = nil
 									a.scanRecFiles()
 								}
 							}

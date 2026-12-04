@@ -1,10 +1,13 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"finallyshell/internal/config"
+	"finallyshell/internal/record"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/ui"
@@ -26,12 +29,16 @@ func TestAssetStats(t *testing.T) {
 	add("agent", config.AuthAgent, now.AddDate(0, 0, -8))
 	add("old", config.AuthKey, now.AddDate(0, 0, -200))
 	add("never", config.AuthPassword, time.Time{})
+	// One that connected a while back, and failed since.
+	down := add("down", config.AuthPassword, now.AddDate(0, 0, -10))
+	down.LastFailedAt = now.Add(-time.Hour)
 
-	// Two sessions in use, one failed, one closed, and two rows with no
-	// host: a new tab and a local terminal.
+	// Two sessions in use, one connecting, one failed, one closed, and two
+	// rows with no host: a new tab and a local terminal.
 	a.sessions = []*Session{
 		{Host: key, status: statusConnected},
 		{Host: key, status: statusConnected},
+		{Host: key, status: statusConnecting},
 		{Host: key, status: statusFailed},
 		{Host: key, status: statusClosed},
 		{status: statusConnected},
@@ -46,16 +53,22 @@ func TestAssetStats(t *testing.T) {
 	}
 
 	st := a.assetWindowAt(now)
-	if st.assets != 5 || st.online != 2 || st.failed != 1 || st.closed != 1 {
+	if st.assets != 6 || st.online != 2 || st.connecting != 1 || st.failed != 1 || st.closed != 1 {
 		t.Errorf("counts %+v", st)
 	}
 	if st.recent != 2 || st.never != 1 {
 		t.Errorf("recent %d never %d", st.recent, st.never)
 	}
-	if st.authPassword != 2 || st.authKey != 2 || st.authAgent != 1 {
+	if st.authPassword != 3 || st.authKey != 2 || st.authAgent != 1 {
 		t.Errorf("auth %d %d %d", st.authPassword, st.authKey, st.authAgent)
 	}
-	if st.available != 2 || st.unknown != 1 || st.unavailable != 2 {
+	// Every host is SSH here: the ring has that one family.
+	if len(st.protocols) != 1 || st.protocols[0].n != 6 || st.protocols[0].label != locales.AssetsSsh() {
+		t.Errorf("protocols %+v", st.protocols)
+	}
+	// The last thing known of each host: four connected, one failed since,
+	// and one never tried.
+	if st.available != 4 || st.unknown != 1 || st.unavailable != 1 {
 		t.Errorf("health %d %d %d", st.available, st.unknown, st.unavailable)
 	}
 	// This week's column is the last: Tuesday and Monday there, the week
@@ -164,5 +177,88 @@ func TestAssetsWindow(t *testing.T) {
 	w.Key(0, ui.KeyEscape)
 	if a.windowOpen(WindowAssets) {
 		t.Error("Escape left the window open")
+	}
+}
+
+// The protocol card counts each family of assets: every database engine
+// under "database", the storages under "object", and a host with no
+// protocol under SSH.
+func TestAssetProtocols(t *testing.T) {
+	a, _ := testApp(t)
+	for i, p := range []string{
+		"", config.ProtocolTelnet, config.ProtocolSerial, config.ProtocolADB,
+		config.ProtocolRDP, config.ProtocolVNC, config.ProtocolRedis,
+		config.ProtocolMySQL, config.ProtocolPostgres, config.ProtocolObject,
+		config.ProtocolWSL, "",
+	} {
+		a.hosts.Add(&config.Host{ID: config.NewHostID(), Name: "h", Addr: "10.0.0.1", Protocol: p, CreatedAt: time.Unix(int64(i), 0)})
+	}
+	st := a.assetWindowAt(time.Now())
+	want := []struct {
+		label string
+		n     int
+	}{
+		{locales.AssetsSsh(), 2},
+		{locales.ProtocolTelnet(), 1},
+		{locales.ProtocolSerial(), 1},
+		{locales.ProtocolADB(), 1},
+		{locales.ProtocolRDP(), 1},
+		{locales.ProtocolVNC(), 1},
+		{locales.ProtocolRedis(), 1},
+		{locales.ProtocolDatabase(), 2},
+		{locales.ProtocolObject(), 1},
+		{locales.ProtocolWSL(), 1},
+	}
+	if len(st.protocols) != len(want) {
+		t.Fatalf("the ring has %d slices: %+v", len(st.protocols), st.protocols)
+	}
+	for i, w := range want {
+		if st.protocols[i].label != w.label || st.protocols[i].n != w.n {
+			t.Errorf("slice %d is %+v, want %q %d", i, st.protocols[i], w.label, w.n)
+		}
+	}
+}
+
+// The recordings count is the transcripts of the range: the dated folders
+// of the days for a range, and the ones this run started for "this run".
+// A file outside a dated folder counts by when it was written.
+func TestAssetRecordings(t *testing.T) {
+	a, _ := testApp(t)
+	now := time.Now()
+	root := record.Dir(config.Dir())
+	write := func(rel string, mod time.Time) {
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join("web-1", config.DayKey(now), "10-00-00.log"), now)
+	write(filepath.Join("web-1", config.DayKey(now.AddDate(0, 0, -2)), "10-00-00.log"), now)
+	write(filepath.Join("web-1", config.DayKey(now.AddDate(0, 0, -40)), "10-00-00.log"), now)
+	write(filepath.Join("web-2", config.DayKey(now.AddDate(0, 0, 1)), "10-00-00.log"), now) // tomorrow: not counted
+	write("loose.log", now.AddDate(0, 0, -40))
+	write(filepath.Join("web-2", config.DayKey(now), "notes.txt"), now) // not a transcript
+
+	if got := a.assetRecordingCount(now, assetRange3d); got != 2 {
+		t.Errorf("3 days: %d transcripts", got)
+	}
+	if got := a.assetRecordingCount(now, assetRange30d); got != 2 {
+		t.Errorf("30 days: %d transcripts", got)
+	}
+	if got := a.assetRecordingCount(now, assetRangeAll); got != 4 {
+		t.Errorf("all: %d transcripts", got)
+	}
+	if got := a.assetRecordingCount(now, assetRangeRun); got != 0 {
+		t.Errorf("this run: %d transcripts", got)
+	}
+	a.assetRecs.run = 3
+	if got := a.assetRecordingCount(now, assetRangeRun); got != 3 {
+		t.Errorf("this run is recorded: %d transcripts", got)
 	}
 }

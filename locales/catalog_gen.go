@@ -4788,6 +4788,36 @@ func (msgs Messages) ProtocolSerial() string {
 	return Catalog.Format(msgs.locale, "protocolSerial", nil)
 }
 
+// ProtocolTelnet says "Telnet"
+// in the language the app shows.
+func ProtocolTelnet() string { return In(i18n.Locale()).ProtocolTelnet() }
+
+// ProtocolTelnet says "Telnet"
+// in the language of msgs.
+func (msgs Messages) ProtocolTelnet() string {
+	return Catalog.Format(msgs.locale, "protocolTelnet", nil)
+}
+
+// ProtocolADB says "ADB"
+// in the language the app shows.
+func ProtocolADB() string { return In(i18n.Locale()).ProtocolADB() }
+
+// ProtocolADB says "ADB"
+// in the language of msgs.
+func (msgs Messages) ProtocolADB() string {
+	return Catalog.Format(msgs.locale, "protocolADB", nil)
+}
+
+// ProtocolWSL says "WSL"
+// in the language the app shows.
+func ProtocolWSL() string { return In(i18n.Locale()).ProtocolWSL() }
+
+// ProtocolWSL says "WSL"
+// in the language of msgs.
+func (msgs Messages) ProtocolWSL() string {
+	return Catalog.Format(msgs.locale, "protocolWSL", nil)
+}
+
 // ProtocolUnsupported says "This protocol is not supported yet"
 // in the language the app shows.
 func ProtocolUnsupported() string { return In(i18n.Locale()).ProtocolUnsupported() }

@@ -9,6 +9,20 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.5
+
+### English
+
+- A canceled, broken or failed transfer keeps the part it copied: Retry goes on from the breakpoint and skips the files that finished, and only a file whose source changed, or whose part at the destination no longer matches, is copied again from the start.
+- A host can forward this computer's SSH agent to the server (ssh -A), so the programs there, git and ssh among them, sign with the keys in the agent. The editor's Advanced group has the switch; a server that refuses it, or a computer without an agent, is reported and the session goes on.
+- The file panel's menu copies files and folders to another connected session's folder: the data goes from one server to the other through this computer, with the transfer queue's progress, cancel and retry, a question before replacing what is there, and no local copy at either end.
+
+### 简体中文
+
+- 取消、断线或出错的传输会保留已传的部分：“重试”从断点继续，传完的文件跳过；只有源文件变了、或者目标位置剩下的部分对不上时，这个文件才从头传。
+- 主机可以转发本机的 SSH Agent（`ssh -A`）：服务器上的 `git`、`ssh` 等程序用 agent 里的密钥签名。连接编辑器的“高级”里有开关；服务器拒绝或本机没有 agent 时提示原因，会话照常继续。
+- 文件面板的右键菜单可以把文件或文件夹复制到另一个已连接的会话：数据从源服务器经本机到目标服务器，有进度、取消和重试，目标有同名项目时先询问，两边都不留临时文件。
+
 ## 0.7.4
 
 ### English

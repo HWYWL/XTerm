@@ -190,6 +190,7 @@ func fullHost() *Host {
 		Auth: AuthKey, KeyPath: "~/.ssh/id_ed25519",
 		Folder: "f2", Notes: "主库\nsecond line", System: "ubuntu",
 		NoMonitor:       true,
+		ForwardAgent:    true,
 		LastConnectedAt: time.Date(2026, 11, 7, 9, 30, 15, 123456789, time.UTC),
 		LastFailedAt:    time.Date(2026, 11, 8, 9, 30, 15, 123456789, time.UTC),
 		DeletedAt:       time.Date(2026, 11, 8, 1, 2, 3, 0, time.UTC),

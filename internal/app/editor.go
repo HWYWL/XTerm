@@ -134,6 +134,7 @@ type connEditor struct {
 	keyPath, passphrase     string
 	remember                bool // in the system's credential store
 	monitor                 bool
+	forwardAgent            bool // ssh -A: the server's programs use the agent here
 
 	termType  string
 	backspace config.BackspaceKey
@@ -356,6 +357,7 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 				ed.password = a.passwords[h.ID]
 			}
 			ed.monitor = h.MonitorEnabled()
+			ed.forwardAgent = h.ForwardAgent
 		}
 		ed.termType, ed.backspace, ed.delete, ed.encoding = h.TermType, h.Backspace, h.Delete, h.Encoding
 	}
@@ -550,6 +552,7 @@ func (a *App) saveEditor() {
 		}
 		a.keepLogin(h, secret, ed.remember, ed.readingSecret)
 		h.NoMonitor = !ed.monitor
+		h.ForwardAgent = ed.forwardAgent
 		h.TermType, h.Backspace, h.Delete, h.Encoding = strings.TrimSpace(ed.termType), ed.backspace, ed.delete, ed.encoding
 		if h.TermType == config.DefaultTermType {
 			h.TermType = ""
@@ -921,6 +924,9 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 			ui.Field(c, "", func() {
 				ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
 			}).Description(locales.MonitorChannelHint())
+			ui.Field(c, "", func() {
+				ui.Checkbox(c, &ed.forwardAgent, locales.FieldForwardAgent())
+			}).Description(locales.FieldForwardAgentHint())
 		})
 	})
 }

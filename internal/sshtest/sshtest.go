@@ -46,6 +46,7 @@ type Server struct {
 	wg       sync.WaitGroup
 
 	keepAlives atomic.Int64 // keepalive@openssh.com requests received
+	agentReqs  atomic.Int64 // auth-agent-req@openssh.com requests received
 	logins     atomic.Int64 // passwords taken
 	// keys are the public keys it logs in with, by their wire form, and
 	// keyLogins the SHA256 fingerprints of those logged in with, in
@@ -170,6 +171,31 @@ func (s *Server) DropConnections() {
 // KeepAlives is how many keepalive@openssh.com requests the server has
 // received, from every client.
 func (s *Server) KeepAlives() int { return int(s.keepAlives.Load()) }
+
+// AgentRequests is how many connections asked to forward the SSH agent.
+func (s *Server) AgentRequests() int { return int(s.agentReqs.Load()) }
+
+// OpenAgentChannel opens, on the connection the test made, the channel a
+// server opens for a program that wants the forwarded agent: what is sent
+// to it goes to the client's agent, and its answer back.
+func (s *Server) OpenAgentChannel(t testing.TB) (ssh.Channel, error) {
+	t.Helper()
+	s.mu.Lock()
+	var sconn *ssh.ServerConn
+	for c := range s.conns {
+		sconn = c
+	}
+	s.mu.Unlock()
+	if sconn == nil {
+		return nil, errors.New("no connection to open the agent's channel on")
+	}
+	ch, reqs, err := sconn.OpenChannel("auth-agent@openssh.com", nil)
+	if err != nil {
+		return nil, err
+	}
+	go ssh.DiscardRequests(reqs)
+	return ch, nil
+}
 
 // StopAnswering leaves the keepalives that come from now on without an
 // answer, as a server that hangs, or a network that lost the way back,
@@ -515,6 +541,9 @@ func (s *Server) global(sconn *ssh.ServerConn, r *ssh.Request) {
 			ln.Close()
 		}
 		r.Reply(ln != nil, nil)
+	case "auth-agent-req@openssh.com":
+		s.agentReqs.Add(1)
+		r.Reply(true, nil)
 	case "keepalive@openssh.com":
 		s.keepAlives.Add(1)
 		if !s.silent.Load() {

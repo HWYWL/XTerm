@@ -12,6 +12,7 @@ import (
 	"finallyshell/internal/sshtest"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
 )
 
 // agentHost is a host of srv that logs in with an agent.
@@ -200,5 +201,33 @@ func TestListAgentKeys(t *testing.T) {
 	var ae *AgentError
 	if !errors.As(err, &ae) || !strings.HasSuffix(ae.Addr, "no-such-agent.sock") {
 		t.Errorf("no agent: %v", err)
+	}
+}
+
+// ForwardAgent serves the channels a server opens for its programs from
+// the agent here: listing keys through one of them shows the agent's keys.
+func TestForwardAgent(t *testing.T) {
+	srv, ag := sshtest.Start(t), sshtest.StartAgent(t)
+	srv.AcceptKey(ag.AddKey(t, "forwarded"))
+	client, err := Dial(agentHost(srv), agentOptions(t, ag.Addr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	if err := ForwardAgent(client, ag.Addr); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the server's agent request", func() bool { return srv.AgentRequests() == 1 })
+	ch, err := srv.OpenAgentChannel(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ch.Close()
+	keys, err := agent.NewClient(ch).List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 1 || keys[0].Comment != "forwarded" {
+		t.Errorf("the forwarded agent has %v", keys)
 	}
 }

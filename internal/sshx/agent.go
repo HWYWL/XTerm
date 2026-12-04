@@ -227,3 +227,59 @@ func (l *agentLogin) refused(err error) error {
 	}
 	return &AgentError{Addr: l.addr, Err: ErrAgentRefused}
 }
+
+// ErrAgentForward is a server that would not forward the agent.
+var ErrAgentForward = errors.New("the server refused the SSH agent's forwarding")
+
+// ForwardAgent asks the server to let the programs it runs use the SSH
+// agent at setting, as ssh -A does, and serves the channels it opens for
+// them until c closes: what a program sends to the agent goes to the
+// agent here, and its answer back.
+func ForwardAgent(c *ssh.Client, setting string) error {
+	addr := AgentAddr(setting)
+	if addr == "" {
+		return &AgentError{Err: ErrNoAgentAddr}
+	}
+	chans := c.HandleChannelOpen("auth-agent@openssh.com")
+	ok, _, err := c.SendRequest("auth-agent-req@openssh.com", true, nil)
+	if err != nil {
+		return &AgentError{Addr: addr, Err: err}
+	}
+	if !ok {
+		return &AgentError{Addr: addr, Err: ErrAgentForward}
+	}
+	go func() {
+		for nc := range chans {
+			go serveAgentChannel(nc, ExpandHome(addr))
+		}
+	}()
+	return nil
+}
+
+// serveAgentChannel is one channel the server opened for a program's
+// agent: it is bridged to the agent at addr. Either side ending closes
+// both.
+func serveAgentChannel(nc ssh.NewChannel, addr string) {
+	ch, reqs, err := nc.Accept()
+	if err != nil {
+		return
+	}
+	go ssh.DiscardRequests(reqs)
+	conn, err := openAgent(addr)
+	if err != nil {
+		ch.Close()
+		return
+	}
+	defer conn.Close()
+	defer ch.Close()
+	done := make(chan struct{}, 2)
+	go func() {
+		io.Copy(ch, conn)
+		done <- struct{}{}
+	}()
+	go func() {
+		io.Copy(conn, ch)
+		done <- struct{}{}
+	}()
+	<-done
+}

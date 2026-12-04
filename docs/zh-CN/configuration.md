@@ -167,12 +167,14 @@ VNC 的桌面没有大小字段，画面由服务器决定：
 - `createdAt` 是添加时间，快速连接按它排没连接过的主机。以前的版本保存的主机没有这个字段。
 - `lastConnectedAt` 是上次连接的时间，供快速连接的“最近连接”列表使用；资产的健康状态也看它。
 - `lastFailedAt` 是上次连接失败的时间，资产的健康状态用它判断“不可用”：比 `lastConnectedAt` 晚就是最近一次尝试失败了。没有失败过的主机没有这个字段。
+- `forwardAgent` 是 `true` 时转发本机的 SSH Agent（`ssh -A`）：连上以后，服务器上的程序可以用本机 agent 里的密钥签名。没有这个字段就是不转发。
 
 空值的字段不写出来。没有某个字段时：
 
 | 字段 | 没有时 | 有时 |
 |---|---|---|
 | `noMonitor` | 开启服务器监控。 | `true`：不监控，也不开额外的 exec 通道。 |
+| `forwardAgent` | 不转发 SSH Agent。 | `true`：连上后请求服务器转发本机 SSH Agent（`ssh -A`）。 |
 | `monitorIfaces` | 网速曲线显示流量最大的网卡。 | 网卡名列表，比如 `["eth0", "wg0"]`：曲线显示它们的合计。服务器上没有的名字跳过，一个都不剩时显示流量最大的网卡。 |
 | `termType` | `xterm-256color` | 发给服务器的 `TERM`。 |
 | `backspace` | 跟随全局设置（`termBackspace`）。 | `del`：退格键发送 `^?`；`ctrl-h`：发送 `^H`。 |

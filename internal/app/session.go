@@ -306,6 +306,15 @@ func (a *App) connect(s *Session, secret string) {
 			fail(err)
 			return
 		}
+		// ssh -A: the server's programs get this computer's agent over the
+		// session's connection. A server that refuses it, or no agent at
+		// all, is said, and the session goes on without.
+		if h.ForwardAgent {
+			if ferr := sshx.ForwardAgent(client, opts.Agent); ferr != nil {
+				msg := ferr
+				a.post(func() { a.notify(locales.AgentForwardFailed(describeError(msg))) })
+			}
+		}
 		a.post(func() { a.loggedIn(s.Host) })
 		if ctx.Err() != nil { // closed while connecting
 			client.Close()

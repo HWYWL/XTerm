@@ -8624,6 +8624,36 @@ func (msgs Messages) MonitorChannelHint() string {
 	return Catalog.Format(msgs.locale, "monitorChannelHint", nil)
 }
 
+// FieldForwardAgent says "Forward SSH agent (ssh -A)"
+// in the language the app shows.
+func FieldForwardAgent() string { return In(i18n.Locale()).FieldForwardAgent() }
+
+// FieldForwardAgent says "Forward SSH agent (ssh -A)"
+// in the language of msgs.
+func (msgs Messages) FieldForwardAgent() string {
+	return Catalog.Format(msgs.locale, "fieldForwardAgent", nil)
+}
+
+// FieldForwardAgentHint says "Programs on the server can use the keys of this computer's SSH agent, in Options > General. Turn it on for servers yo…"
+// in the language the app shows.
+func FieldForwardAgentHint() string { return In(i18n.Locale()).FieldForwardAgentHint() }
+
+// FieldForwardAgentHint says "Programs on the server can use the keys of this computer's SSH agent, in Options > General. Turn it on for servers yo…"
+// in the language of msgs.
+func (msgs Messages) FieldForwardAgentHint() string {
+	return Catalog.Format(msgs.locale, "fieldForwardAgentHint", nil)
+}
+
+// AgentForwardFailed says "The SSH agent was not forwarded: {error}"
+// in the language the app shows.
+func AgentForwardFailed(error string) string { return In(i18n.Locale()).AgentForwardFailed(error) }
+
+// AgentForwardFailed says "The SSH agent was not forwarded: {error}"
+// in the language of msgs.
+func (msgs Messages) AgentForwardFailed(error string) string {
+	return Catalog.Format(msgs.locale, "agentForwardFailed", map[string]any{"error": error})
+}
+
 // FieldTermType says "Terminal type"
 // in the language the app shows.
 func FieldTermType() string { return In(i18n.Locale()).FieldTermType() }

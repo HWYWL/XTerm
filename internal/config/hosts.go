@@ -88,6 +88,10 @@ type Host struct {
 	// host without the key, as every host before version 2, and a new
 	// Host{} both have monitoring on. Read it with MonitorEnabled.
 	NoMonitor bool `json:"noMonitor,omitempty"`
+	// ForwardAgent lets the programs a session runs use this computer's
+	// SSH agent, as ssh -A does: the server asks the agent here for keys
+	// and signatures over the session's connection. Off unless asked.
+	ForwardAgent bool `json:"forwardAgent,omitempty"`
 	// LastConnectedAt is when a session to the host last connected; zero
 	// for never, or since the recent list was cleared.
 	LastConnectedAt time.Time `json:"lastConnectedAt,omitzero"`

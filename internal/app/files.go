@@ -253,6 +253,16 @@ func (a *App) fileTable(c *ui.Context, s *Session) {
 				m.Separator()
 			}
 			a.downloadMenuItems(m, s, names)
+			if targets := a.copyTargets(s); len(names) > 0 && len(targets) > 0 {
+				m.Submenu(locales.CopyToSession(), func(m *ui.Menu) {
+					for _, t := range targets {
+						dst := t
+						if m.Item(dst.label() + "  " + dst.files.cwd).Chosen() {
+							a.copyToSession(s, names, dst)
+						}
+					}
+				})
+			}
 			m.Separator()
 			a.uploadMenuItems(m, s, f.cwd)
 			m.Separator()

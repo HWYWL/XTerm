@@ -513,6 +513,8 @@
   "replace": "Replace",
   "uploadDirection": "Upload",
   "downloadDirection": "Download",
+  "copyToSession": "Copy to another session…",
+  "copyDirection": "Copy",
   "uploadAsArchive": "Upload as archive…",
   "downloadAsArchive": "Download as archive",
   "chooseArchiveUpload": "Choose folders to upload as an archive",

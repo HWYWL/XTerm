@@ -425,6 +425,8 @@
   "replace": "覆盖",
   "uploadDirection": "上传",
   "downloadDirection": "下载",
+  "copyToSession": "复制到其他会话…",
+  "copyDirection": "复制",
   "uploadAsArchive": "打包上传…",
   "downloadAsArchive": "打包下载",
   "chooseArchiveUpload": "选择要打包上传的文件夹",

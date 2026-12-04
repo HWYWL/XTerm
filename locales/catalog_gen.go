@@ -4308,6 +4308,26 @@ func (msgs Messages) DownloadDirection() string {
 	return Catalog.Format(msgs.locale, "downloadDirection", nil)
 }
 
+// CopyToSession says "Copy to another session…"
+// in the language the app shows.
+func CopyToSession() string { return In(i18n.Locale()).CopyToSession() }
+
+// CopyToSession says "Copy to another session…"
+// in the language of msgs.
+func (msgs Messages) CopyToSession() string {
+	return Catalog.Format(msgs.locale, "copyToSession", nil)
+}
+
+// CopyDirection says "Copy"
+// in the language the app shows.
+func CopyDirection() string { return In(i18n.Locale()).CopyDirection() }
+
+// CopyDirection says "Copy"
+// in the language of msgs.
+func (msgs Messages) CopyDirection() string {
+	return Catalog.Format(msgs.locale, "copyDirection", nil)
+}
+
 // UploadAsArchive says "Upload as archive…"
 // in the language the app shows.
 func UploadAsArchive() string { return In(i18n.Locale()).UploadAsArchive() }

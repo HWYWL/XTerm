@@ -73,6 +73,11 @@ type transferJob struct {
 	// resume is what an earlier attempt copied of the files: a retry goes
 	// on from it (remotefs.Resume). An archive has none.
 	resume *remotefs.Resume
+
+	// dst is the session a copy between two servers goes to, nil for an
+	// upload or a download; toSFTP is that session's client.
+	dst    *Session
+	toSFTP *sftp.Client
 }
 
 func (t *transferJob) name() string {
@@ -113,7 +118,7 @@ func (q *transferQueue) active() int {
 
 func (q *transferQueue) cancelSession(s *Session) {
 	for _, t := range q.jobs {
-		if t.sess == s && !t.finished() {
+		if (t.sess == s || t.dst == s) && !t.finished() {
 			t.stop()
 		}
 	}
@@ -216,6 +221,46 @@ func (a *App) downloadFrom(s *Session, from string, names []string, dir string, 
 	start()
 }
 
+// copyTargets are the sessions a copy of s's files can go to: the other
+// connected SSH sessions with a folder open.
+func (a *App) copyTargets(s *Session) []*Session {
+	var out []*Session
+	for _, t := range a.sessions {
+		if t == s || t.Host == nil || t.sftp == nil || t.status != statusConnected || t.files.cwd == "" {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// copyToSession copies the names of s's folder into dst's folder, on its
+// server: the data goes through this machine, from one server to the
+// other. What is there already is asked about once.
+func (a *App) copyToSession(s *Session, names []string, dst *Session) {
+	if s.sftp == nil || dst.sftp == nil || len(names) == 0 {
+		return
+	}
+	from, to := s.files.cwd, dst.files.cwd
+	if from == "" || to == "" {
+		return
+	}
+	srcs := make([]string, len(names))
+	for i, n := range names {
+		srcs[i] = path.Join(from, n)
+	}
+	start := func() {
+		for _, src := range srcs {
+			a.enqueue(&transferJob{sess: s, sftp: s.sftp, dst: dst, toSFTP: dst.sftp, src: src, dstDir: to})
+		}
+	}
+	if taken := remotefs.RemoteExisting(dst.sftp, to, names); len(taken) > 0 {
+		a.replace = &replaceQuestion{count: len(taken), dir: to, yes: start}
+		return
+	}
+	start()
+}
+
 // pickAndUpload uploads files, or a folder, the user chooses into the
 // remote folder dir.
 func (a *App) pickAndUpload(s *Session, dir string, folder bool) {
@@ -276,7 +321,7 @@ func (a *App) run(t *transferJob) {
 	q := &a.transfers
 	q.running++
 	t.state = transferRunning
-	if t.resume == nil && !t.archive {
+	if t.resume == nil && !t.archive && t.dst == nil {
 		t.resume = &remotefs.Resume{}
 	}
 	t.sampleAt = time.Now()
@@ -359,6 +404,9 @@ func (a *App) copyFiles(ctx context.Context, t *transferJob, report remotefs.Arc
 		return "", nil
 	}
 	progress := func(done int64) { report(done, "") }
+	if t.dst != nil {
+		return "", remotefs.Copy(ctx, t.sftp, t.toSFTP, t.src, t.dstDir, progress)
+	}
 	if t.dir == upload {
 		return "", remotefs.Upload(ctx, t.sftp, t.src, t.dstDir, progress, t.resume)
 	}
@@ -368,6 +416,8 @@ func (a *App) copyFiles(ctx context.Context, t *transferJob, report remotefs.Arc
 // measure counts the bytes t copies.
 func (t *transferJob) measure(ctx context.Context) (int64, error) {
 	switch {
+	case t.dst != nil:
+		return remotefs.RemoteSize(t.sftp, t.src)
 	case t.archive && t.dir == upload:
 		return remotefs.LocalArchiveSize(t.srcs)
 	case t.archive:
@@ -427,6 +477,9 @@ func (a *App) transferRow(c *ui.Context, t *transferJob) {
 		}
 		if t.archive {
 			dirLabel = t.archiveLabel()
+		}
+		if t.dst != nil {
+			ic, dirLabel, dest = icons.Get("copy"), locales.CopyDirection(), t.dst.label()+":"+t.dstDir
 		}
 		ui.Icon(c, ic).FontSize(16).TextColor(theme.TextMuted)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
@@ -489,7 +542,7 @@ func (a *App) transferRow(c *ui.Context, t *transferJob) {
 // resumeHint says what a retry of t goes on from, when an earlier attempt
 // left a part of its files. Archive transfers keep none.
 func (t *transferJob) resumeHint(c *ui.Context) {
-	if t.archive || t.resume == nil {
+	if t.archive || t.dst != nil || t.resume == nil {
 		return
 	}
 	if n := t.resume.Done(); n > 0 {

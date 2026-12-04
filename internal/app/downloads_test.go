@@ -486,3 +486,36 @@ func TestFormatting(t *testing.T) {
 		t.Errorf("long path %q", got[1])
 	}
 }
+
+// A copy between two sessions reads on one server and writes on the
+// other, and the transfer is done when the file is at the destination.
+func TestCopyBetweenSessions(t *testing.T) {
+	a, p := testApp(t)
+	src, dst := demoSession(a, "src", "10.0.0.1"), demoSession(a, "dst", "10.0.0.2")
+	a.active = 0
+	src.sftp, dst.sftp = localSFTP(t), localSFTP(t)
+	src.files = fileState{}
+	src.files.init()
+	dst.files = fileState{}
+	dst.files.init()
+	src.files.cwd, dst.files.cwd = t.TempDir(), t.TempDir()
+
+	data := []byte("copied between servers")
+	if err := os.WriteFile(filepath.Join(src.files.cwd, "a.txt"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if targets := a.copyTargets(src); len(targets) != 1 || targets[0] != dst {
+		t.Fatalf("the copy targets are %v", targets)
+	}
+
+	a.copyToSession(src, []string{"a.txt"}, dst)
+	p.until(t, "the copy", func() bool { return len(a.transfers.jobs) == 1 && a.transfers.active() == 0 })
+	job := a.transfers.jobs[0]
+	if job.state != transferDone || job.dst != dst {
+		t.Fatalf("the copy is %+v", job)
+	}
+	got, err := os.ReadFile(filepath.Join(dst.files.cwd, "a.txt"))
+	if err != nil || !slices.Equal(got, data) {
+		t.Errorf("the copy is %q: %v", got, err)
+	}
+}

@@ -411,3 +411,38 @@ func TestDownloadResume(t *testing.T) {
 		t.Errorf("the resumed file differs (%d bytes)", len(got))
 	}
 }
+
+// Copy sends a folder's files, and a single file, from one server to the
+// other, through this machine.
+func TestCopyBetweenServers(t *testing.T) {
+	from, to := newTestClient(t), newTestClient(t)
+	srcRoot, dstRoot := t.TempDir(), t.TempDir()
+	big := randomBytes(1 << 20)
+	html := []byte("<h1>hi</h1>")
+	writeFile(t, filepath.Join(srcRoot, "site", "index.html"), html)
+	writeFile(t, filepath.Join(srcRoot, "site", "assets", "app.bin"), big)
+	one := randomBytes(4096)
+	writeFile(t, filepath.Join(srcRoot, "one.bin"), one)
+
+	var last int64
+	if err := Copy(context.Background(), from, to, filepath.ToSlash(filepath.Join(srcRoot, "site")), filepath.ToSlash(dstRoot), func(n int64) { last = n }); err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(len(big) + len(html)); last != want {
+		t.Errorf("progress ended at %d of %d", last, want)
+	}
+	got, _ := os.ReadFile(filepath.Join(dstRoot, "site", "assets", "app.bin"))
+	if !bytes.Equal(got, big) {
+		t.Errorf("the copied file differs (%d bytes)", len(got))
+	}
+	if got, _ := os.ReadFile(filepath.Join(dstRoot, "site", "index.html")); !bytes.Equal(got, html) {
+		t.Errorf("the small file differs: %q", got)
+	}
+
+	if err := Copy(context.Background(), from, to, filepath.ToSlash(filepath.Join(srcRoot, "one.bin")), filepath.ToSlash(dstRoot), nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dstRoot, "one.bin")); !bytes.Equal(got, one) {
+		t.Errorf("the single file differs (%d bytes)", len(got))
+	}
+}

@@ -143,13 +143,18 @@ func (a *App) cancelTransfer(t *transferJob) {
 	a.showTransfers()
 }
 
-// canRetry tells whether t failed or was canceled, and its session is
+// canRetry tells whether t failed or was canceled, and its sessions are
 // still open and connected, to run it again.
 func (a *App) canRetry(t *transferJob) bool {
 	s := t.sess
-	return (t.state == transferFailed || t.state == transferCanceled) &&
-		slices.Contains(a.sessions, s) && s.status == statusConnected && s.sftp != nil &&
-		(!t.archive || s.client != nil)
+	if !(t.state == transferFailed || t.state == transferCanceled) ||
+		!slices.Contains(a.sessions, s) || s.status != statusConnected || s.sftp == nil ||
+		(t.archive && s.client == nil) {
+		return false
+	}
+	// A copy between two servers needs the one it goes to as well.
+	return t.dst == nil ||
+		(slices.Contains(a.sessions, t.dst) && t.dst.status == statusConnected && t.dst.sftp != nil)
 }
 
 // retry queues t again, the same files to the same place, over its
@@ -163,6 +168,9 @@ func (a *App) retry(t *transferJob) {
 	}
 	q.jobs = slices.Delete(q.jobs, i, i+1)
 	t.sftp, t.ssh = t.sess.sftp, t.sess.client
+	if t.dst != nil {
+		t.toSFTP = t.dst.sftp
+	}
 	t.state, t.err, t.local, t.cancel, t.current = transferWaiting, nil, "", nil, ""
 	t.skipped = remotefs.SkippedLinks{}
 	t.done, t.total, t.speed, t.sampleDone = 0, -1, 0, 0

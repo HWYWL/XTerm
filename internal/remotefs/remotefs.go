@@ -713,3 +713,85 @@ func chmodExecutable(dst string, fi fs.FileInfo) {
 
 // IsCanceled reports whether err is a transfer stopped by its context.
 func IsCanceled(err error) bool { return errors.Is(err, context.Canceled) }
+
+// Copy copies the remote file or directory src of from into the directory
+// dstDir of to, as dstDir/<name of src>, replacing what is there: the data
+// goes through this machine, from one server to the other. A directory's
+// files go transferWorkers at a time.
+func Copy(ctx context.Context, from, to *sftp.Client, src, dstDir string, progress Progress) error {
+	cnt := &counter{progress: progress}
+	fi, err := from.Stat(src)
+	if err != nil {
+		return err
+	}
+	dst := path.Join(dstDir, path.Base(src))
+	if !fi.IsDir() {
+		return copyRemoteFile(ctx, from, to, src, dst, fi, cnt)
+	}
+	if err := to.MkdirAll(dst); err != nil {
+		return err
+	}
+	var files []pair
+	err = walkRemote(from, src, func(p string, fi fs.FileInfo) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		rel := strings.TrimPrefix(p, strings.TrimSuffix(src, "/")+"/")
+		target := path.Join(dst, rel)
+		if dir := path.Dir(target); dir != dst && dir != "." {
+			if err := to.MkdirAll(dir); err != nil {
+				return err
+			}
+		}
+		files = append(files, pair{src: p, dst: target, fi: fi})
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return eachFile(ctx, files, func(ctx context.Context, f pair) error {
+		return copyRemoteFile(ctx, from, to, f.src, f.dst, f.fi, cnt)
+	})
+}
+
+// copyRemoteFile sends one file from one server to the other.
+func copyRemoteFile(ctx context.Context, from, to *sftp.Client, src, dst string, fi fs.FileInfo, cnt *counter) (err error) {
+	in, err := from.Open(src)
+	if err != nil {
+		return fmt.Errorf("%s: %w", src, err)
+	}
+	defer in.Close()
+	out, err := to.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+	if err != nil {
+		return fmt.Errorf("%s: %w", dst, err)
+	}
+	defer func() {
+		if cerr := out.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			to.Remove(dst) // what was written is a part of the file
+		}
+	}()
+	// Wrapped so io.Copy does not take the sftp files' own WriteTo or
+	// ReadFrom, which would skip the count and the context.
+	_, err = io.Copy(struct{ io.Writer }{&countingWriter{ctx: ctx, w: out, counter: cnt}}, struct{ io.Reader }{&ctxReader{ctx: ctx, r: in}})
+	if err != nil {
+		return err
+	}
+	to.Chmod(dst, fi.Mode().Perm()) // best effort: some servers refuse it
+	return nil
+}
+
+// ctxReader stops reading when the context ends.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r *ctxReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
+}

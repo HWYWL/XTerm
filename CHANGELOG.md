@@ -9,6 +9,22 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.4
+
+### English
+
+- Object storages take large objects: above 64 MiB a file goes up in parts of 8 MiB (S3 multipart upload, Azure block upload), with larger parts for larger objects, and a failure aborts the upload instead of leaving a half-written object behind.
+- Uploading and downloading in an object storage are no longer cut off after 20 seconds: a transfer may take up to six hours, its stop button cancels the request, and only listing, probing and deleting keep the 20-second limit.
+- The assets window counts what it shows: the protocol ring lists every way a host is reached (SSH, Telnet, serial, ADB, RDP, VNC, Redis, databases, storages, WSL), the recordings are the transcripts of the chosen range, connecting sessions have a slice of their own, and a host's health is the result of its last attempt — it worked, it failed, or it was never tried.
+- The assets window keeps its cards inside the window: a long protocol legend is split in two columns, and the window scrolls rather than squeezing a card until the activity grid spills over its border.
+
+### 简体中文
+
+- 对象存储支持大对象：超过 64 MiB 的文件分片上传（S3 协议分片、Azure 分块，每片 8 MiB，对象更大时自动变大），中途失败会中止上传，不留下半截对象。
+- 对象存储的上传和下载不再被 20 秒截断：一次传输最长 6 小时，传输行上的停止按钮会真正取消请求；列表、探测和删除仍然保持 20 秒超时。
+- 资产窗口的数字按真实数据统计：协议分布列出主机的每种接入方式（SSH、Telnet、串口、ADB、RDP、VNC、Redis、数据库、存储、WSL），录像按所选区间统计录制文件，正在连接的会话单独一档，健康状态按最近一次尝试的结果（成功、失败、从未尝试）判断。
+- 资产窗口的卡片不再超出边框：协议图例过长时分成两列，窗口装不下时改为滚动，活跃度网格不会再压出卡片。
+
 ## 0.7.3
 
 ### English

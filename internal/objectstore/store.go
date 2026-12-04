@@ -8,10 +8,31 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"path"
 	"strings"
 	"time"
 )
+
+// newClient is the HTTP client of a storage. A request carries the caller's
+// context, so a transfer is bounded by that context's deadline and stops
+// when it is cancelled — a large file is not cut off by a time limit of the
+// client's own. Connecting and waiting for the response's headers are still
+// bounded each, so a server that never answers does not hold the caller
+// either.
+func newClient() *http.Client {
+	return &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          100,
+		IdleConnTimeout:       90 * time.Second,
+	}}
+}
 
 // Entry is a folder or an object of a storage, as the panel shows it.
 type Entry struct {
@@ -68,6 +89,19 @@ func (c *countingReader) Read(b []byte) (int, error) {
 		c.report(c.done)
 	}
 	return n, err
+}
+
+// cancelBody ends a request's deadline when its body is closed: the calls
+// that read an object keep the request alive as long as they read it.
+type cancelBody struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (b *cancelBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.cancel()
+	return err
 }
 
 // ErrNoFolders is what an object storage answers to Mkdir: its keys are

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // azureBlocks is what the tests' server saw: the blocks in the order they
@@ -153,5 +154,33 @@ func TestAzurePutOne(t *testing.T) {
 	}
 	if len(seen.ids) != 0 {
 		t.Errorf("a small blob went in blocks: %v", seen.ids)
+	}
+}
+
+// The transfer's own context says how long it may take, as in the S3
+// store: a slow blob under a context that allows it goes through, and a
+// call with no deadline of its own gets the configured one.
+func TestAzureRequestDeadlines(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		time.Sleep(150 * time.Millisecond)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(srv.Close)
+	a, err := NewAzure(AzureConfig{
+		Endpoint: srv.URL, Container: "cache", Account: "acct",
+		AccessKey: base64.StdEncoding.EncodeToString([]byte("secret")),
+		Timeout:   30 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := a.Put(ctx, "slow.bin", strings.NewReader("hello"), 5, "", nil); err != nil {
+		t.Errorf("a transfer its context allows was cut off: %v", err)
+	}
+	if err := a.Put(context.Background(), "slow.bin", strings.NewReader("hello"), 5, "", nil); err == nil {
+		t.Error("a call with no deadline was not bounded")
 	}
 }

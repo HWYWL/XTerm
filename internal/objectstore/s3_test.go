@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // s3Server is a server of the tests: it answers the listing, the objects,
@@ -134,7 +136,7 @@ func TestS3VirtualHost(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v", err)
 	}
-	req, err := s.request(http.MethodGet, "dir/a b.txt", nil, emptySHA, nil)
+	req, err := s.request(context.Background(), http.MethodGet, "dir/a b.txt", nil, emptySHA, nil)
 	if err != nil {
 		t.Fatalf("%v", err)
 	}
@@ -318,5 +320,57 @@ func TestS3PutPartsAborts(t *testing.T) {
 		if got == "complete" {
 			t.Error("a failed upload was completed")
 		}
+	}
+}
+
+// A request stops when its context is cancelled: the panel's stop button
+// calls cancel, and the request must let go of the server.
+func TestS3Cancel(t *testing.T) {
+	started := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		started <- struct{}{}
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close)
+	s, err := NewS3(S3Config{Endpoint: srv.URL, Bucket: "cache", AccessKey: "AK", SecretKey: "SK", PathStyle: true})
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-started
+		cancel()
+	}()
+	if err := s.Put(ctx, "big.bin", strings.NewReader("hello"), 5, "", nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("the cancelled request ended with %v", err)
+	}
+}
+
+// The transfer's own context says how long it may take: one that allows
+// more than the configured timeout still finishes, and a call with no
+// deadline of its own gets the configured one.
+func TestS3RequestDeadlines(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		time.Sleep(150 * time.Millisecond)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	s, err := NewS3(S3Config{
+		Endpoint: srv.URL, Bucket: "cache", AccessKey: "AK", SecretKey: "SK",
+		PathStyle: true, Timeout: 30 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.Put(ctx, "slow.bin", strings.NewReader("hello"), 5, "", nil); err != nil {
+		t.Errorf("a transfer its context allows was cut off: %v", err)
+	}
+	if err := s.Put(context.Background(), "slow.bin", strings.NewReader("hello"), 5, "", nil); err == nil {
+		t.Error("a call with no deadline was not bounded")
 	}
 }

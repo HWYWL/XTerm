@@ -18,8 +18,14 @@ import (
 )
 
 // objectTimeout bounds connecting to a storage and each of its requests, as
-// a server that does not answer must not hold the panel.
+// a server that does not answer must not hold the panel. A transfer has a
+// context of its own, so it is not cut off by this.
 const objectTimeout = 20 * time.Second
+
+// objectTransferTimeout bounds one upload or download: a large object on a
+// slow line may take hours, and the transfer's own stop button ends it
+// sooner than that.
+const objectTransferTimeout = 6 * time.Hour
 
 // objectState is the file panel of an object storage session: the folder
 // shown, its entries, what is chosen, and what is under way.
@@ -219,7 +225,7 @@ func (a *App) objectUploadPaths(s *Session, dir string, paths []string) {
 				continue
 			}
 			key := objectstore.JoinKey(dir, name)
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+			ctx, cancel := context.WithTimeout(context.Background(), objectTransferTimeout)
 			t := &objectTransfer{
 				upload: true, name: name, where: "/" + key,
 				total: info.Size(), startAt: time.Now(), cancel: cancel,
@@ -260,7 +266,7 @@ func (a *App) objectDownload(s *Session, e objectstore.Entry) {
 		if err != nil || target == "" {
 			return
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), objectTransferTimeout)
 		t := &objectTransfer{
 			name: name, where: target, total: e.Size, startAt: time.Now(), cancel: cancel,
 		}

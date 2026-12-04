@@ -67,8 +67,9 @@ func NewS3(cfg S3Config) (*S3, error) {
 	if timeout <= 0 {
 		timeout = 60 * time.Second
 	}
+	cfg.Timeout = timeout
 	return &S3{
-		cfg: cfg, base: u, client: &http.Client{Timeout: timeout},
+		cfg: cfg, base: u, client: newClient(),
 		partAbove: defaultPartAbove, partSize: defaultPartSize,
 	}, nil
 }
@@ -379,10 +380,21 @@ func (s *S3) Probe(ctx context.Context) error {
 }
 
 // do sends a request for key, signed, with query, and returns the response
-// of a status that worked.
+// of a status that worked. A context with no deadline of its own gets the
+// configured one, as the panel's calls carry theirs.
 func (s *S3) do(ctx context.Context, method, key string, query url.Values, headers map[string]string, payloadHash string, body io.Reader) (*http.Response, error) {
-	req, err := s.request(method, key, query, payloadHash, body)
+	var cancel context.CancelFunc
+	if _, ok := ctx.Deadline(); !ok && s.cfg.Timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, s.cfg.Timeout)
+	}
+	stop := func() {
+		if cancel != nil {
+			cancel()
+		}
+	}
+	req, err := s.request(ctx, method, key, query, payloadHash, body)
 	if err != nil {
+		stop()
 		return nil, err
 	}
 	for k, v := range headers {
@@ -396,12 +408,17 @@ func (s *S3) do(ctx context.Context, method, key string, query url.Values, heade
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
+		stop()
 		return nil, err
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		if cancel != nil {
+			resp.Body = &cancelBody{ReadCloser: resp.Body, cancel: cancel}
+		}
 		return resp, nil
 	}
 	defer resp.Body.Close()
+	stop()
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, ErrNotFound
 	}
@@ -410,7 +427,7 @@ func (s *S3) do(ctx context.Context, method, key string, query url.Values, heade
 }
 
 // request builds the URL of key and signs it.
-func (s *S3) request(method, key string, query url.Values, payloadHash string, body io.Reader) (*http.Request, error) {
+func (s *S3) request(ctx context.Context, method, key string, query url.Values, payloadHash string, body io.Reader) (*http.Request, error) {
 	u := *s.base
 	prefix := strings.TrimSuffix(u.Path, "/")
 	var decoded, encoded string
@@ -426,7 +443,7 @@ func (s *S3) request(method, key string, query url.Values, payloadHash string, b
 	if query != nil {
 		u.RawQuery = encodeQuery(query)
 	}
-	req, err := http.NewRequest(method, u.String(), body)
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
 		return nil, err
 	}

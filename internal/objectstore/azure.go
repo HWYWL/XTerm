@@ -61,8 +61,9 @@ func NewAzure(cfg AzureConfig) (*Azure, error) {
 	if timeout <= 0 {
 		timeout = 60 * time.Second
 	}
+	cfg.Timeout = timeout
 	return &Azure{
-		cfg: cfg, base: u, client: &http.Client{Timeout: timeout},
+		cfg: cfg, base: u, client: newClient(),
 		blockAbove: defaultBlockAbove, blockSize: defaultBlockSize,
 	}, nil
 }
@@ -303,8 +304,19 @@ func (a *Azure) Probe(ctx context.Context) error {
 	return nil
 }
 
-// do sends a request for key, signed with the account's key.
+// do sends a request for key, signed with the account's key. A context
+// with no deadline of its own gets the configured one, as the panel's calls
+// carry theirs.
 func (a *Azure) do(ctx context.Context, method, key string, query url.Values, headers map[string]string, body io.Reader) (*http.Response, error) {
+	var cancel context.CancelFunc
+	if _, ok := ctx.Deadline(); !ok && a.cfg.Timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, a.cfg.Timeout)
+	}
+	stop := func() {
+		if cancel != nil {
+			cancel()
+		}
+	}
 	u := *a.base
 	key = CleanKey(key)
 	decoded := "/" + a.cfg.Container + "/" + key
@@ -313,8 +325,9 @@ func (a *Azure) do(ctx context.Context, method, key string, query url.Values, he
 	if query != nil {
 		u.RawQuery = query.Encode()
 	}
-	req, err := http.NewRequest(method, u.String(), body)
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
+		stop()
 		return nil, err
 	}
 	for k, v := range headers {
@@ -331,12 +344,17 @@ func (a *Azure) do(ctx context.Context, method, key string, query url.Values, he
 	req.Header.Set("Authorization", a.sign(req))
 	resp, err := a.client.Do(req)
 	if err != nil {
+		stop()
 		return nil, err
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		if cancel != nil {
+			resp.Body = &cancelBody{ReadCloser: resp.Body, cancel: cancel}
+		}
 		return resp, nil
 	}
 	defer resp.Body.Close()
+	stop()
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, ErrNotFound
 	}

@@ -9,6 +9,20 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.6
+
+### English
+
+- Object storages gain four file protocols beside the clouds: WebDAV over HTTP/HTTPS with basic auth, plain FTP, SMB 2/3 with a share and an optional domain in the user name, and NFSv3 by export with this computer's AUTH_SYS. They list a level, download, upload, make and remove folders, probe the server and close their connection with the session.
+- A WebDAV server whose HTTPS certificate this computer does not trust, as a NAS's own, can be accepted for that host.
+- The NFS mount service is found through the portmapper itself, so a server address typed with or without a port mounts.
+
+### 简体中文
+
+- 存储新增四种文件协议：WebDAV（HTTP/HTTPS，Basic 认证）、FTP、SMB 2/3（填共享名，用户名可带域）和 NFSv3（填导出路径，用本机 AUTH_SYS）。它们都能列目录、下载、上传、新建和删除文件夹、探测服务器，并在关闭会话时释放连接。
+- WebDAV 的 HTTPS 证书不受本机信任时（比如 NAS 自带的），可以为这台主机放行。
+- NFS 的挂载服务由 portmapper 自己找，服务器地址带不带端口都能挂上。
+
 ## 0.7.5
 
 ### English

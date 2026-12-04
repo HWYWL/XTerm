@@ -9,7 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HWYWL/XTerm/releases/latest"><img src="https://img.shields.io/github/v/release/HWYWL/XTerm?style=flat-square&color=4f8cff" alt="最新版本"></a>
   <a href="#安装"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-2ea44f?style=flat-square" alt="支持的系统"></a>
   <a href="#从源码构建"><img src="https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-8a63d2?style=flat-square" alt="许可证"></a>

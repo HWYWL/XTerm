@@ -45,6 +45,7 @@ func editorSpec(editing bool) WindowSpec {
 // The editor's pages.
 const (
 	editorSSH      = "ssh"
+	editorSFTP     = "sftp"
 	editorRedis    = "redis"
 	editorObject   = "object"
 	editorSerial   = "serial"
@@ -66,6 +67,7 @@ var editorProtocols = []struct {
 	name func() string
 }{
 	{editorSSH, func() string { return "SSH" }},
+	{editorSFTP, func() string { return "SFTP" }},
 	{editorRedis, locales.ProtocolRedis},
 	{editorObject, locales.ProtocolObject},
 	{editorRDP, locales.ProtocolRDP},
@@ -541,6 +543,9 @@ func (a *App) saveEditor() {
 		a.saveWSL(h, ed)
 	default:
 		h.Protocol, h.Redis, h.Object, h.Serial, h.ADB, h.RDP, h.VNC, h.WSL = "", nil, nil, nil, nil, nil, nil, nil
+		if ed.protocol == editorSFTP {
+			h.Protocol = config.ProtocolSFTP
+		}
 		port, _ := strconv.Atoi(strings.TrimSpace(ed.port))
 		h.Name, h.Addr, h.Port, h.Notes = strings.TrimSpace(ed.name), strings.TrimSpace(ed.addr), port, ed.notes
 		h.User, h.Auth = strings.TrimSpace(ed.user), ed.auth
@@ -553,14 +558,23 @@ func (a *App) saveEditor() {
 			secret = ""
 		}
 		a.keepLogin(h, secret, ed.remember, ed.readingSecret)
-		h.NoMonitor = !ed.monitor
-		h.ForwardAgent = ed.forwardAgent
-		h.TermType, h.Backspace, h.Delete, h.Encoding = strings.TrimSpace(ed.termType), ed.backspace, ed.delete, ed.encoding
-		if h.TermType == config.DefaultTermType {
-			h.TermType = ""
+		if ed.protocol == editorSFTP {
+			// No shell: no monitor, no agent to forward, no terminal, and
+			// nothing to tunnel.
+			h.NoMonitor, h.ForwardAgent = true, false
+			h.TermType, h.Backspace, h.Delete, h.Encoding = "", "", "", ""
+			a.saveProxy(h, &ed.proxy)
+			h.Tunnels = nil
+		} else {
+			h.NoMonitor = !ed.monitor
+			h.ForwardAgent = ed.forwardAgent
+			h.TermType, h.Backspace, h.Delete, h.Encoding = strings.TrimSpace(ed.termType), ed.backspace, ed.delete, ed.encoding
+			if h.TermType == config.DefaultTermType {
+				h.TermType = ""
+			}
+			a.saveProxy(h, &ed.proxy)
+			h.Tunnels = ed.tunnels.result()
 		}
-		a.saveProxy(h, &ed.proxy)
-		h.Tunnels = ed.tunnels.result()
 		a.keepProxySecret(h, ed.remember, ed.readingProxySecret)
 	}
 	tree := ed.tree
@@ -617,7 +631,7 @@ func (a *App) protocolRow(c *ui.Context, ed *connEditor) {
 			Background(theme.Surface).Border(1, theme.Border).Children(func() {
 			for _, p := range editorProtocols {
 				active := p.id == ed.protocol
-				supported := p.id == editorSSH || p.id == editorRedis || p.id == editorObject ||
+				supported := p.id == editorSSH || p.id == editorSFTP || p.id == editorRedis || p.id == editorObject ||
 					p.id == editorSerial || p.id == editorDatabase || p.id == editorTelnet || p.id == editorADB ||
 					p.id == editorRDP || p.id == editorVNC || p.id == editorWSL
 				if ed.id != "" && p.id != ed.protocol {
@@ -649,6 +663,15 @@ func (a *App) protocolRow(c *ui.Context, ed *connEditor) {
 	})
 }
 
+// protocolPage is the page a protocol's fields are edited on: SFTP uses
+// SSH's page, with its address and login.
+func protocolPage(id string) string {
+	if id == editorSFTP {
+		return editorSSH
+	}
+	return id
+}
+
 // protocolTabName is the short name of a protocol in the segmented row;
 // the page itself keeps the full name.
 func protocolTabName(p struct {
@@ -668,14 +691,16 @@ func (a *App) chooseProtocol(ed *connEditor, id string) {
 		return // an existing host keeps the protocol it was saved with
 	}
 	if ed.protocol == id {
-		ed.nav.Page = id
+		ed.nav.Page = protocolPage(id)
 		return
 	}
 	ed.protocol = id
-	ed.nav.Page = id
+	ed.nav.Page = protocolPage(id)
 	// The ports of the protocols differ: the one typed is kept only when
 	// it is not another protocol's.
 	switch {
+	case id == editorSFTP && isDefaultPort(ed.port, "23", "6379", "3389", "5900"):
+		ed.port = "22"
 	case id == editorRedis && strings.TrimSpace(ed.port) == "22":
 		ed.port = "6379"
 	case id == editorRDP && isDefaultPort(ed.port, "22", "23", "6379", "5900"):
@@ -764,7 +789,7 @@ func (a *App) editorView(c *ui.Context) {
 	// protocols have: a Redis server too is reached through a proxy or a
 	// jump host, and its command line is a terminal.
 	if ed.nav.Page == "" {
-		ed.nav.Page = ed.protocol
+		ed.nav.Page = protocolPage(ed.protocol)
 	}
 	main := widgets.NavPage{ID: editorSSH, Hidden: true, Title: locales.EditorPageSSH, View: func(c *ui.Context) { a.sshPage(c, ed, errs, input) }}
 	switch ed.protocol {
@@ -788,11 +813,17 @@ func (a *App) editorView(c *ui.Context) {
 		main = widgets.NavPage{ID: editorWSL, Hidden: true, Title: locales.EditorPageWSL, View: func(c *ui.Context) { a.wslPage(c, ed, errs, input) }}
 	}
 	pages := []widgets.NavPage{main}
+	if ed.protocol == editorSFTP {
+		pages = append(pages,
+			widgets.NavPage{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
+			widgets.NavPage{ID: editorJump, Title: locales.EditorPageJumpHost, View: func(c *ui.Context) { a.jumpPage(c, ed, errs) }},
+		)
+	}
 	// A serial port and a Telnet server have no shell of their own to
 	// configure and nothing to tunnel: their page is all there is. An
 	// object storage is the same, though its shell would be a terminal;
 	// a desktop has no shell, proxy or tunnels either.
-	if ed.protocol != editorObject && ed.protocol != editorSerial &&
+	if ed.protocol != editorSFTP && ed.protocol != editorObject && ed.protocol != editorSerial &&
 		ed.protocol != editorDatabase &&
 		ed.protocol != editorTelnet && ed.protocol != editorADB &&
 		ed.protocol != editorRDP && ed.protocol != editorVNC && ed.protocol != editorWSL {
@@ -922,14 +953,16 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 				a.rememberField(c, &ed.remember, ed.auth == config.AuthKey)
 			}
 		})
-		ui.Fieldset(c, locales.SectionAdvanced(), func() {
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
-			}).Description(locales.MonitorChannelHint())
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &ed.forwardAgent, locales.FieldForwardAgent())
-			}).Description(locales.FieldForwardAgentHint())
-		})
+		if ed.protocol != editorSFTP {
+			ui.Fieldset(c, locales.SectionAdvanced(), func() {
+				ui.Field(c, "", func() {
+					ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
+				}).Description(locales.MonitorChannelHint())
+				ui.Field(c, "", func() {
+					ui.Checkbox(c, &ed.forwardAgent, locales.FieldForwardAgent())
+				}).Description(locales.FieldForwardAgentHint())
+			})
+		}
 	})
 }
 

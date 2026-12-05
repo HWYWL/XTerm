@@ -77,6 +77,17 @@ XTerm 把主机和设置存在普通的 JSON 文件里。密码从不写进去�
 }
 ```
 
+### SFTP
+
+`protocol` 为 `sftp` 的主机是只有文件面板的 SFTP 连接：`addr`、`port`、`user`、`auth`（以及使用私钥时的 `keyPath`）和 SSH 一样，也可以有 `proxy`；`noMonitor` 保存为 `true`，没有终端和隧道。例如：
+
+```json
+{
+  "id": "h6", "name": "files", "addr": "192.0.2.10", "user": "me", "auth": "password", "protocol": "sftp",
+  "noMonitor": true
+}
+```
+
 ### 隧道
 
 `tunnels` 是这台主机的端口转发：

@@ -167,6 +167,11 @@ func (s *Session) isRedis() bool { return s != nil && s.Host.IsRedis() }
 // terminal (object_session.go).
 func (s *Session) isObject() bool { return s != nil && s.Host.IsObject() }
 
+// isSFTP tells whether s is an SFTP-only session: its host speaks that
+// protocol, and its tab shows the file panel, with no shell
+// (sftp_session.go).
+func (s *Session) isSFTP() bool { return s != nil && s.Host.IsSFTP() }
+
 // isSerial tells whether s is a device on a serial port, isTelnet a server
 // reached over Telnet and isADB a device reached over ADB: their terminal
 // is the connection itself (rawsession.go, adb_session.go).
@@ -239,6 +244,10 @@ func (a *App) connect(s *Session, secret string) {
 	}
 	if s.isObject() {
 		a.connectObject(s, secret)
+		return
+	}
+	if s.isSFTP() {
+		a.connectSFTP(s, secret)
 		return
 	}
 	if s.isDatabase() {

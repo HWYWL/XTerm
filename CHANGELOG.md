@@ -9,6 +9,20 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.7
+
+### English
+
+- A host can be opened as SFTP alone: it connects over SSH with the same login, proxy and jump hosts, and its tab is the file panel, with no terminal, monitor, split or tunnels; downloads, uploads, the editor and cross-session copies treat it as any connection's files.
+- The SQLite console opens and queries large files much faster: the embedded SQLite is a newer release, a connection gets a 64 MB page cache and keeps temporary tables and sorts in memory, and a table's columns are read when it expands instead of re-reading the whole schema.
+- SQLite connections take their optional parameters: URI parameters such as `mode=ro` and `_pragma=...` reach the file, a `file:` URI works as the database name, and a path holding `%`, `?` or `#` opens the file it names.
+
+### 简体中文
+
+- 主机可以只当 SFTP 用：同一个 SSH 登录、代理和跳板机，标签页里只有文件面板，没有终端、监控、分屏和隧道；下载、上传、编辑器和跨会话复制都把它当作普通连接的文件。
+- SQLite 控制台打开和查询大文件快得多：内置 SQLite 升级到新版本，连接使用 64 MB 页缓存，临时表和排序放在内存里；展开表时才读这张表的字段，不再重读整个库的表结构。
+- SQLite 连接的“参数”现在真正生效：`mode=ro`、`_pragma=...` 这类 URI 参数会传给文件，“数据库”可以直接填 `file:` URI，路径里带 `%`、`?`、`#` 也能打开到正确的文件。
+
 ## 0.7.6
 
 ### English

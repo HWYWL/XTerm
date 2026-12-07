@@ -126,8 +126,8 @@ XTerm 把主机和设置存在普通的 JSON 文件里。密码从不写进去�
 
 `protocol` 为 `mysql`、`tidb`、`oceanbase`、`postgres`、`sqlserver`、`oracle`、`sqlite`、`presto`、`hive` 或 `mongodb` 的主机连上后是数据库控制台。`addr`、`port`、`user` 是登录信息，`database` 是要打开的对象：
 
-- `database.name`：数据库名；SQLite 是文件路径，Presto 是 `catalog/schema`，Hive 是数据库名，MongoDB 是默认库。
-- `database.params`：可选的驱动连接参数，按 `key=value` 用 `&` 分隔，追加到连接串并覆盖程序的默认值，如 `authSource=admin`、`sslmode=disable`。
+- `database.name`：数据库名；SQLite 是文件路径或 `file:` URI（URI 里的参数保留），Presto 是 `catalog/schema`，Hive 是数据库名，MongoDB 是默认库。
+- `database.params`：可选的驱动连接参数，按 `key=value` 用 `&` 分隔，追加到连接串并覆盖程序的默认值，如 `authSource=admin`、`sslmode=disable`；SQLite 也支持 URI 参数和 PRAGMA，如 `mode=ro`、`_pragma=journal_mode(WAL)`，不写时控制台用 64 MB 页缓存和内存临时表。
 - 不写 `port` 时用引擎默认端口：MySQL 3306、TiDB 4000、OceanBase 2881、PostgreSQL 5432、SQL Server 1433、Oracle 1521、SQLite 0、Presto 8080、Hive 10000、MongoDB 27017。
 
 ```json

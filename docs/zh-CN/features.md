@@ -516,7 +516,7 @@ Redis 标签没有 SSH 的那套东西：没有底部面板（文件、传输、
 
 ### 数据库连接
 
-- “新建连接”的“数据库”页里，用“数据库类型”下拉选择 MySQL/MariaDB、TiDB、OceanBase、PostgreSQL、SQL Server、Oracle、SQLite、Presto、Hive 或 MongoDB。地址、端口、用户、密码和要打开的数据库在同一页配置；SQLite 的“数据库”填文件路径。“参数”是可选的连接参数，按 `key=value` 用 `&` 分隔加到连接串上，例如 MongoDB 的 `authSource=admin`、PostgreSQL 的 `sslmode=disable`。切换引擎时如果端口还是上一个引擎的默认端口，会自动换成新引擎的默认端口；同一协议的引擎之间（MySQL 与 TiDB/OceanBase）只换名字，端口保持不变。MongoDB 使用 JSON 过滤条件查询集合，不使用 SQL；“数据库”一栏 Presto 填 `catalog/schema`（如 `hive/user_center`），Hive 填数据库名。
+- “新建连接”的“数据库”页里，用“数据库类型”下拉选择 MySQL/MariaDB、TiDB、OceanBase、PostgreSQL、SQL Server、Oracle、SQLite、Presto、Hive 或 MongoDB。地址、端口、用户、密码和要打开的数据库在同一页配置；SQLite 的“数据库”填文件路径，也可以填 `file:` URI，路径里带 `%`、`?`、`#` 也能打开到正确的文件。“参数”是可选的连接参数，按 `key=value` 用 `&` 分隔加到连接串上，例如 MongoDB 的 `authSource=admin`、PostgreSQL 的 `sslmode=disable`、SQLite 的 `mode=ro` 或 `_pragma=journal_mode(WAL)`；SQLite 的控制台默认给它 64 MB 页缓存并把临时表和排序放在内存里，大文件查询更快。切换引擎时如果端口还是上一个引擎的默认端口，会自动换成新引擎的默认端口；同一协议的引擎之间（MySQL 与 TiDB/OceanBase）只换名字，端口保持不变。MongoDB 使用 JSON 过滤条件查询集合，不使用 SQL；“数据库”一栏 Presto 填 `catalog/schema`（如 `hive/user_center`），Hive 填数据库名。
 - 连上后是 SQL 控制台，左侧面板自动切到“系统”页显示数据库监控；“数据源”树、SQL 编辑器和结果区是各自独立的圆角面板。各数据库连接在连接树和监控页上显示对应引擎的图标。树从连接展开到数据库，再列出表、视图、存储过程和用户，可以按表名或字段名搜索；Presto 的数据库是 catalog，展开后先列出 schema，每个 schema 下再列表和视图；展开表能看到字段、类型和主键。点击表在查询标签页里填入 `SELECT * FROM ... LIMIT 200` 并运行；点击视图打开它的定义，右键可以单独查询数据。
 - 连接行上的数据库下拉列出服务器上已有的库，选中后会用同一个账号重新连接该库并刷新表结构；PostgreSQL 留空时使用服务器的默认库。
 - 每个查询标签页有自己的 SQL 和结果，可以新建、切换和关闭；右上是“运行”（Ctrl+Enter）、“停止”、“格式化”和“执行计划”，编辑区带行号和 SQL 语法着色，会补全 SQL 关键字、表名和字段，输入 `表名.` 后补全该表的字段。鼠标停在表名上会弹出表结构：数据源、数据库、架构、表注释、字段（带字段注释）、主键和索引语句，建表语句按 SQL 语法着色，弹窗可上下滚动，文字可以选中复制。点击存储过程或函数会在新标签页里显示它的创建语句。打开的查询标签和 SQL 会按主机保存，重启后重新连接同一个主机时恢复。

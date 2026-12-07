@@ -3,6 +3,7 @@ package app
 import (
 	"database/sql"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -167,8 +168,23 @@ func TestDatabaseEngines(t *testing.T) {
 	}
 	h.Protocol = config.ProtocolSQLite
 	h.Database = &config.DatabaseSettings{Name: "data.db"}
-	if dsn := databaseDSN(h, "p"); dsn != "data.db" {
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "file:data.db?") ||
+		!strings.Contains(dsn, "_pragma=") || !strings.Contains(dsn, "temp_store") {
 		t.Errorf("SQLite DSN %q", dsn)
+	}
+	h.Database = &config.DatabaseSettings{Name: `C:\data\100%?.db`}
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "file:C:/data/100%25%3F.db?") {
+		t.Errorf("SQLite path DSN %q", dsn)
+	}
+	h.Database = nil
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "file::memory:?") ||
+		!strings.Contains(dsn, "cache=shared") {
+		t.Errorf("SQLite memory DSN %q", dsn)
+	}
+	h.Database = &config.DatabaseSettings{Name: "file:C:/data.db?mode=ro"}
+	if dsn := databaseDSN(h, "p"); !strings.HasPrefix(dsn, "file:C:/data.db?") ||
+		!strings.Contains(dsn, "mode=ro") || !strings.Contains(dsn, "_pragma=") {
+		t.Errorf("SQLite URI DSN %q", dsn)
 	}
 	h.Database = &config.DatabaseSettings{Name: "hive/user_center"}
 	h.Protocol = config.ProtocolPresto
@@ -210,10 +226,13 @@ func TestDatabaseEngines(t *testing.T) {
 	}
 }
 
-// The SQLite driver runs its own WASM build, which database_view.go must
-// embed: without it the driver registers but cannot open a file.
+// TestDatabaseSQLite opens a file the way the console does: a file: URI
+// carrying the console's pragmas, for a path that holds characters a URI
+// would read as its query.
 func TestDatabaseSQLite(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	path := filepath.Join(t.TempDir(), "big % run.db")
+	h := &config.Host{Protocol: config.ProtocolSQLite, Database: &config.DatabaseSettings{Name: path}}
+	db, err := sql.Open("sqlite3", databaseDSN(h, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,6 +242,51 @@ func TestDatabaseSQLite(t *testing.T) {
 	}
 	if _, err := db.Exec("CREATE TABLE t (id INTEGER)"); err != nil {
 		t.Fatal(err)
+	}
+	var cache int
+	if err := db.QueryRow("PRAGMA cache_size").Scan(&cache); err != nil {
+		t.Fatal(err)
+	}
+	if cache != -65536 {
+		t.Errorf("cache_size %d, want the console's -65536", cache)
+	}
+	var store int
+	if err := db.QueryRow("PRAGMA temp_store").Scan(&store); err != nil {
+		t.Fatal(err)
+	}
+	if store != 2 {
+		t.Errorf("temp_store %d, want 2 (memory)", store)
+	}
+	mem, err := sql.Open("sqlite3", databaseDSN(&config.Host{Protocol: config.ProtocolSQLite}, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mem.Close()
+	if _, err := mem.Exec("CREATE TABLE t (id INTEGER)"); err != nil {
+		t.Fatalf("in-memory database: %v", err)
+	}
+}
+
+// A cell's text for the grid follows the value the driver gave: numbers
+// keep their plain spelling, not a reflection's.
+func TestDatabaseValue(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for _, tc := range []struct {
+		in   any
+		want string
+	}{
+		{nil, "NULL"},
+		{"text", "text"},
+		{[]byte("bytes"), "bytes"},
+		{int64(42), "42"},
+		{3.5, "3.5"},
+		{true, "true"},
+		{false, "false"},
+		{at, "2026-01-02T03:04:05Z"},
+	} {
+		if got := dbValue(tc.in); got != tc.want {
+			t.Errorf("dbValue(%#v) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }
 

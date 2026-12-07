@@ -255,6 +255,7 @@ var assetProtocols = []struct {
 	color ui.Color
 }{
 	{"ssh", locales.AssetsSsh, assetBlue},
+	{"sftp", func() string { return "SFTP" }, assetBlue},
 	{"telnet", locales.ProtocolTelnet, assetCyan},
 	{"serial", locales.ProtocolSerial, assetOrange},
 	{"adb", locales.ProtocolADB, assetGreen},
@@ -272,6 +273,8 @@ func assetProtocolOf(h *config.Host) string {
 	switch {
 	case h.IsDatabase():
 		return "database"
+	case h.IsSFTP():
+		return "sftp"
 	case h.IsObject():
 		return "object"
 	case h.IsRedis():

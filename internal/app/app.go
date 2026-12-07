@@ -556,9 +556,14 @@ func (a *App) mainContent(c *ui.Context) {
 		return
 	}
 	// An object storage shows its files: it has no terminal to put them
-	// beside, and no panel of the shell's tabs.
+	// beside, and no panel of the shell's tabs. An SFTP-only session shows
+	// its files the same way.
 	if s := a.current(); s.isObject() {
 		a.objectArea(c)
+		return
+	}
+	if s := a.current(); s.isSFTP() {
+		a.sftpArea(c)
 		return
 	}
 	var monitor func()

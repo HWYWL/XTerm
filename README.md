@@ -26,7 +26,7 @@
 
 | 模块 | 它替你做的事 |
 |---|---|
-| **连接** | 主窗口里就有连接树，双击开会话；支持 SOCKS5 / HTTP 代理与跳板机（`ssh -J`，可多级，能检测环路），跳板机也可以单独一页来选。对象存储也能当主机连：阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 Kodo、AWS S3、Google Cloud、Azure Blob、MinIO、RustFS、WebDAV、FTP、SMB、NFS 和本地目录，连上就是它的文件管理器。串口（`COM3`、`/dev/ttyUSB0`）、Telnet 服务器、ADB 设备（USB 或局域网）、MySQL/MariaDB、TiDB、OceanBase、PostgreSQL、SQL Server、Oracle、SQLite、Presto、Hive、MongoDB、RDP 桌面和 VNC 桌面也是主机，连上就是终端或桌面。从 FinalShell、Xshell、SecureCRT、MobaXterm、`~/.ssh/config`、CSV/Excel 导入连接，也能把连接导出成 JSON 再从这个 JSON 导入回来。 |
+| **连接** | 主窗口里就有连接树，双击开会话；支持 SOCKS5 / HTTP 代理与跳板机（`ssh -J`，可多级，能检测环路），跳板机也可以单独一页来选。也能新建只有文件面板、没有终端的 SFTP 连接。对象存储也能当主机连：阿里云 OSS、腾讯云 COS、华为云 OBS、七牛云 Kodo、AWS S3、Google Cloud、Azure Blob、MinIO、RustFS、WebDAV、FTP、SMB、NFS 和本地目录，连上就是它的文件管理器。串口（`COM3`、`/dev/ttyUSB0`）、Telnet 服务器、ADB 设备（USB 或局域网）、MySQL/MariaDB、TiDB、OceanBase、PostgreSQL、SQL Server、Oracle、SQLite、Presto、Hive、MongoDB、RDP 桌面和 VNC 桌面也是主机，连上就是终端或桌面。从 FinalShell、Xshell、SecureCRT、MobaXterm、`~/.ssh/config`、CSV/Excel 导入连接，也能把连接导出成 JSON 再从这个 JSON 导入回来。 |
 | **终端** | Ghostty 的 libghostty-vt：分屏、查找、选中即复制、几百套配色、背景图片、连字、GBK/GB18030/Big5/Shift_JIS 等编码转换、可改的退格键与快捷键。 |
 | **文件** | SFTP 面板跟着终端的 `cd` 走；拖进来就上传，三个传输并行、可续、可打包 tar.gz；内置编辑器有语法高亮、查找替换、多光标、折叠，编码和换行符原样保存。 |
 | **笔记** | 左侧“笔记”页管理 `notes/` 里的 Markdown 和纯文本文档，支持文件夹、右键新建/重命名/删除/导出/上传任意文档、从资源管理器拖入文档；Markdown 边写边预览并自动保存，可以粘贴截图到 `notes/images/`，AI 也能整理文档。 |
@@ -73,9 +73,17 @@
 
 XTerm 有自己的版本号，从 0.0.1 开始；上游 FinallyShell 的版本独立演进。下面只展开最新一版，旧版收在折叠块里。
 
-### v0.7.6 <sub>最新</sub>
+### v0.7.7 <sub>最新</sub>
+
+- 主机可以只当 SFTP 用：同一个 SSH 登录、代理和跳板机，标签页里只有文件面板，没有终端、监控、分屏和隧道；下载、上传、编辑器和跨会话复制都照常。
+- SQLite 控制台打开和查询大文件快得多：内置 SQLite 升级到新版本，连接使用 64 MB 页缓存和内存临时表，展开表时才读这张表的字段；SQLite 的“参数”也真正生效，支持 `file:` URI 和 `mode=ro`、`_pragma=...` 等参数，路径里带 `%`、`?`、`#` 也能打开。
+
+<details>
+<summary><b>v0.7.6</b></summary>
 
 - 存储新增 WebDAV、FTP、SMB、NFS 四种文件协议：列目录、下载、上传、新建和删除文件夹，和对象存储一样用文件表格；WebDAV 可放行自签名 HTTPS 证书，NFS 地址带不带端口都能挂载。
+
+</details>
 
 <details>
 <summary><b>v0.7.5</b></summary>

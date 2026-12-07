@@ -80,6 +80,8 @@ func (a *App) hostIcon(c *ui.Context, h *config.Host, size float32, color ui.Col
 		switch {
 		case h != nil && h.IsObject():
 			glyph = "folder"
+		case h != nil && h.IsSFTP():
+			glyph = "folder"
 		case h != nil && h.IsSerial():
 			glyph = "cable"
 		case h != nil && h.IsTelnet():

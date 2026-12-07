@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -25,7 +26,6 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/microsoft/go-mssqldb"
 	_ "github.com/ncruces/go-sqlite3/driver"
-	_ "github.com/ncruces/go-sqlite3/embed"
 	_ "github.com/sijms/go-ora/v2"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -629,10 +629,7 @@ func databaseDSN(h *config.Host, secret string) string {
 		}
 		return dsn
 	case h.IsSQLite():
-		if name == "" {
-			return "file::memory:?cache=shared"
-		}
-		return name
+		return sqliteDSN(name, dbExtraParams(h))
 	case h.IsPresto():
 		u := &url.URL{Scheme: "http", User: url.UserPassword(h.User, secret), Host: addr}
 		q := u.Query()
@@ -670,6 +667,52 @@ func databaseDSN(h *config.Host, secret string) string {
 		u.RawQuery = q.Encode()
 		return u.String()
 	}
+}
+
+// sqliteDSN is SQLite's DSN: a file: URI with the pragmas that keep a
+// large file quick. The page cache is SQLite's own 2 MB by default, which
+// a big file thrashes; the console gives it 64 MB instead, and keeps
+// temporary tables and sorts in memory. The user's parameters come last,
+// so they can override any of these, and a name that is already a file:
+// URI keeps its own parameters too.
+func sqliteDSN(name string, extra url.Values) string {
+	uri := strings.TrimSpace(name)
+	if uri == "" {
+		uri = ":memory:"
+	}
+	if !strings.HasPrefix(uri, "file:") {
+		uri = "file:" + sqlitePath(uri)
+	}
+	base, raw, _ := strings.Cut(uri, "?")
+	params, err := url.ParseQuery(raw)
+	if err != nil {
+		params = url.Values{}
+	}
+	if base == "file::memory:" {
+		// The console's pooled connections must see one in-memory database.
+		if params.Get("cache") == "" {
+			params.Set("cache", "shared")
+		}
+	}
+	for _, pragma := range []string{
+		"busy_timeout(10000)",
+		"cache_size(-65536)",
+		"temp_store(MEMORY)",
+	} {
+		params.Add("_pragma", pragma)
+	}
+	dbMergeParams(params, extra)
+	return base + "?" + params.Encode()
+}
+
+// sqlitePath spells a filesystem path as the path of a file: URI.
+// Separators become /, and %, ? and # are escaped so that they are not
+// read as part of the URI's query or fragment instead of the file name.
+func sqlitePath(name string) string {
+	path := strings.ReplaceAll(name, `\`, `/`)
+	path = strings.ReplaceAll(path, "%", "%25")
+	path = strings.ReplaceAll(path, "?", "%3F")
+	return strings.ReplaceAll(path, "#", "%23")
 }
 
 // dbRun runs the current tab's query, or its selection, on a goroutine.
@@ -1503,8 +1546,19 @@ func dbValue(v any) string {
 	switch x := v.(type) {
 	case nil:
 		return "NULL"
+	case string:
+		return x
 	case []byte:
 		return string(x)
+	case int64:
+		return strconv.FormatInt(x, 10)
+	case float64:
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	case bool:
+		if x {
+			return "true"
+		}
+		return "false"
 	case time.Time:
 		return x.Format(time.RFC3339)
 	default:
@@ -2322,7 +2376,47 @@ func (a *App) dbLoadColumns(s *Session, table string) {
 		}()
 		return
 	}
-	if dialect := dbDialectOf(s.Host); dialect == dbSQLServerDialect || dialect == dbOracleDialect || dialect == dbSQLiteDialect {
+	if dialect := dbDialectOf(s.Host); dialect == dbSQLiteDialect {
+		// Only this table's columns: reading the whole schema again would
+		// cost a large file every expansion.
+		go func() {
+			res, err := db.QueryContext(context.Background(),
+				`SELECT name, type, pk, "notnull" FROM pragma_table_info(?)`, table)
+			if err != nil {
+				a.post(func() {
+					info.loading = false
+					info.err = err.Error()
+					a.redraw()
+				})
+				return
+			}
+			defer res.Close()
+			var cols []dbColumn
+			for res.Next() {
+				var col dbColumn
+				var pk, notNull int
+				if res.Scan(&col.name, &col.typ, &pk, &notNull) != nil {
+					continue
+				}
+				if col.typ == "" {
+					col.typ = "TEXT"
+				}
+				col.pk, col.notNull = pk != 0, notNull != 0
+				cols = append(cols, col)
+			}
+			a.post(func() {
+				info.loading = false
+				if err := res.Err(); err != nil {
+					info.err = err.Error()
+				} else {
+					info.cols, info.loaded = cols, true
+				}
+				a.redraw()
+			})
+		}()
+		return
+	}
+	if dialect := dbDialectOf(s.Host); dialect == dbSQLServerDialect || dialect == dbOracleDialect {
 		go func() {
 			all := dbReadTableColumns(db, dialect)
 			a.post(func() {

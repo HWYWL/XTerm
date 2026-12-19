@@ -78,7 +78,7 @@ func scrollView() ui.Element {
 		st = ui.NewScrollState()
 		scrollStates[key] = st
 	}
-	return scrollView().TrackScroll(st)
+	return ui.ScrollView().TrackScroll(st)
 }
 
 // ---- inputs ----
@@ -339,7 +339,7 @@ func tabsBase(v any) *ui.TabsParts {
 	switch p := v.(type) {
 	case *int:
 		sig := ui.NewSignal(*p)
-		tabs := tabsBase(sig)
+		tabs := ui.TabsBase(sig)
 		ui.Watch(sig.Get, func(n int, _ int) {
 			if n != *p {
 				*p = n
@@ -661,6 +661,47 @@ type OutlineState[K comparable] struct {
 	Indent     float32
 	Prefix     func(r OutlineRow)
 	Generation uint64
+
+	rows   []K
+	depths []int
+}
+
+// Rows is how many rows the tree showed last.
+func (s *OutlineState[K]) Rows() int { return len(s.rows) }
+
+// Item is the item of row i of the tree shown last.
+func (s *OutlineState[K]) Item(i int) K {
+	if i < 0 || i >= len(s.rows) {
+		var z K
+		return z
+	}
+	return s.rows[i]
+}
+
+// Depth is how deep row i of the tree shown last is.
+func (s *OutlineState[K]) Depth(i int) int {
+	if i < 0 || i >= len(s.depths) {
+		return 0
+	}
+	return s.depths[i]
+}
+
+func (s *OutlineState[K]) layout(roots []K, children func(K) []K) {
+	s.rows, s.depths = s.rows[:0], s.depths[:0]
+	open := s.Open.ensureSet()
+	var walk func([]K, int)
+	walk = func(ids []K, depth int) {
+		for _, k := range ids {
+			s.rows = append(s.rows, k)
+			s.depths = append(s.depths, depth)
+			if open.PeekHas(any(k)) {
+				if kids := children(k); len(kids) > 0 {
+					walk(kids, depth+1)
+				}
+			}
+		}
+	}
+	walk(roots, 0)
 }
 
 // OutlineRow is what an outline row's prefix gets in MyGo 1.0.
@@ -672,6 +713,7 @@ func outlineView[K comparable](state *OutlineState[K], roots []K, children func(
 	state.List.scroll = ensureScroll(state.List.scroll)
 	sig, set := beginList(&state.List, len(roots))
 	open := state.Open.ensureSet()
+	state.layout(roots, children)
 	t := ui.Tree[K, any](roots, func(k K) any { return any(k) }, children, func(k K, _ ui.TreeRow) {
 		row(k)
 	}).Expanded(open)
@@ -707,6 +749,7 @@ func outlineTableView[K comparable](state *OutlineState[K], columns []ui.TableCo
 	state.List.scroll = ensureScroll(state.List.scroll)
 	sig, set := beginList(&state.List, len(roots))
 	open := state.Open.ensureSet()
+	state.layout(roots, children)
 	t := ui.OutlineTable[K, any](roots, func(k K) any { return any(k) }, children, columns, cell).Expanded(open)
 	if state.Indent > 0 {
 		t.Indent(state.Indent)

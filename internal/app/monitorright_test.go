@@ -160,11 +160,11 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 		return y
 	}
 	y := handle()
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	for i := float32(1); i <= 4; i++ {
-		tt.Move(x, y+100*i/4)
+		tt.MoveTo(ui.Point{X: x, Y: y + 100*i/4})
 	}
-	tt.Release(x, y+100)
+	tt.Release(ui.Point{X: x, Y: y + 100})
 	tt.Frame()
 	if a.rightMonitorPct <= defaultRightMonitorPct+5 {
 		t.Fatalf("rightMonitorPct %v after the drag", a.rightMonitorPct)
@@ -178,18 +178,18 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	}
 	// The monitor keeps its least height when dragged up all the way.
 	y = handle()
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	for i := float32(1); i <= 4; i++ {
-		tt.Move(x, y-2000*i/4)
+		tt.MoveTo(ui.Point{X: x, Y: y - 2000*i/4})
 	}
-	tt.Release(x, 0)
+	tt.Release(ui.Point{X: x, Y: 0})
 	tt.Frame()
 	if got := a.rightMonitorPct / 100 * (winH - 1); got < rightMonitorLimits.first-0.5 {
 		t.Errorf("monitor %v DIPs high, the least is %v", got, rightMonitorLimits.first)
 	}
 	y = handle()
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	tt.ClickAt(ui.Point{X: x, Y: y})
+	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if a.rightMonitorPct != defaultRightMonitorPct {
 		t.Errorf("rightMonitorPct %v after a double click", a.rightMonitorPct)

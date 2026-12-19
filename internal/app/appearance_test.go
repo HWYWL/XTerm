@@ -210,7 +210,7 @@ func TestLookAppliesToOpenTerminals(t *testing.T) {
 	connecting := demoSession(a, "db-1", "10.0.0.12")
 	made := a.terminalOptions(connecting.Host) // as connecting began
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	light := mustTheme(t, config.DefaultTermTheme).Background
 	until(t, tt, "the first look", func() bool {
@@ -412,7 +412,7 @@ func TestLookPagesInChinese(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	main := ui.NewTester(a.View, 1280, 820)
+	main := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = main
 	main.SetLocale("zh-Hans")
 	main.Frame()
@@ -509,7 +509,7 @@ func TestBackgroundImage(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	main := ui.NewTester(a.View, 1280, 820)
+	main := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = main
 	main.Frame()
 	saveShot(t, main, "terminal-background-en.png")
@@ -629,7 +629,7 @@ func TestDefaultTerminalThemesFollowAppearance(t *testing.T) {
 
 func TestTerminalBackgroundFollowsAppearance(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	s := demoSession(a, "web", "web.example")
 	done := make(chan struct{})

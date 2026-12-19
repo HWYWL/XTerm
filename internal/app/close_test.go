@@ -25,7 +25,7 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 	for i, name := range []string{"alpha", "bravo", "charlie"} {
 		coloredSession(t, a, name, i)
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	shows := map[string]color.RGBA{}
 	for i, s := range a.sessions {
@@ -112,11 +112,11 @@ var closeWith = map[string]func(t *testing.T, a *App, tt *ui.Tester, row int){
 			t.Fatalf("no close button; texts %q", tt.Texts())
 		}
 		_, y := rowCenter(t, tt, a.sessions[row].label())
-		tt.Move(btn.X+btn.W/2, y)
-		tt.ClickAt(btn.X+btn.W/2, y)
+		tt.MoveTo(ui.Point{X: btn.X + btn.W/2, Y: y})
+		tt.ClickAt(ui.Point{X: btn.X + btn.W/2, Y: y})
 	},
 	"menu": func(t *testing.T, a *App, tt *ui.Tester, row int) {
-		tt.RightClickAt(rowCenter(t, tt, a.sessions[row].label()))
+		tt.RightClickAt(ptOf(rowCenter(t, tt, a.sessions[row].label())))
 		if err := tt.ChooseMenuItem(locales.Close()); err != nil {
 			t.Fatalf("%v; menu %q", err, tt.Menu())
 		}

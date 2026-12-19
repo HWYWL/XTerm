@@ -51,7 +51,7 @@ func TestConnectAllFromPage(t *testing.T) {
 			tab := a.sessions[0]
 			tt.Frame()
 
-			tt.RightClickAt(connRow(t, tt, "Production"))
+			tt.RightClickAt(ptOf(connRow(t, tt, "Production")))
 			tt.Frame()
 			if menu := tt.Menu(); len(menu) < 2 || menu[0] != locales.ConnectAll() || menu[1] != "-" {
 				t.Fatalf("menu %q", menu)
@@ -69,13 +69,13 @@ func TestConnectAllFromPage(t *testing.T) {
 
 			// The deleted host in Lab is left out.
 			// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-			connMenu(tt, "Lab", locales.ConnectAll())
+			connMenu(t, tt, "Lab", locales.ConnectAll())
 			if got, want := sessionHosts(a), []string{"pg", "web-1", "web-2", "pi"}; !slices.Equal(got, want) {
 				t.Fatalf("sessions %q, want %q", got, want)
 			}
 
 			// A folder with only a deleted host has nothing to connect.
-			tt.RightClickAt(connRow(t, tt, "Empty"))
+			tt.RightClickAt(ptOf(connRow(t, tt, "Empty")))
 			tt.Frame()
 			if err := tt.ChooseMenuItem(locales.ConnectAll()); err == nil {
 				t.Error("Connect all is enabled on an empty folder")
@@ -107,11 +107,11 @@ func TestConnectAllMenu(t *testing.T) {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				w.view()
-			}, w.spec.Width, w.spec.Height)
+			}, float32(w.spec.Width), float32(w.spec.Height))
 			tt.SetScale(2)
 			tt.SetLocale(lang)
 			tt.Frame()
-			tt.RightClickAt(rowCenter(t, tt, "Production"))
+			tt.RightClickAt(ptOf(rowCenter(t, tt, "Production")))
 			tt.Frame()
 			if !tt.HasText(locales.ConnectAll()) {
 				t.Errorf("no %q; texts %q", locales.ConnectAll(), tt.Texts())
@@ -143,7 +143,7 @@ func TestConnectAllAsks(t *testing.T) {
 				want = append(want, id)
 			}
 			unreachable(a)
-			mainWin := ui.NewTester(a.View, 1280, 820)
+			mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 			p.tt = mainWin
 			a.openManager()
 			tt := p.show(t, WindowManager)
@@ -195,7 +195,7 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	tt.Frame()
 
 	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	connMenu(tt, "Keys", locales.ConnectAll())
+	connMenu(t, tt, "Keys", locales.ConnectAll())
 	p.until(t, "the prompt for p1", func() bool { return a.pwOpen && a.pwNeed.host.ID == "p1" })
 	if len(a.sessions) != 1 || !tab.isNewTab() {
 		t.Fatalf("sessions %q before the answer", sessionHosts(a))

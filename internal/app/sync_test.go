@@ -308,7 +308,7 @@ func TestSyncAutomatically(t *testing.T) {
 	one := newDevice(t, r)
 	one.a.settings.Sync.Auto = true
 	one.addHost("h1", "web")
-	tt := ui.NewTester(one.a.View, 1000, 700)
+	tt := ui.NewTester(one.a.View, float32(1000), float32(700))
 	one.p.tt = tt
 	tt.Frame()
 	one.p.until(t, "the first sync", func() bool { return r.writes() == 1 && !one.a.sync.running })

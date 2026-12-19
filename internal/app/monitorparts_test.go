@@ -47,7 +47,7 @@ func monitorPartsApp(t *testing.T, lang string) (*App, *ui.Tester, *Session) {
 		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
 		a.View()
-	}, 1280, 820)
+	}, float32(1280), float32(820))
 	tt.SetLocale(lang)
 	p.tt = tt
 	tt.Frame()
@@ -128,7 +128,7 @@ func TestMonitorPartsMenu(t *testing.T) {
 		t.Errorf("all hidden: texts %q", tt.Texts())
 	}
 	// The empty room under the hint has the menu too.
-	tt.RightClickAt(120, 300)
+	tt.RightClickAt(ui.Point{X: 120, Y: 300})
 	if menuChecked(t, tt, locales.MonitorPartNetwork()) {
 		t.Error("network checked while hidden")
 	}

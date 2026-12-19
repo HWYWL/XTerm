@@ -309,7 +309,7 @@ func TestDatabasePrestoSchemas(t *testing.T) {
 	}
 	s.dbState.schemaOpen["user_center"] = true
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"hive", "test_user_center", "user_center", "users", "roles"} {
@@ -334,7 +334,7 @@ func TestDatabaseQueryTabMenu(t *testing.T) {
 	a.active = 0
 	a.dbAddQuery(s)
 	q := s.dbState.currentQuery()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if err := tt.RightClick(q.name); err != nil {
@@ -443,7 +443,7 @@ func TestDatabaseMonitorNewEngines(t *testing.T) {
 			s.dbState.monitorHistory = []float64{1, 2, 3, 4}
 			a.left.page = leftSystem
 			a.active = 0
-			tt := ui.NewTester(a.View, 1280, 820)
+			tt := ui.NewTester(a.View, float32(1280), float32(820))
 			p.tt = tt
 			tt.Frame()
 			for _, want := range tc.want {
@@ -489,7 +489,7 @@ func TestMongoMonitorDecode(t *testing.T) {
 func TestDatabaseDDLSpans(t *testing.T) {
 	ddl := "create table \"t\" (id NUMBER(10) not null, name VARCHAR2(32) -- 名称\n);"
 	th := editor.DefaultTheme(&ui.Theme{})
-	spans := dbDDLSpans(ddl, th)
+	spans, kinds := dbDDLTokens(ddl, th)
 	var text strings.Builder
 	for _, span := range spans {
 		text.WriteString(span.Text)
@@ -498,17 +498,16 @@ func TestDatabaseDDLSpans(t *testing.T) {
 		t.Errorf("spans say %q", text.String())
 	}
 	colored := map[string]bool{}
-	for _, span := range spans {
-		colored[strings.TrimSpace(span.Text)] = span.Color != th.Tokens[editor.TokenText].Color
+	for i, span := range spans {
+		colored[strings.TrimSpace(span.Text)] = kinds[i] != editor.TokenText
 	}
 	for _, want := range []string{"create", "NUMBER", "VARCHAR2", "-- 名称"} {
 		if !colored[want] {
 			t.Errorf("%q is not colored; spans %+v", want, spans)
 		}
 	}
-	keyword := th.Tokens[editor.TokenKeyword].Color
-	if spans[0].Color != keyword {
-		t.Errorf("create in %v, want the keyword color %v", spans[0].Color, keyword)
+	if kinds[0] != editor.TokenKeyword {
+		t.Errorf("create in %v, want the keyword token", kinds[0])
 	}
 }
 
@@ -574,7 +573,7 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	q.executed, q.total = 1, 2
 	q.row = 0
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	tt.Frame()
@@ -583,13 +582,13 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	// A click on a cell chooses that cell, not the whole row; its menu
 	// copies the value.
 	if rect, ok := tt.Find("dev"); ok {
-		tt.ClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+		tt.ClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 		tt.Frame()
 		if s.dbState.cursorRow != q.row || s.dbState.cursorCol != 1 {
 			t.Errorf("cell click: row %d col %d, want row %d col 1",
 				s.dbState.cursorRow, s.dbState.cursorCol, q.row)
 		}
-		tt.RightClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+		tt.RightClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 		menu := strings.Join(tt.Menu(), "|")
 		if !strings.Contains(menu, locales.Copy()) {
 			t.Errorf("cell menu %q has no %q", menu, locales.Copy())
@@ -600,20 +599,22 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	// A click on a row number chooses the row; Shift-click extends the
 	// range, and a right-click on a cell of a chosen row copies the row.
 	if gutter, ok := tt.Find(fmt.Sprintf(locales.DatabaseRowNumber(), 1)); ok {
-		tt.ClickAt(gutter.X+gutter.W/2, gutter.Y+gutter.H/2)
+		tt.ClickAt(ui.Point{X: gutter.X + gutter.W/2, Y: gutter.Y + gutter.H/2})
 		tt.Frame()
 		if s.dbState.cursorCol != -1 || q.row != 0 {
 			t.Errorf("row click: row %d col %d", q.row, s.dbState.cursorCol)
 		}
 		if third, ok := tt.Find(fmt.Sprintf(locales.DatabaseRowNumber(), 3)); ok {
-			tt.ClickAtWith(ui.Shift, third.X+third.W/2, third.Y+third.H/2)
+			tt.HoldModifiers(ui.Shift)
+			tt.ClickAt(ui.Point{X: third.X + third.W/2, Y: third.Y + third.H/2})
+			tt.HoldModifiers(0)
 			tt.Frame()
 			if q.row != 2 || s.dbState.selAnchor != 0 || s.dbState.cursorCol != -1 {
 				t.Fatalf("shift click: row %d anchor %d col %d",
 					q.row, s.dbState.selAnchor, s.dbState.cursorCol)
 			}
 			if cell, ok := tt.Find("dev"); ok {
-				tt.RightClickAt(cell.X+cell.W/2, cell.Y+cell.H/2)
+				tt.RightClickAt(ui.Point{X: cell.X + cell.W/2, Y: cell.Y + cell.H/2})
 				if err := tt.ChooseMenuItem(locales.Copy()); err != nil {
 					t.Fatalf("copy a chosen row: %v", err)
 				}
@@ -623,11 +624,11 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 			}
 			// Dragging a row number down takes the rows it passes.
 			x, y := third.X+third.W/2, third.Y+third.H/2
-			tt.Press(gutter.X+gutter.W/2, gutter.Y+gutter.H/2)
+			tt.Press(ui.Point{X: gutter.X + gutter.W/2, Y: gutter.Y + gutter.H/2}, 0)
 			tt.Frame()
-			tt.Move(x, y)
+			tt.MoveTo(ui.Point{X: x, Y: y})
 			tt.Frame()
-			tt.Release(x, y)
+			tt.Release(ui.Point{X: x, Y: y})
 			tt.Frame()
 			if q.row != 2 || s.dbState.selAnchor != 0 || s.dbState.cursorCol != -1 {
 				t.Errorf("drag: row %d anchor %d col %d",
@@ -696,7 +697,7 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	// it runs the selection when there is one.
 	q.code.SetSelections(editor.Selection{Anchor: 0, Head: 24})
 	tt.Frame()
-	tt.RightClickAt(700, 220)
+	tt.RightClickAt(ui.Point{X: 700, Y: 220})
 	editorMenu := strings.Join(tt.Menu(), "|")
 	if !strings.Contains(editorMenu, locales.DatabaseRun()) {
 		t.Errorf("SQL editor menu %q has no %q", editorMenu, locales.DatabaseRun())
@@ -730,7 +731,7 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	if !a.monitorOnRight() || a.rightWidth == 0 {
 		t.Errorf("monitor side %q, right column %v", a.monitorSide, a.rightWidth)
 	}
-	tt.SetSize(1280, 820)
+	tt.Resize(float32(1280), float32(820))
 	rows := make([][]string, 100)
 	for i := range rows {
 		rows[i] = []string{strconv.Itoa(i + 1), "dev", "开发环境", "4", "2026-09-01 10:12:04", "olgame_order", "ad-match.callback.rate-map"}
@@ -831,7 +832,7 @@ func TestEditDatabaseOpensDatabasePage(t *testing.T) {
 	if !tt.HasText(locales.FieldDatabaseKind()) || tt.HasText(locales.EditorPageSSH()) {
 		t.Errorf("wrong page; texts %q", tt.Texts())
 	}
-	tt.SetSize(680, 540)
+	tt.Resize(float32(680), float32(540))
 	tt.Frame()
 	saveShot(t, tt, "editor-database-edit-en.png")
 }

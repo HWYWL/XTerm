@@ -140,7 +140,7 @@ func TestAssetsWindow(t *testing.T) {
 	}
 	a.assetDays = []config.AssetDay{{Day: config.DayKey(now), Login: 1, Cmd: 3}}
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if err := tt.Click(locales.PluginAssetsName()); err != nil {

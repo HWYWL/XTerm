@@ -197,7 +197,7 @@ func networkApp(t *testing.T) (*App, *fakePlatform, *Session, *fakeNetwork, *fak
 	a.geo.online = &geo.Online{IPAPI: srv.URL + "/batch", IPSB: srv.URL + "/geoip/"}
 	a.bottomTab = tabNetwork
 	a.terminalPct = 28
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	p.until(t, "the sockets", func() bool { return s.net.loaded })
@@ -307,7 +307,7 @@ func TestNetworkWithoutLocations(t *testing.T) {
 	if !ok {
 		t.Fatalf("no Connections column; texts %q", tt.Texts())
 	}
-	tt.ClickAt(head.Bounds.X+head.Bounds.W/2, head.Bounds.Y+head.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: head.Bounds.X + head.Bounds.W/2, Y: head.Bounds.Y + head.Bounds.H/2})
 	tt.Frame()
 	if v := s.net.shown(); s.net.sort.Column != "conns" || len(v[len(v)-1].Conns) != 4 {
 		t.Errorf("by connections: %+v", s.net.sort)

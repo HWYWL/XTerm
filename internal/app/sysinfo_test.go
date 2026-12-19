@@ -71,13 +71,13 @@ func clickButton(t *testing.T, tt *ui.Tester, name string) {
 	if !ok {
 		t.Fatalf("no %q button; texts %q", name, tt.Texts())
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 }
 
 func TestSidePanelSkeleton(t *testing.T) {
 	a, p := testApp(t)
 	a.setLeftPage(leftSystem) // the monitor's page
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"IP -", "Up -", "Load -", "0%", locales.SystemInfo(), locales.DiskPath()} {
@@ -113,7 +113,7 @@ func TestSysInfoDialog(t *testing.T) {
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 
@@ -197,7 +197,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 
@@ -264,7 +264,7 @@ func TestCopyServerAddress(t *testing.T) {
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 
@@ -303,7 +303,7 @@ func TestSysInfoMonitorOff(t *testing.T) {
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{"IP 45.56.78.90", locales.MonitorOff(), "Up -", "Load -"} {

@@ -148,12 +148,12 @@ func TestQuickCommandsDisabled(t *testing.T) {
 	a, p, s, conn, tt := barTerm(t)
 	demoQuick(a, false)
 	quickTab(t, tt)
-	if info, ok := tt.Access("Disk"); !ok || info.Disabled {
+	if info, ok := tt.AccessNamed("Disk"); !ok || info.Disabled {
 		t.Errorf("connected: %+v, found %v", info, ok)
 	}
 	s.status = statusClosed
 	tt.Frame()
-	if info, ok := tt.Access("Disk"); !ok || !info.Disabled {
+	if info, ok := tt.AccessNamed("Disk"); !ok || !info.Disabled {
 		t.Errorf("not connected: %+v, found %v", info, ok)
 	}
 	if !tt.HasText(locales.QuickOffline()) {
@@ -174,7 +174,7 @@ func TestQuickCommandsDisabled(t *testing.T) {
 	// A new tab: the commands can be managed, not sent.
 	a.NewTab()
 	tt.Frame()
-	if info, ok := tt.Access("Disk"); !ok || !info.Disabled {
+	if info, ok := tt.AccessNamed("Disk"); !ok || !info.Disabled {
 		t.Errorf("new tab: %+v, found %v", info, ok)
 	}
 	saveShot(t, tt, "quick-commands-disabled-en.png")
@@ -529,7 +529,7 @@ func menuShots(t *testing.T, a *App, p *fakePlatform, s *Session) {
 			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
 			a.View()
-		}, 1280, 820)
+		}, float32(1280), float32(820))
 		tt.SetLocale(lang)
 		p.tt = tt
 		tt.Frame()
@@ -626,7 +626,7 @@ func TestSSHQuickCommands(t *testing.T) {
 	q := config.NewQuickCommands()
 	q.AddCommand(&config.QuickCommand{Name: "Go and write", Text: "cd /usr/share\npwd > " + out, Enter: true}, "")
 	a.quickUI.store = q
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	quickTab(t, tt)
 	if err := tt.Click("Go and write"); err != nil {

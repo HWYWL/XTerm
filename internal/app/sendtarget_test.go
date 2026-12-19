@@ -250,11 +250,11 @@ func TestSendTargetChosen(t *testing.T) {
 	// Every session is listed, with the one not connected; not the new
 	// tab nor the panel row.
 	for _, name := range []string{"web-1", "web-2", "db-1"} {
-		if _, ok := tt.Access(locales.SendToTip(name)); !ok {
+		if _, ok := tt.AccessNamed(locales.SendToTip(name)); !ok {
 			t.Errorf("%s not listed", name)
 		}
 	}
-	if _, ok := tt.Access(locales.SendToTip(locales.NewTab())); ok {
+	if _, ok := tt.AccessNamed(locales.SendToTip(locales.NewTab())); ok {
 		t.Error("the new tab is listed")
 	}
 	if err := tt.Click(locales.SendToTip("web-2")); err != nil {

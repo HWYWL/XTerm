@@ -30,7 +30,7 @@ func TestTerminalEffects(t *testing.T) {
 	s.setTerm(term)
 	term.Feed([]byte("INFO service started\n\x1b[31mERROR request failed\x1b[0m\nWARN retrying\n"))
 	a.active = len(a.sessions) - 1
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	saveShot(t, tt, "terminal-effects-off-en.png")

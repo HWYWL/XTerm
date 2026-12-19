@@ -108,11 +108,11 @@ func TestRightPanelWidth(t *testing.T) {
 	drag := func(by float32) {
 		t.Helper()
 		x := handle()
-		tt.Press(x, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
 		for i := float32(1); i <= 4; i++ {
-			tt.Move(x+by*i/4, y)
+			tt.MoveTo(ui.Point{X: x + by*i/4, Y: y})
 		}
-		tt.Release(x+by, y)
+		tt.Release(ui.Point{X: x + by, Y: y})
 		tt.Frame()
 	}
 	drag(-100)
@@ -141,15 +141,15 @@ func TestRightPanelWidth(t *testing.T) {
 
 	// A double click puts the default back.
 	x := handle()
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	tt.ClickAt(ui.Point{X: x, Y: y})
+	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if a.rightWidth != defaultRightWidth {
 		t.Errorf("width %v after a double click, want %v", a.rightWidth, defaultRightWidth)
 	}
 
 	// A wider window gives the room to the terminal.
-	tt.SetSize(1600, 820)
+	tt.Resize(float32(1600), float32(820))
 	tt.Frame()
 	if r, ok := tt.Find(locales.TabFiles()); !ok || r.X < 1600-defaultRightWidth || r.X > 1600-defaultRightWidth+40 {
 		t.Errorf("Files tab at %+v in a wider window", r)
@@ -340,14 +340,14 @@ func TestPanelTabsWheel(t *testing.T) {
 		defer func() { a.setPanelOnRight(true); tt.Frame() }()
 		return last().W
 	}()
-	if r := last(); r.W >= full || a.panelTabsScroll.MaxX <= 0 {
+	if r := last(); r.W >= full || a.panelTabsScroll.MaxX() <= 0 {
 		t.Fatalf("Commands %+v in view at %v DIPs: nothing to scroll", r, a.rightWidth)
 	}
 	files, _ := tt.Find(locales.TabFiles())
 	saveShot(t, tt, "panel-right-tabs-start-en.png")
 
 	y := hide.Y + hide.H/2
-	tt.Wheel(files.X+files.W/2, y, 0, 120)
+	tt.Wheel(ui.Point{X: files.X + files.W/2, Y: y}, 0, 120, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r := last(); !near(r.W, full) || r.X+r.W > hide.X {
@@ -358,7 +358,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	}
 	saveShot(t, tt, "panel-right-tabs-wheeled-en.png")
 
-	tt.Wheel(files.X+files.W/2, y, 0, -120)
+	tt.Wheel(ui.Point{X: files.X + files.W/2, Y: y}, 0, -120, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {
@@ -366,7 +366,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	}
 
 	// Over the terminal, the wheel leaves the tabs alone.
-	tt.Wheel(termSpotX, termSpotY, 0, 120)
+	tt.Wheel(ui.Point{X: termSpotX, Y: termSpotY}, 0, 120, false, 0)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {

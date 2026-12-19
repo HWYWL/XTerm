@@ -58,7 +58,7 @@ func newEditorFixture(t *testing.T) *editorFixture {
 	h := &config.Host{ID: "files", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
@@ -129,8 +129,8 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	if !ok {
 		t.Fatalf("no deploy.sh; texts %q", tt.Texts())
 	}
-	tt.ClickAt(box.X+4, box.Y+box.H/2)
-	tt.ClickAt(box.X+4, box.Y+box.H/2)
+	tt.ClickAt(ui.Point{X: box.X + 4, Y: box.Y + box.H/2})
+	tt.ClickAt(ui.Point{X: box.X + 4, Y: box.Y + box.H/2})
 	tt.Frame()
 	if !a.windowOpen(WindowFileEditor) {
 		t.Fatal("a double click did not open the editor")

@@ -77,7 +77,7 @@ func filesSession(t *testing.T, a *App, p *fakePlatform) (*Session, string, *ui.
 	s.sftp = localSFTP(t)
 	s.files = fileState{}
 	s.files.init()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openDir(s, remote)
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
@@ -225,7 +225,7 @@ func TestDownloadPopoverRunning(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	demoTransfers(a, s)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText("3") { // the badge
@@ -477,7 +477,7 @@ func TestFormatting(t *testing.T) {
 		for _, s := range []string{"/home/me/Downloads", "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/Downloads/servers"} {
 			got = append(got, widgets.MiddleEllipsis(s, 200, 12.5))
 		}
-	}, 400, 100)
+	}, float32(400), float32(100))
 	tt.Frame()
 	if got[0] != "/home/me/Downloads" {
 		t.Errorf("short path %q", got[0])

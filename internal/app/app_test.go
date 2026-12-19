@@ -178,7 +178,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 		term.Feed([]byte("[root@web-1 ~]# ls\r\n\x1b[1;34mlogs\x1b[0m  \x1b[1;32mdeploy.sh\x1b[0m  中文文件名.txt\r\n[root@web-1 ~]# "))
 	}
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{locales.SessionsTab(), "web-1", "db-1", "libacl.so.1", "Name", "Files", "Transfers"} {
@@ -217,7 +217,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 
 func TestConnectionManager(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	managerKey := a.shortcut(scManager)
 	tt.Key(managerKey.Mods, managerKey.Key) // with no hosts, on a new one
@@ -280,7 +280,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	s.files = fileState{}
 	s.files.init()
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openDir(s, remote)
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
@@ -294,7 +294,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	if !ok {
 		t.Fatal("no table header")
 	}
-	if !tt.DropFiles(box.X+40, box.Y+120, report, filepath.Join(local, "photos")) {
+	if !tt.DropFiles(ui.Point{X: box.X + 40, Y: box.Y + 120}, report, filepath.Join(local, "photos")) {
 		t.Fatal("the table took no files")
 	}
 	p.until(t, "the uploads", func() bool { return len(a.transfers.jobs) == 2 && a.transfers.active() == 0 })
@@ -312,7 +312,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	p.until(t, "the refreshed listing", func() bool { return len(s.files.entries) == 2 })
 
 	// Dropping it again asks before replacing.
-	tt.DropFiles(box.X+40, box.Y+120, report)
+	tt.DropFiles(ui.Point{X: box.X + 40, Y: box.Y + 120}, report)
 	p.until(t, "the question", func() bool { return a.replace != nil })
 	tt.Frame()
 	if !tt.HasText(locales.ReplaceTitle()) {
@@ -381,4 +381,13 @@ func TestErrorsInBothLanguages(t *testing.T) {
 	if !strings.Contains(en, "shell") || !strings.Contains(zh, "终端") {
 		t.Errorf("en %q zh %q", en, zh)
 	}
+}
+
+// ptOf makes a point of x and y, for the tests that passed a helper's two
+// results straight to a click.
+func ptOf(p ...float32) ui.Point {
+	if len(p) < 2 {
+		return ui.Point{}
+	}
+	return ui.Point{X: p[0], Y: p[1]}
 }

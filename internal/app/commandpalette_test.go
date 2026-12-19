@@ -10,7 +10,7 @@ import (
 
 func TestCommandPaletteOpensSettings(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
 	tt.Frame()
 	tt.Key(ui.Ctrl|ui.Shift, ui.KeyP)

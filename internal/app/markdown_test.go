@@ -73,7 +73,7 @@ func TestAIComposerStaysInPanel(t *testing.T) {
 	a, p, tt, s := aiApp(t, srv.URL)
 	// A short window: the panel has little room, and the list above the
 	// composer scrolls rather than pushing it out.
-	tt.SetSize(1280, 620)
+	tt.Resize(float32(1280), float32(620))
 	a.terminalPct = 75
 	s.ai.input = "hi"
 	a.aiSend(s)

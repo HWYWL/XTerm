@@ -139,7 +139,7 @@ func startApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, map[string]*config
 	a, p := testApp(t)
 	hosts := startHosts(a)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	tt.Frame()
@@ -254,7 +254,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 func TestConnectFromNewTab(t *testing.T) {
 	connectBy := map[string]func(t *testing.T, a *App, tt *ui.Tester){
 		"click": func(t *testing.T, a *App, tt *ui.Tester) {
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			tt.ClickAt(ptOf(rowCenter(t, tt, "web-1")))
 		},
 		"enter": func(t *testing.T, a *App, tt *ui.Tester) {
 			tt.Type("shop") // the search has the focus
@@ -282,7 +282,7 @@ func TestConnectFromNewTab(t *testing.T) {
 			h := a.hosts.Host("id-web-1")
 			// A port nothing listens on, to fail at once.
 			h.Auth, h.KeyPath, h.Addr, h.Port = config.AuthPassword, "", "127.0.0.1", 1
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			tt.ClickAt(ptOf(rowCenter(t, tt, "web-1")))
 			// Asked once the credential store has none.
 			a.plat.(*fakePlatform).until(t, "the password prompt", func() bool { return a.pwOpen })
 			if a.sessions[1].Host != nil {
@@ -300,7 +300,7 @@ func TestConnectFromNewTab(t *testing.T) {
 			}
 			manager := a.plat.(*fakePlatform).show(t, WindowManager)
 			manager.Frame()
-			manager.ClickAt(rowCenter(t, manager, "web-1"))
+			manager.ClickAt(ptOf(rowCenter(t, manager, "web-1")))
 			manager.Key(0, ui.KeyEnter)
 			if a.windowOpen(WindowManager) {
 				t.Error("the manager stayed open")
@@ -382,7 +382,7 @@ func TestOpenWithNewTabsOpen(t *testing.T) {
 
 			a.active = 0 // the new tab
 			tt.Frame()
-			tt.RightClickAt(rowCenter(t, tt, s.Host.Target()))
+			tt.RightClickAt(ptOf(rowCenter(t, tt, s.Host.Target())))
 			if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
 				t.Fatalf("%v; menu %q", err, tt.Menu())
 			}
@@ -423,7 +423,7 @@ func TestNewTabRows(t *testing.T) {
 	if !ok {
 		t.Fatal("no local terminal button")
 	}
-	tt.ClickAt(local.X+local.W+2+local.W/2, local.Y+local.H/2)
+	tt.ClickAt(ui.Point{X: local.X + local.W + 2 + local.W/2, Y: local.Y + local.H/2})
 	if len(a.sessions) != 3 || !a.sessions[2].isNewTab() || a.active != 2 {
 		t.Fatalf("+ made %d rows, active %d", len(a.sessions), a.active)
 	}
@@ -453,7 +453,7 @@ func TestNewTabRows(t *testing.T) {
 	// A new tab's menu has Close alone.
 	a.setLeftPage(leftSessions)
 	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, locales.NotConnected())) // the + button is "New tab" too
+	tt.RightClickAt(ptOf(rowCenter(t, tt, locales.NotConnected()))) // the + button is "New tab" too
 	if items := tt.Menu(); len(items) != 1 {
 		t.Errorf("menu %q", items)
 	}
@@ -482,7 +482,7 @@ func TestNewTabRows(t *testing.T) {
 	if !tt.HasText(locales.QuickConnect()) || !tt.HasText(locales.NoSessions()) {
 		t.Errorf("no start page with the list empty; texts %q", tt.Texts())
 	}
-	tt.ClickAt(rowCenter(t, tt, "db-1"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "db-1")))
 	if len(a.sessions) != 1 || a.sessions[0].Host.Name != "db-1" || a.active != 0 {
 		t.Errorf("connecting with no row opened %d rows, active %d", len(a.sessions), a.active)
 	}
@@ -491,7 +491,7 @@ func TestNewTabRows(t *testing.T) {
 func TestStartPageWithoutHosts(t *testing.T) {
 	a, p := testApp(t)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText(locales.NoHostsTitle()) || tt.HasText(locales.QuickConnect()) {
@@ -514,7 +514,7 @@ func TestStartPageWithoutHosts(t *testing.T) {
 func TestStartPageWithoutHostsOpensManager(t *testing.T) {
 	a, p := testApp(t)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if err := tt.Click(locales.ConnectionManager()); err != nil {
@@ -564,7 +564,7 @@ func TestStartPageShots(t *testing.T) {
 			e, ep := testApp(t)
 			ep.SetLocale(lang)
 			e.NewTab()
-			et := ui.NewTester(e.View, 1280, 820)
+			et := ui.NewTester(e.View, float32(1280), float32(820))
 			et.SetLocale(lang)
 			et.Frame()
 			saveShot(t, et, "start-empty-"+lang+".png")

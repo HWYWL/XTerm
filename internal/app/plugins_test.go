@@ -58,7 +58,7 @@ func TestPluginStore(t *testing.T) {
 // chips that filter them, and a plugin off taking its icons with it.
 func TestPluginCenter(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 
@@ -154,7 +154,7 @@ func TestPluginCenter(t *testing.T) {
 // A plugin turned off takes the entries outside the center with it.
 func TestPluginEntriesGone(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if err := tt.Click(locales.ConnectionManager()); err != nil {

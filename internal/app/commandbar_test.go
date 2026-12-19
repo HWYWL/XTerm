@@ -37,10 +37,10 @@ func barTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester)
 	t.Cleanup(func() { term.Close() })
 	s.setTerm(term)
 	term.Feed([]byte("[root@web-1 ~]# "))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.history.pending.Wait)
-	tt.ClickAt(760, 200) // in the terminal
+	tt.ClickAt(ui.Point{X: 760, Y: 200}) // in the terminal
 	conn.sent(t, term)
 	return a, p, s, conn, tt
 }
@@ -132,9 +132,9 @@ func TestCommandBarDisabled(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	s.status, s.err = statusClosed, errConnectionLost
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	info, ok := tt.Access(locales.CmdBarLabel())
+	info, ok := tt.AccessNamed(locales.CmdBarLabel())
 	if !ok || !info.Disabled {
 		t.Errorf("bar of a closed session: %+v, found %v", info, ok)
 	}
@@ -163,7 +163,7 @@ func barServer(t *testing.T) (*App, *fakePlatform, *Session, *ui.Tester, string)
 	h := &config.Host{ID: "files", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
@@ -509,10 +509,10 @@ func TestCommandBarSwitches(t *testing.T) {
 	s.bar = cmdBar{}
 	a.changeSettings(func() { a.settings.NoCommandBar = true })
 	tt.Frame()
-	if _, ok := tt.Access(locales.CmdBarLabel()); ok {
+	if _, ok := tt.AccessNamed(locales.CmdBarLabel()); ok {
 		t.Error("the bar shows while off")
 	}
-	tt.ClickAt(760, 200)
+	tt.ClickAt(ui.Point{X: 760, Y: 200})
 	k := a.shortcut(scFocusBar)
 	tt.Key(k.Mods, k.Key)
 	tt.Frame()
@@ -528,7 +528,7 @@ func TestCommandBarSwitches(t *testing.T) {
 	}
 	a.changeSettings(func() { a.settings.NoCommandBar = false })
 	tt.Frame()
-	if _, ok := tt.Access(locales.CmdBarLabel()); !ok {
+	if _, ok := tt.AccessNamed(locales.CmdBarLabel()); !ok {
 		t.Error("no bar once on again")
 	}
 }
@@ -566,13 +566,13 @@ func TestCommandBarPage(t *testing.T) {
 		t.Errorf("macOS keys %q", got)
 	}
 	saveShot(t, tt, "options-commandbar-en.png")
-	tt.Scroll(500, 300, 0, 1000) // down to the history
+	tt.Scroll(ui.Point{X: 500, Y: 300}, 0, 1000) // down to the history
 	tt.Frame()
 	saveShot(t, tt, "options-commandbar-more-en.png")
 	p.SetLocale("zh-Hans")
 	tt.Frame()
 	saveShot(t, tt, "options-commandbar-more-zh.png")
-	tt.Scroll(500, 300, 0, -1000)
+	tt.Scroll(ui.Point{X: 500, Y: 300}, 0, -1000)
 	tt.Frame()
 	saveShot(t, tt, "options-commandbar-zh.png")
 	p.SetLocale("en")
@@ -598,7 +598,7 @@ func TestCommandBarPage(t *testing.T) {
 		t.Errorf("saved %+v", saved)
 	}
 	// With the bar off, its parts can't change.
-	if info, _ := tt.Access(locales.OptionCmdBarPaths()); !info.Disabled {
+	if info, _ := tt.AccessNamed(locales.OptionCmdBarPaths()); !info.Disabled {
 		t.Errorf("paths with the bar off: %+v", info)
 	}
 	tt.Click(locales.OptionShowCommandBar())
@@ -612,7 +612,7 @@ func TestCommandBarPage(t *testing.T) {
 		t.Error("server history not turned off")
 	}
 
-	tt.Scroll(500, 300, 0, 1000) // down to the button
+	tt.Scroll(ui.Point{X: 500, Y: 300}, 0, 1000) // down to the button
 	tt.Frame()
 	config.AddHistory("h1", "ls")
 	config.AddHistory("h2", "df")

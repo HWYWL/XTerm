@@ -70,7 +70,7 @@ func TestAgentEditor(t *testing.T) {
 	if ag.Signs() != 0 {
 		t.Error("checking asked the agent to sign")
 	}
-	tt.SetSize(680, 780) // the whole page, for the screenshots
+	tt.Resize(float32(680), float32(780)) // the whole page, for the screenshots
 	tt.Frame()
 	saveShot(t, tt, "editor-agent-en.png")
 	p.SetLocale("zh-Hans")
@@ -181,7 +181,7 @@ func TestAgentOption(t *testing.T) {
 	if a.settings.SSHAgent != "" {
 		t.Errorf("address %q; texts %q", a.settings.SSHAgent, tt.Texts())
 	}
-	tt.SetSize(760, 1060) // the whole page, for the screenshots
+	tt.Resize(float32(760), float32(1060)) // the whole page, for the screenshots
 	tt.Frame()
 	saveShot(t, tt, "options-agent-en.png")
 	p.SetLocale("zh-Hans")
@@ -252,7 +252,7 @@ func TestAgentLoginErrors(t *testing.T) {
 	srv := sshtest.Start(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = mainWin
 	ag := sshtest.StartAgent(t)
 	a.settings.SSHAgent = ag.Addr

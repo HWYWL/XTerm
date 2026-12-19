@@ -81,18 +81,18 @@ func dividers(a *App, tt *ui.Tester) []divider {
 // drag drags d's handle by delta DIPs along its axis, in steps.
 func (d divider) drag(tt *ui.Tester, delta float32) {
 	x, y := d.at()
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	for i := float32(1); i <= 4; i++ {
 		if d.vertical {
-			tt.Move(x, y+delta*i/4)
+			tt.MoveTo(ui.Point{X: x, Y: y + delta*i/4})
 		} else {
-			tt.Move(x+delta*i/4, y)
+			tt.MoveTo(ui.Point{X: x + delta*i/4, Y: y})
 		}
 	}
 	if d.vertical {
-		tt.Release(x, y+delta)
+		tt.Release(ui.Point{X: x, Y: y + delta})
 	} else {
-		tt.Release(x+delta, y)
+		tt.Release(ui.Point{X: x + delta, Y: y})
 	}
 }
 
@@ -112,7 +112,7 @@ func splitApp(t *testing.T) (*App, *fakePlatform, *ui.Tester) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt
@@ -126,7 +126,7 @@ func TestDragSplitDividers(t *testing.T) {
 
 			// The pointer shows that it resizes over the handle.
 			x, y := d.at()
-			tt.Move(x, y)
+			tt.MoveTo(ui.Point{X: x, Y: y})
 			want := style.CursorResizeEW
 			if d.vertical {
 				want = style.CursorResizeNS
@@ -159,8 +159,8 @@ func TestDragSplitDividers(t *testing.T) {
 			// A double click puts it back at its default.
 			d.drag(tt, -150)
 			x, y = d.at()
-			tt.ClickAt(x, y)
-			tt.ClickAt(x, y)
+			tt.ClickAt(ui.Point{X: x, Y: y})
+			tt.ClickAt(ui.Point{X: x, Y: y})
 			def := map[string]float32{"sidebar": defaultSideWidth, "terminal": defaultTerminalPct, "tree": defaultTreeWidth}[name]
 			if !near(*d.size, def) {
 				t.Errorf("double click: size %.2f, want %v", *d.size, def)
@@ -175,7 +175,7 @@ func TestSplitDividersMoveWithArrows(t *testing.T) {
 		// A click on the handle gives the divider the focus without moving it.
 		x, y := d.at()
 		before := d.dips()
-		tt.ClickAt(x, y)
+		tt.ClickAt(ui.Point{X: x, Y: y})
 		if got := d.dips(); got != before {
 			t.Errorf("%s: a click moved it from %.1f to %.1f", d.name, before, got)
 		}
@@ -396,10 +396,10 @@ func handleNear(t *testing.T, tt *ui.Tester, x, y, dx, dy float32, cursor style.
 	t.Helper()
 	x0, y0 := x, y
 	for range 200 {
-		tt.Move(x, y)
+		tt.MoveTo(ui.Point{X: x, Y: y})
 		if tt.Cursor() == cursor {
 			n := float32(0)
-			for tt.Move(x+dx*(n+1), y+dy*(n+1)); tt.Cursor() == cursor; tt.Move(x+dx*(n+1), y+dy*(n+1)) {
+			for tt.MoveTo(ui.Point{X: x + dx*(n+1), Y: y + dy*(n+1)}); tt.Cursor() == cursor; tt.MoveTo(ui.Point{X: x + dx*(n+1), Y: y + dy*(n+1)}) {
 				n++
 			}
 			return x + dx*n/2, y + dy*n/2
@@ -424,18 +424,18 @@ func testTabDividers(t *testing.T, a *App, tt *ui.Tester, ds []tabDivider) {
 			t.Fatalf("%s: starts at %v, want %v", d.name, *d.size, d.def)
 		}
 		x, y := d.at()
-		tt.Press(x, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
 		for i := float32(1); i <= 4; i++ {
 			if d.vertical {
-				tt.Move(x, y+10*i)
+				tt.MoveTo(ui.Point{X: x, Y: y + 10*i})
 			} else {
-				tt.Move(x+10*i, y)
+				tt.MoveTo(ui.Point{X: x + 10*i, Y: y})
 			}
 		}
 		if d.vertical {
-			tt.Release(x, y+40)
+			tt.Release(ui.Point{X: x, Y: y + 40})
 		} else {
-			tt.Release(x+40, y)
+			tt.Release(ui.Point{X: x + 40, Y: y})
 		}
 		if *d.size <= d.def {
 			t.Errorf("%s: dragged 40 DIPs, size %v", d.name, *d.size)
@@ -462,8 +462,8 @@ func testTabDividers(t *testing.T, a *App, tt *ui.Tester, ds []tabDivider) {
 	// A double click puts them back, and that is saved too.
 	for _, d := range ds {
 		x, y := d.at()
-		tt.ClickAt(x, y)
-		tt.ClickAt(x, y)
+		tt.ClickAt(ui.Point{X: x, Y: y})
+		tt.ClickAt(ui.Point{X: x, Y: y})
 		if *d.size != d.def {
 			t.Errorf("%s: double click: size %v, want %v", d.name, *d.size, d.def)
 		}
@@ -566,7 +566,7 @@ func TestSSHResize(t *testing.T) {
 	h := &config.Host{ID: "test", Addr: hostname, Port: port, User: user, Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = pass
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()

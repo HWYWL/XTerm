@@ -62,7 +62,7 @@ func shown(a *App) []string {
 // submenu after the path before it.
 func rowMenu(t *testing.T, tt *ui.Tester, name string, path ...string) {
 	t.Helper()
-	tt.RightClickAt(rowCenter(t, tt, name))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, name)))
 	if err := tt.ChooseMenuItem(path...); err != nil {
 		t.Fatalf("%s: %v; menu %q", name, err, tt.Menu())
 	}
@@ -80,12 +80,12 @@ func answer(t *testing.T, tt *ui.Tester, name string) {
 }
 
 func dragTo(tt *ui.Tester, fromX, fromY, toX, toY float32) {
-	tt.Press(fromX, fromY)
+	tt.Press(ui.Point{X: fromX, Y: fromY}, 0)
 	for k := 1; k <= 4; k++ {
 		f := float32(k) / 4
-		tt.Move(fromX+(toX-fromX)*f, fromY+(toY-fromY)*f)
+		tt.MoveTo(ui.Point{X: fromX + (toX-fromX)*f, Y: fromY + (toY-fromY)*f})
 	}
-	tt.Release(toX, toY)
+	tt.Release(ui.Point{X: toX, Y: toY})
 	tt.Frame()
 }
 
@@ -200,7 +200,7 @@ func TestManagerEditorModal(t *testing.T) {
 	a.openManager()
 	tt := p.show(t, WindowManager)
 	tt.Frame()
-	tt.ClickAt(rowCenter(t, tt, "Lab"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "Lab")))
 	if err := tt.Click(locales.NewConnection()); err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestManagerFolders(t *testing.T) {
 	a.saveHosts = func(*config.Store) error { saves++; return nil }
 
 	// A new folder goes in the folder chosen.
-	tt.ClickAt(rowCenter(t, tt, "Lab"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "Lab")))
 	if err := tt.Click(locales.NewFolder()); err != nil {
 		t.Fatal(err)
 	}
@@ -446,9 +446,11 @@ func TestManagerMultiSelect(t *testing.T) {
 	a.saveHosts = func(*config.Store) error { saves++; return nil }
 
 	// Shift-click on two rows beside each other.
-	tt.ClickAt(rowCenter(t, tt, "web-1"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "web-1")))
 	sx, sy := rowCenter(t, tt, "web-2")
-	tt.ClickAtWith(ui.Shift, sx, sy)
+	tt.HoldModifiers(ui.Shift)
+	tt.ClickAt(ui.Point{X: sx, Y: sy})
+	tt.HoldModifiers(0)
 	if l := a.manager.sel.Len(); l != 2 {
 		t.Fatalf("shift-click chose %d rows", l)
 	}
@@ -463,9 +465,11 @@ func TestManagerMultiSelect(t *testing.T) {
 
 	// Ctrl-click adds a row to the choice.
 	tt.Frame()
-	tt.ClickAt(rowCenter(t, tt, "vps"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "vps")))
 	cx, cy := rowCenter(t, tt, "pg-main")
-	tt.ClickAtWith(ui.Ctrl, cx, cy)
+	tt.HoldModifiers(ui.Ctrl)
+	tt.ClickAt(ui.Point{X: cx, Y: cy})
+	tt.HoldModifiers(0)
 	if !a.manager.sel.Has(managerItem{host: "vps"}) || !a.manager.sel.Has(managerItem{host: "pg"}) {
 		t.Fatalf("ctrl-click chose %d rows", a.manager.sel.Len())
 	}
@@ -491,7 +495,7 @@ func TestManagerSoftDeleteAndRestore(t *testing.T) {
 		t.Fatalf("deleted %v; rows %q", h.DeletedAt, shown(a))
 	}
 	// The Delete key, on the host chosen.
-	tt.ClickAt(rowCenter(t, tt, "vps"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "vps")))
 	tt.Key(0, ui.KeyDelete)
 	if !a.hosts.Host("vps").Deleted() {
 		t.Fatal("Delete deleted nothing")
@@ -504,7 +508,7 @@ func TestManagerSoftDeleteAndRestore(t *testing.T) {
 	if got := shown(a); !slices.Contains(got, "  web-2") || !slices.Contains(got, "  old-box") || !slices.Contains(got, "vps") {
 		t.Fatalf("show deleted: %q", got)
 	}
-	tt.RightClickAt(rowCenter(t, tt, "web-2"))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "web-2")))
 	if menu := tt.Menu(); !slices.Equal(menu, []string{locales.Restore(), locales.DeleteForever(), "", locales.CopyHost()}) &&
 		!slices.Equal(menu, []string{locales.Restore(), locales.DeleteForever(), "-", locales.CopyHost()}) {
 		t.Errorf("menu %q", menu)
@@ -521,7 +525,7 @@ func TestManagerSoftDeleteAndRestore(t *testing.T) {
 	tt.Frame()
 
 	// A deleted host does not connect.
-	tt.ClickAt(rowCenter(t, tt, "web-2"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "web-2")))
 	tt.Key(0, ui.KeyEnter)
 	if len(a.sessions) != 0 {
 		t.Fatal("a deleted host connected")
@@ -556,7 +560,7 @@ func TestManagerDeleteForever(t *testing.T) {
 	if a.hosts.Host("old") == nil {
 		t.Fatal("Cancel deleted it")
 	}
-	tt.ClickAt(rowCenter(t, tt, "old-box"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "old-box")))
 	tt.Key(0, ui.KeyDelete) // on a deleted host, asks the same
 	if err := tt.Click(locales.DeleteForever()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
@@ -600,7 +604,7 @@ func TestManagerDuplicateRenameCopy(t *testing.T) {
 		t.Errorf("renamed %q", dup.Name)
 	}
 	// F2 renames too; a host may go without a name.
-	tt.ClickAt(rowCenter(t, tt, "web-3"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "web-3")))
 	tt.Key(0, ui.KeyF2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Key(0, ui.KeyBackspace)
@@ -629,11 +633,11 @@ func TestManagerMenu(t *testing.T) {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				w.view()
-			}, w.spec.Width, w.spec.Height)
+			}, float32(w.spec.Width), float32(w.spec.Height))
 			tt.SetScale(2)
 			tt.SetLocale(lang)
 			tt.Frame()
-			tt.RightClickAt(rowCenter(t, tt, "web-1"))
+			tt.RightClickAt(ptOf(rowCenter(t, tt, "web-1")))
 			tt.Frame()
 			want := []string{locales.Connect(), locales.Edit(), locales.Duplicate(), locales.Rename(), locales.MoveToFolder(), locales.CopyHost(), locales.Delete()}
 			for _, s := range want {
@@ -643,7 +647,7 @@ func TestManagerMenu(t *testing.T) {
 			}
 			saveShot(t, tt, "manager-menu-"+lang+".png")
 			tt.CloseMenu()
-			tt.RightClickAt(rowCenter(t, tt, "Lab"))
+			tt.RightClickAt(ptOf(rowCenter(t, tt, "Lab")))
 			tt.Frame()
 			for _, s := range []string{locales.NewSubfolder(), locales.Rename(), locales.Delete()} {
 				if !tt.HasText(s) {
@@ -669,14 +673,14 @@ func TestConnectFromManager(t *testing.T) {
 	a.passwords[h.ID] = "secret"
 	a.NewTab()
 	tab := a.sessions[0]
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = mainWin
 	a.openManager()
 	tt := p.show(t, WindowManager)
 	tt.Frame()
 	x, y := rowCenter(t, tt, "web-2")
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y) // a double click
+	tt.ClickAt(ui.Point{X: x, Y: y})
+	tt.ClickAt(ui.Point{X: x, Y: y}) // a double click
 	if a.windowOpen(WindowManager) || len(a.sessions) != 1 || tab.Host != h || a.current() != tab {
 		t.Fatalf("manager %v, %d sessions, tab host %v", a.windowOpen(WindowManager), len(a.sessions), tab.Host)
 	}

@@ -28,7 +28,7 @@ func mouseTerm(t *testing.T, a *App, conn *keyConn) (*Session, *terminal.Termina
 	}
 	t.Cleanup(func() { term.Close() })
 	s.setTerm(term)
-	tt := ui.NewTester(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, 400, 200)
+	tt := ui.NewTester(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, float32(400), float32(200))
 	tt.Frame()
 	return s, term, tt
 }
@@ -41,9 +41,9 @@ func selectRow(tt *ui.Tester) {
 	if selectBack = !selectBack; selectBack {
 		from, to = to, from
 	}
-	tt.Press(from, 10)
-	tt.Move(to, 10)
-	tt.Release(to, 10)
+	tt.Press(ui.Point{X: from, Y: 10}, 0)
+	tt.MoveTo(ui.Point{X: to, Y: 10})
+	tt.Release(ui.Point{X: to, Y: 10})
 }
 
 var selectBack bool
@@ -191,7 +191,7 @@ func TestRightClickPaste(t *testing.T) {
 	defer close(conn.done)
 	_, term, tt := mouseTerm(t, a, conn)
 	tt.SetClipboard("echo pasted")
-	tt.RightClickAt(200, 100)
+	tt.RightClickAt(ui.Point{X: 200, Y: 100})
 	if got := conn.sent(t, term); got != "" {
 		t.Errorf("the default right click sent %q", got)
 	}
@@ -202,7 +202,7 @@ func TestRightClickPaste(t *testing.T) {
 
 	// The terminal open keeps its menu; the next one pastes.
 	a.changeTerminalSettings(func() { a.settings.RightClick = config.RightClickPaste })
-	tt.RightClickAt(200, 100)
+	tt.RightClickAt(ui.Point{X: 200, Y: 100})
 	if got := conn.sent(t, term); got != "" {
 		t.Errorf("the open terminal's right click sent %q", got)
 	}
@@ -211,7 +211,7 @@ func TestRightClickPaste(t *testing.T) {
 	defer close(conn2.done)
 	_, term2, tt2 := mouseTerm(t, a, conn2)
 	tt2.SetClipboard("echo pasted")
-	tt2.RightClickAt(200, 100)
+	tt2.RightClickAt(ui.Point{X: 200, Y: 100})
 	if got := conn2.sent(t, term2); got != "echo pasted" {
 		t.Errorf("right click sent %q", got)
 	}
@@ -228,11 +228,11 @@ func TestRightClickPaste(t *testing.T) {
 	tt3.Frame()
 	tt3.SetClipboard("echo pasted")
 	selectRow(tt3)
-	tt3.RightClickAt(200, 100)
+	tt3.RightClickAt(ui.Point{X: 200, Y: 100})
 	if got := conn3.sent(t, term3); got != "" || tt3.Clipboard() != "hello world" {
 		t.Errorf("with a selection: sent %q, copied %q", got, tt3.Clipboard())
 	}
-	tt3.RightClickAt(200, 100)
+	tt3.RightClickAt(ui.Point{X: 200, Y: 100})
 	if got := conn3.sent(t, term3); got != "hello world" {
 		t.Errorf("without a selection: sent %q", got)
 	}
@@ -243,7 +243,7 @@ func TestRightClickPaste(t *testing.T) {
 	defer close(conn4.done)
 	_, term4, tt4 := mouseTerm(t, a, conn4)
 	tt4.SetClipboard("echo pasted")
-	tt4.RightClickAt(200, 100)
+	tt4.RightClickAt(ui.Point{X: 200, Y: 100})
 	if got := conn4.sent(t, term4); got != "" || len(tt4.Menu()) != 0 {
 		t.Errorf("ignored: sent %q, menu %q", got, tt4.Menu())
 	}
@@ -313,7 +313,7 @@ func TestWheelLines(t *testing.T) {
 	}
 	for _, tc := range []struct{ lines, want int }{{0, 3}, {10, 10}, {1, 1}} {
 		a.changeTerminalSettings(func() { a.settings.WheelLines = tc.lines })
-		tt.Wheel(200, 100, 0, -notch)
+		tt.Wheel(ui.Point{X: 200, Y: 100}, 0, -notch, false, 0)
 		tt.Frame()
 		at -= tc.want
 		if got, want := top(), fmt.Sprintf("line %02d", at); got != want {
@@ -335,7 +335,9 @@ func TestLinkClick(t *testing.T) {
 			_, term, tt := mouseTerm(t, a, conn)
 			term.Feed([]byte("https://example.com/"))
 			tt.Frame()
-			tt.ClickAtWith(ui.Cmd, 20, 10)
+			tt.HoldModifiers(ui.Cmd)
+			tt.ClickAt(ui.Point{X: 20, Y: 10})
+			tt.HoldModifiers(0)
 			opened := tt.OpenedURLs()
 			if off && len(opened) != 0 || !off && (len(opened) != 1 || opened[0] != "https://example.com/") {
 				t.Errorf("opened %q", opened)

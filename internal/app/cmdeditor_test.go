@@ -67,7 +67,7 @@ func clickRole(t *testing.T, tt *ui.Tester, role ui.AccessRole, name string) {
 	if b.Disabled {
 		t.Fatalf("%q is disabled", name)
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 	tt.Frame()
 }
 
@@ -78,8 +78,8 @@ func openCmdOptions(t *testing.T, tt *ui.Tester) {
 	if !ok {
 		t.Fatalf("no Options; texts %q", tt.Texts())
 	}
-	tt.Press(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
-	tt.Release(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.Press(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2}, 0)
+	tt.Release(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 }
 
 // The toggle in the toolbar shows the editor beside the buttons, pressed
@@ -122,11 +122,11 @@ func TestCmdEditorToggle(t *testing.T) {
 	drag := func(by float32) {
 		t.Helper()
 		x := handle()
-		tt.Press(x, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
 		for i := float32(1); i <= 4; i++ {
-			tt.Move(x+by*i/4, y)
+			tt.MoveTo(ui.Point{X: x + by*i/4, Y: y})
 		}
-		tt.Release(x+by, y)
+		tt.Release(ui.Point{X: x + by, Y: y})
 		tt.Frame()
 	}
 	drag(-100)
@@ -151,8 +151,8 @@ func TestCmdEditorToggle(t *testing.T) {
 		t.Errorf("width %v leaves the buttons less than %v", w, cmdEditorLimits.second)
 	}
 	x := handle()
-	tt.ClickAt(x, y)
-	tt.ClickAt(x, y)
+	tt.ClickAt(ui.Point{X: x, Y: y})
+	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
 	if w := a.quickUI.box.width; w != defaultCmdEditorWidth {
 		t.Errorf("width %v after a double click", w)
@@ -440,10 +440,8 @@ func TestCmdEditorSearchPlaceholder(t *testing.T) {
 			// Its text in the field's room, at the default sizes.
 			var w float32
 			ui.NewTester(func() {
-				c := ui.Current()
-				// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-				w, _ = c.MeasureText(0, ui.Span{Text: f.Placeholder})
-			}, 100, 100).Frame()
+				w = ui.ShapeText(f.Placeholder, style.Of(), 0).Width
+			}, float32(100), float32(100)).Frame()
 			if w == 0 || w > f.Bounds.W {
 				t.Errorf("placeholder %q is %v wide, the field %v", f.Placeholder, w, f.Bounds.W)
 			}
@@ -650,11 +648,11 @@ func TestCmdEditorRightColumn(t *testing.T) {
 	// The divider: dragged down, saved, read back.
 	x := left + a.rightWidth/2
 	_, y := handleNear(t, tt, x, head.Y-6, 0, -0.5, style.CursorResizeNS)
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	for i := float32(1); i <= 4; i++ {
-		tt.Move(x, y+50*i/4)
+		tt.MoveTo(ui.Point{X: x, Y: y + 50*i/4})
 	}
-	tt.Release(x, y+50)
+	tt.Release(ui.Point{X: x, Y: y + 50})
 	tt.Frame()
 	if a.quickUI.box.pct <= defaultCmdEditorPct {
 		t.Fatalf("share %v after the drag", a.quickUI.box.pct)
@@ -704,7 +702,7 @@ func TestCmdEditorShots(t *testing.T) {
 				c := ui.Current()
 				c.SetMenuPresentation(ui.PopoverMenus)
 				a.View()
-			}, winW, winH)
+			}, float32(winW), float32(winH))
 			tt.SetLocale(lang)
 			p.tt = tt
 			tt.Frame()

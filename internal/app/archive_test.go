@@ -39,7 +39,7 @@ func archiveFixture(t *testing.T) (*App, *fakePlatform, *Session, string, *ui.Te
 		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
 		a.View()
-	}, 1280, 820)
+	}, float32(1280), float32(820))
 	p.tt = tt
 	a.openDir(s, remote)
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
@@ -110,7 +110,7 @@ func sameTree(t *testing.T, want, got string) {
 func tableMenu(t *testing.T, tt *ui.Tester, name string) []string {
 	t.Helper()
 	tt.CloseMenu()
-	tt.RightClickAt(rowCenter(t, tt, name))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, name)))
 	tt.Frame()
 	return tt.Menu()
 }
@@ -231,7 +231,7 @@ func TestArchiveTreeMenu(t *testing.T) {
 	f.a.openDir(f.s, f.dir)
 	f.settled(t)
 	f.showInTree(t, filepath.Join(f.dir, "srv"))
-	f.tt.RightClickAt(rowCenter(t, f.tt, "srv"))
+	f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, "srv")))
 	if menu := f.tt.Menu(); !slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("folder menu %q", menu)
 	}
@@ -255,7 +255,7 @@ func TestArchiveTreeMenu(t *testing.T) {
 
 	f.tt.CloseMenu()
 	f.showInTree(t, "/")
-	f.tt.RightClickAt(rowCenter(t, f.tt, "/"))
+	f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, "/")))
 	if menu := f.tt.Menu(); slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("root menu %q", menu)
 	}
@@ -295,7 +295,7 @@ func TestArchiveTransfersTab(t *testing.T) {
 	a.bottomTab = 1
 	a.terminalPct = 45 // room for all the rows
 	demoArchiveTransfers(a, s)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	tt.Frame()

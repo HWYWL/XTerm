@@ -398,10 +398,10 @@ func TestReconnectKey(t *testing.T) {
 	s := newSession(h)
 	a.sessions, a.active = []*Session{s}, 0
 	s.status, s.err = statusClosed, errConnectionLost
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
-	tt.ClickAt(760, 260) // in the terminal area
+	tt.ClickAt(ui.Point{X: 760, Y: 260}) // in the terminal area
 	tt.Key(0, ui.KeyEnter)
 	if s.status != statusConnecting {
 		t.Fatalf("Enter: status %v", s.status)

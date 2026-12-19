@@ -33,7 +33,7 @@ func TestNotes(t *testing.T) {
 	a.left.page = leftNotes
 	a.notesRefresh()
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	for _, want := range []string{locales.Notes(), "hello.md"} {
@@ -130,7 +130,7 @@ func TestNotesAI(t *testing.T) {
 	a.notes.aiOpen = true
 	a.notes.preview = true
 	a.notes.aiPrompt = "outline"
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	a.notesAI()
@@ -203,7 +203,7 @@ func TestNotePasteImage(t *testing.T) {
 	a.left.page = leftNotes
 	a.notesRefresh()
 	a.notesOpen(path)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 
@@ -254,7 +254,7 @@ func TestNotePasteShortcut(t *testing.T) {
 	a.left.page = leftNotes
 	a.notesRefresh()
 	a.notesOpen(path)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	var png bytes.Buffer
@@ -286,7 +286,7 @@ func TestNoteUpload(t *testing.T) {
 	}
 	a.left.page = leftNotes
 	a.notesRefresh()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if err := tt.RightClick("note.md"); err != nil {
@@ -331,14 +331,14 @@ func TestNoteDropDocument(t *testing.T) {
 	}
 	a.left.page = leftNotes
 	a.notesRefresh()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	row, ok := tt.Find("work")
 	if !ok {
 		t.Fatalf("no folder row; texts %q", tt.Texts())
 	}
-	if !tt.DropFiles(row.X+row.W/2, row.Y+row.H/2, src) {
+	if !tt.DropFiles(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2}, src) {
 		t.Fatal("the folder took no files")
 	}
 	p.until(t, "the document", func() bool {

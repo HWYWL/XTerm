@@ -29,7 +29,7 @@ func renameApp(t *testing.T) (*App, *ui.Tester, *int) {
 // renameFromMenu starts renaming the row of s from its context menu.
 func renameFromMenu(t *testing.T, tt *ui.Tester, s *Session) {
 	t.Helper()
-	tt.RightClickAt(rowCenter(t, tt, s.label()))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, s.label())))
 	if err := tt.ChooseMenuItem(locales.Rename()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -55,7 +55,7 @@ func TestRenameSession(t *testing.T) {
 			if how == "menu" {
 				renameFromMenu(t, tt, s)
 			} else {
-				tt.ClickAt(rowCenter(t, tt, "alpha")) // the list takes the focus
+				tt.ClickAt(ptOf(rowCenter(t, tt, "alpha"))) // the list takes the focus
 				tt.Key(0, ui.KeyF2)
 				tt.Frame()
 			}
@@ -88,12 +88,12 @@ func TestRenameSessionCancel(t *testing.T) {
 	cases := map[string]func(t *testing.T, a *App, tt *ui.Tester){
 		"escape": func(t *testing.T, a *App, tt *ui.Tester) { tt.Key(0, ui.KeyEscape) },
 		"click another row": func(t *testing.T, a *App, tt *ui.Tester) {
-			tt.ClickAt(rowCenter(t, tt, "charlie"))
+			tt.ClickAt(ptOf(rowCenter(t, tt, "charlie")))
 		},
-		"click the terminal": func(t *testing.T, a *App, tt *ui.Tester) { tt.ClickAt(termSpotX, termSpotY) },
+		"click the terminal": func(t *testing.T, a *App, tt *ui.Tester) { tt.ClickAt(ui.Point{X: termSpotX, Y: termSpotY}) },
 		"click a text": func(t *testing.T, a *App, tt *ui.Tester) {
 			// The monitor's text, which takes no focus.
-			tt.ClickAt(rowCenter(t, tt, locales.LoadAverage("0.28, 0.31, 0.27")))
+			tt.ClickAt(ptOf(rowCenter(t, tt, locales.LoadAverage("0.28, 0.31, 0.27"))))
 		},
 		"tab": func(t *testing.T, a *App, tt *ui.Tester) { tt.Key(0, ui.KeyTab) },
 	}
@@ -139,7 +139,7 @@ func TestRenameSessionReset(t *testing.T) {
 	}
 
 	// Reset name shows only while the tab has a name of its own.
-	tt.RightClickAt(rowCenter(t, tt, "bravo"))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "bravo")))
 	for _, item := range tt.Menu() {
 		if item == locales.ResetName() {
 			t.Errorf("Reset name without a name; menu %q", tt.Menu())
@@ -148,7 +148,7 @@ func TestRenameSessionReset(t *testing.T) {
 	tt.CloseMenu()
 	s.name = "custom"
 	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, "custom"))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "custom")))
 	if err := tt.ChooseMenuItem(locales.ResetName()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -165,7 +165,7 @@ func TestRenameSessionReset(t *testing.T) {
 func TestRenameSessionKeys(t *testing.T) {
 	a, tt, _ := renameApp(t)
 	s := a.sessions[0]
-	tt.ClickAt(rowCenter(t, tt, "alpha"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "alpha")))
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
 	checkRenaming(t, a, tt, s)
@@ -193,12 +193,12 @@ func TestRenameSessionKeys(t *testing.T) {
 		t.Fatalf("no field; texts %q", tt.Texts())
 	}
 	_, y := rowCenter(t, tt, "charlie")
-	tt.Press(field.X+4, field.Y+field.H/2)
+	tt.Press(ui.Point{X: field.X + 4, Y: field.Y + field.H/2}, 0)
 	for _, to := range []float32{field.Y + 20, field.Y + 40, y} {
-		tt.Move(field.X+40, to)
+		tt.MoveTo(ui.Point{X: field.X + 40, Y: to})
 		tt.Frame()
 	}
-	tt.Release(field.X+40, y)
+	tt.Release(ui.Point{X: field.X + 40, Y: y})
 	tt.Frame()
 	if a.sessions[0] != s || a.active != 0 || a.rename.s != s {
 		t.Fatalf("the drag moved the row: %q, selected %d, renaming %v", a.sessList.Label(0), a.active, a.rename.s != nil)
@@ -243,7 +243,7 @@ func TestRenameSessionWindowFocus(t *testing.T) {
 // while the session list has the focus.
 func TestRenameSessionF2Terminal(t *testing.T) {
 	a, tt, _ := renameApp(t)
-	tt.ClickAt(termSpotX, termSpotY)
+	tt.ClickAt(ui.Point{X: termSpotX, Y: termSpotY})
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
 	if a.rename.s != nil {
@@ -256,7 +256,7 @@ func TestRenameNewTab(t *testing.T) {
 	a, tt, _ := renameApp(t)
 	a.NewTab()
 	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, locales.NewTab()))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, locales.NewTab())))
 	for _, item := range tt.Menu() {
 		if item == locales.Rename() {
 			t.Errorf("Rename on a new tab; menu %q", tt.Menu())
@@ -280,7 +280,7 @@ func TestRenamedSessionNames(t *testing.T) {
 		t.Errorf("tooltip %q, want %q", got, want)
 	}
 	tt.Frame()
-	tt.Move(rowCenter(t, tt, "build"))
+	tt.MoveTo(ptOf(rowCenter(t, tt, "build")))
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	if !slices.Contains(tt.Texts(), renamedTooltip(s)) {
@@ -303,7 +303,7 @@ func TestRenameSessionScreenshots(t *testing.T) {
 	a, p := testApp(t)
 	web := coloredSession(t, a, "web-1", 0)
 	coloredSession(t, a, "db-1", 1)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
@@ -322,11 +322,11 @@ func TestRenameSessionScreenshots(t *testing.T) {
 		logs.setTerm(web.term())
 		a.active = 2
 		tt.Frame()
-		tt.Move(rowCenter(t, tt, "web-1 build"))
+		tt.MoveTo(ptOf(rowCenter(t, tt, "web-1 build")))
 		tt.Advance(2 * time.Second)
 		tt.Frame()
 		saveShot(t, tt, "rename-two-tabs-"+lang+".png")
-		tt.Move(600, 600)
+		tt.MoveTo(ui.Point{X: 600, Y: 600})
 		tt.Frame()
 	}
 }
@@ -340,7 +340,7 @@ func TestRenameSessionReconnect(t *testing.T) {
 	a.saveHosts = config.SaveHosts // to the test's FINALLYSHELL_DIR
 	h := &config.Host{ID: "srv", Name: "server1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	s := connectFake(t, a, p, h)
@@ -353,7 +353,7 @@ func TestRenameSessionReconnect(t *testing.T) {
 		t.Fatalf("label %q", s.label())
 	}
 
-	tt.RightClickAt(rowCenter(t, tt, "deploy"))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "deploy")))
 	if err := tt.ChooseMenuItem(locales.Disconnect()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -362,7 +362,7 @@ func TestRenameSessionReconnect(t *testing.T) {
 		t.Fatalf("status %d, label %q", s.status, s.label())
 	}
 
-	tt.RightClickAt(rowCenter(t, tt, "deploy"))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "deploy")))
 	if err := tt.ChooseMenuItem(locales.Reconnect()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -371,7 +371,7 @@ func TestRenameSessionReconnect(t *testing.T) {
 		t.Fatalf("status %d (%v), label %q", s.status, s.err, s.label())
 	}
 
-	tt.RightClickAt(rowCenter(t, tt, "deploy"))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "deploy")))
 	if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}

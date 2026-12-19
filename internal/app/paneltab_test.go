@@ -39,7 +39,7 @@ func panelApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, *Session, *Session
 	a.active = 0
 	a.processes.api = demoProcesses()
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt, web, db
@@ -142,7 +142,7 @@ func TestPanelRow(t *testing.T) {
 
 	// Its context menu: back to the terminal, or close.
 	if r, ok := tt.Find(locales.TabProcesses()); ok {
-		tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	}
 	if got, want := tt.Menu(), []string{locales.BackToTerminal(), "-", locales.Close()}; !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
@@ -240,7 +240,7 @@ func TestPanelRowDrag(t *testing.T) {
 	demoSession(a, "bravo", "2")
 	a.active = 0
 	a.openPanelTab(x, tabFiles)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	fx, fy := rowCenter(t, tt, "alpha")
@@ -318,7 +318,7 @@ func TestPanelRowSharesConnection(t *testing.T) {
 	h := &config.Host{ID: "web", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
@@ -460,12 +460,12 @@ func TestPanelRowRename(t *testing.T) {
 	if x > a.sideWidth {
 		t.Fatalf("Network at %v, not in the list", x)
 	}
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.BackToTerminal()) {
 		t.Errorf("panel row's menu %q", menu)
 	}
 	tt.CloseMenu()
-	tt.ClickAt(x, y) // the list takes the focus
+	tt.ClickAt(ui.Point{X: x, Y: y}) // the list takes the focus
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
 	if a.current() != a.sessions[1] || a.rename.s != nil || canRename(a.current()) {

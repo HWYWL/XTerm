@@ -36,7 +36,7 @@ func TestObjectPanel(t *testing.T) {
 		Object: &config.ObjectSettings{Provider: "local", LocalPath: dir},
 	}
 	a.hosts.Add(h)
-	tt := ui.NewTester(func() { a.View() }, 1280, 820)
+	tt := ui.NewTester(func() { a.View() }, float32(1280), float32(820))
 	tt.SetLocale("en")
 	p.tt = tt
 	a.setLeftPage(leftConnections)

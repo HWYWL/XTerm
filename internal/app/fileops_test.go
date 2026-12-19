@@ -32,7 +32,7 @@ func (f *editorFixture) exists(name string) bool {
 // menu right-clicks the row of name and chooses item from its menu.
 func (f *editorFixture) menu(t *testing.T, name, item string) {
 	t.Helper()
-	f.tt.RightClickAt(rowCenter(t, f.tt, name))
+	f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, name)))
 	if err := f.tt.ChooseMenuItem(item); err != nil {
 		t.Fatalf("%s: %v; menu %q", name, err, f.tt.Menu())
 	}
@@ -137,7 +137,7 @@ func TestFileOpsInTable(t *testing.T) {
 	}
 
 	// F2 renames the row chosen.
-	tt.ClickAt(rowCenter(t, tt, "legacy.ini"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "legacy.ini")))
 	tt.Key(0, ui.KeyF2)
 	tt.Frame()
 	if a.fileDlg == nil || a.fileDlg.op != opRename || a.fileDlg.old != "legacy.ini" {
@@ -151,7 +151,7 @@ func TestFileOpsInTable(t *testing.T) {
 
 	// Delete asks, for a folder with what it holds, and deletes.
 	os.WriteFile(filepath.Join(f.dir, "logs", "app.log"), []byte("x"), 0o644)
-	tt.ClickAt(rowCenter(t, tt, "logs"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "logs")))
 	tt.Key(0, ui.KeyDelete)
 	tt.Frame()
 	if a.fileDlg == nil || a.fileDlg.op != opDelete || !tt.HasText(locales.DeleteFileTitle("logs")) || !tt.HasText(locales.DeleteFoldersBody(1)) {
@@ -211,7 +211,7 @@ func TestFileOpsInTable(t *testing.T) {
 	saveShot(t, tt, "file-rename-zh.png")
 	tt.Key(0, ui.KeyEscape)
 	f.settled(t)
-	tt.ClickAt(rowCenter(t, tt, "deploy.sh"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "deploy.sh")))
 	tt.Key(0, ui.KeyDelete)
 	tt.Frame()
 	if !tt.HasText("删除“deploy.sh”？") || !tt.HasText("将从服务器上删除，无法撤销。") {
@@ -288,7 +288,7 @@ func TestFileOpsInTree(t *testing.T) {
 
 	// The root has no Rename or Delete.
 	f.showInTree(t, "/")
-	tt.RightClickAt(rowCenter(t, tt, "/"))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "/")))
 	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || slices.Contains(menu, locales.Delete()) || !slices.Contains(menu, locales.NewFolder()) {
 		t.Errorf("menu of /: %q", menu)
 	}
@@ -325,14 +325,14 @@ func TestFileDialogFollowsTheWindow(t *testing.T) {
 	title := locales.RenameFileTitle("app.yaml")
 
 	p.winW, p.winH = 1280, 820
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if r, ok := tt.Find(title); !ok || r.W != 560 {
 		t.Fatalf("the dialog is %v wide in 1280, ok %v; texts %q", r.W, ok, tt.Texts())
 	}
 
-	tt.SetSize(800, 820)
+	tt.Resize(float32(800), float32(820))
 	p.winW = 800
 	tt.Frame()
 	if r, ok := tt.Find(title); !ok || r.W != 400 {
@@ -353,7 +353,7 @@ func TestFileTableSortsByColumn(t *testing.T) {
 		{Name: "aaa.log", Size: 200, Mode: 0o644},
 		{Name: "ccc.bin", Size: 3000, Mode: 0o600},
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	names := func() []string {

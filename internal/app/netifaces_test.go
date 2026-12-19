@@ -37,7 +37,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	demoIfaces(s)
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	if !tt.HasText("eth0") {

@@ -13,7 +13,7 @@ import (
 func closeTest(t *testing.T) (*App, *fakePlatform, *ui.Tester) {
 	t.Helper()
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt

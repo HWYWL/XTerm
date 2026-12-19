@@ -42,7 +42,7 @@ func tabsApp(t *testing.T, selected int, names ...string) (*App, *ui.Tester) {
 		demoSession(a, name, name+".example")
 	}
 	a.active = selected
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
 	tt.Frame()
 	return a, tt
@@ -63,7 +63,7 @@ func TestSessionTabsChooseSession(t *testing.T) {
 	}
 
 	bravo, _ := tabBox(t, tt, "bravo")
-	tt.ClickAt(bravo.X+bravo.W/2, bravo.Y+bravo.H/2)
+	tt.ClickAt(ui.Point{X: bravo.X + bravo.W/2, Y: bravo.Y + bravo.H/2})
 	tt.Frame()
 	if a.active != 1 {
 		t.Fatalf("a click on bravo's tab selected session %d", a.active)
@@ -81,7 +81,7 @@ func TestSessionTabsCloseSession(t *testing.T) {
 
 	bravo, _ := tabBox(t, tt, "bravo")
 	// The × at the end of the selected tab.
-	tt.ClickAt(bravo.X+bravo.W-8-9, bravo.Y+bravo.H/2)
+	tt.ClickAt(ui.Point{X: bravo.X + bravo.W - 8 - 9, Y: bravo.Y + bravo.H/2})
 	tt.Frame()
 	if len(a.sessions) != 1 || a.sessions[0].label() != "alpha" {
 		t.Fatalf("closed %q, sessions left %d", "bravo", len(a.sessions))
@@ -108,7 +108,7 @@ func TestSessionTabsPlusBesideLastTab(t *testing.T) {
 	alpha.Host.Port = 1
 	a.passwords[alpha.Host.ID] = "pw" // no prompt
 	a.NewTab()                        // the last tab has no connection: the + takes alpha's
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
 	tt.Frame()
 
@@ -117,7 +117,7 @@ func TestSessionTabsPlusBesideLastTab(t *testing.T) {
 	if plus.X < last.X+last.W {
 		t.Errorf("the + at %v, not after the last tab, to %v", plus.X, last.X+last.W)
 	}
-	tt.ClickAt(plus.X+plus.W/2, plus.Y+plus.H/2)
+	tt.ClickAt(ui.Point{X: plus.X + plus.W/2, Y: plus.Y + plus.H/2})
 	tt.Frame()
 	if len(a.sessions) != 3 {
 		t.Fatalf("%d sessions after the +", len(a.sessions))
@@ -132,7 +132,7 @@ func TestSessionTabMenu(t *testing.T) {
 	a, tt := tabsApp(t, 0, "alpha", "bravo", "charlie")
 
 	alpha, _ := tabBox(t, tt, "alpha")
-	tt.RightClickAt(alpha.X+alpha.W/2, alpha.Y+alpha.H/2)
+	tt.RightClickAt(ui.Point{X: alpha.X + alpha.W/2, Y: alpha.Y + alpha.H/2})
 	// A "-" is a separator.
 	want := []string{
 		locales.DuplicateTab(),
@@ -157,7 +157,7 @@ func TestSessionTabMenu(t *testing.T) {
 	}
 
 	alpha, _ = tabBox(t, tt, "alpha")
-	tt.RightClickAt(alpha.X+alpha.W/2, alpha.Y+alpha.H/2)
+	tt.RightClickAt(ui.Point{X: alpha.X + alpha.W/2, Y: alpha.Y + alpha.H/2})
 	if err := tt.ChooseMenuItem(locales.CloseAllTabs()); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestSessionTabMenuConnect(t *testing.T) {
 	tt.Frame()
 
 	bravo, _ := tabBox(t, tt, "bravo")
-	tt.RightClickAt(bravo.X+bravo.W/2, bravo.Y+bravo.H/2)
+	tt.RightClickAt(ui.Point{X: bravo.X + bravo.W/2, Y: bravo.Y + bravo.H/2})
 	if err := tt.ChooseMenuItem(locales.Connect()); err != nil {
 		t.Fatal(err)
 	}
@@ -197,13 +197,13 @@ func TestSessionTabsScrollSideways(t *testing.T) {
 	}
 	a, tt := tabsApp(t, 0, names...)
 
-	if a.tabsScroll.MaxX <= 0 {
+	if a.tabsScroll.MaxX() <= 0 {
 		t.Fatalf("12 tabs fit in the bar: nothing to scroll")
 	}
 	first, _ := tabBox(t, tt, names[0])
-	tt.Wheel(first.X+first.W/2, sessionTabBarHeight/2, 0, 120)
+	tt.Wheel(ui.Point{X: first.X + first.W/2, Y: sessionTabBarHeight / 2}, 0, 120, false, 0)
 	tt.Frame()
-	if a.tabsScroll.X <= 0 {
+	if a.tabsScroll.X() <= 0 {
 		t.Error("the wheel did not scroll the tabs sideways")
 	}
 	if moved, _ := tabBox(t, tt, names[0]); moved.X >= first.X {
@@ -216,7 +216,7 @@ func TestSessionTabsScrollSideways(t *testing.T) {
 func TestSessionTabsAppearanceToggle(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "alpha", "alpha.example")
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
 	tt.Frame()
 	tt.SetDark(false)

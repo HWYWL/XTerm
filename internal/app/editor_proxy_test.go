@@ -20,7 +20,7 @@ func choose(t *testing.T, tt *ui.Tester, label, option string) {
 		t.Fatalf("no select %q; texts %q", label, tt.Texts())
 	}
 	b := sel.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Frame()
 	if err := tt.Click(option); err != nil {
 		t.Fatalf("%s: %v; texts %q", label, err, tt.Texts())
@@ -109,7 +109,7 @@ func TestEditorProxyPage(t *testing.T) {
 				t.Errorf("jump; texts %q", tt.Texts())
 			}
 			sel, _ := tt.AccessByRole(ui.RolePopUpButton, locales.FieldJumpHost())
-			tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
+			tt.ClickAt(ui.Point{X: sel.Bounds.X + sel.Bounds.W/2, Y: sel.Bounds.Y + sel.Bounds.H/2})
 			tt.Frame()
 			// Not web-1 itself.
 			if !tt.HasText("bastion (jump@203.0.113.5)") || !tt.HasText("root@10.0.1.30") || tt.HasText("web-1 (deploy@10.0.1.20)") {

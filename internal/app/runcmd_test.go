@@ -20,7 +20,7 @@ func TestRunCmdWindow(t *testing.T) {
 	srv.ServeExec("from-the-server\n", "to-stderr\n", 0)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 

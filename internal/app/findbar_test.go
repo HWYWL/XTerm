@@ -42,9 +42,9 @@ func findTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester
 		"9:no hay here\r\n" +
 		"12:the NEEDLE again, and a third needle\r\n" +
 		"[root@web-1 ~]# "))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.ClickAt(760, 260) // in the terminal
+	tt.ClickAt(ui.Point{X: 760, Y: 260}) // in the terminal
 	conn.sent(t, term)
 	return a, p, s, conn, tt
 }
@@ -161,7 +161,7 @@ func TestFullScreen(t *testing.T) {
 			t.Errorf("%q shows in full screen", x)
 		}
 	}
-	tt.ClickAt(640, 300)
+	tt.ClickAt(ui.Point{X: 640, Y: 300})
 	conn.sent(t, s.term())
 	tt.Key(0, ui.KeyEscape)
 	if got := conn.sent(t, s.term()); got != "\x1b" || !a.fullScreen.on {

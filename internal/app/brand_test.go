@@ -78,7 +78,7 @@ func TestConnectionTreeBrands(t *testing.T) {
 	a.connTree.tree.Open.Add(managerItem{folder: "cloud"})
 	a.restoreLeftPanel()
 	a.setLeftPage(leftConnections)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	tt.SetScale(2)
 	p.tt = tt
 	tt.Frame()

@@ -30,7 +30,7 @@ func aboutPageUpdates(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 	a.openOptions()
 	a.optionsNav.Page = pageAbout
 	tt := p.show(t, WindowOptions)
-	tt.SetSize(optionsWindow.Width, 1060)
+	tt.Resize(float32(optionsWindow.Width), float32(1060))
 	tt.Frame()
 	return tt
 }

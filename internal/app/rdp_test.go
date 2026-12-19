@@ -39,7 +39,7 @@ func TestRDP(t *testing.T) {
 	a, p := testApp(t)
 	a.hosts.Add(h)
 	a.passwords[h.ID] = password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	a.openSessionIn(nil, h)
@@ -63,7 +63,7 @@ func TestRDP(t *testing.T) {
 	}
 	// The screen takes the pointer and the keyboard.
 	before := s.desktop().delivered.Load()
-	tt.ClickAt(800, 400)
+	tt.ClickAt(ui.Point{X: 800, Y: 400})
 	tt.Frame()
 	tt.Key(0, ui.KeyUp)
 	tt.Frame()

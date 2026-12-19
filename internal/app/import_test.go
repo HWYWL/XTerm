@@ -152,7 +152,7 @@ func TestImportFromOverflowMenu(t *testing.T) {
 	findFinalShell(a, func() string { return finalShellSample(t, "finalshell") })
 	a.openManager()
 	manager := p.show(t, WindowManager)
-	manager.SetSize(420, 500)
+	manager.Resize(float32(420), float32(500))
 	manager.Frame()
 	if err := manager.Click(locales.ImportTitle()); err == nil {
 		t.Fatal("the import tool fits a narrow manager; the test needs it in the overflow menu")
@@ -191,7 +191,7 @@ func sourcesShot(t *testing.T, tt *ui.Tester, name string) {
 	if !ok {
 		t.Fatalf("no select; texts %q", tt.Texts())
 	}
-	tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: sel.Bounds.X + sel.Bounds.W/2, Y: sel.Bounds.Y + sel.Bounds.H/2})
 	tt.Frame()
 	saveShot(t, tt, name)
 	tt.Key(0, ui.KeyEscape)
@@ -273,7 +273,7 @@ func TestImportFinalShell(t *testing.T) {
 	tt.Frame()
 
 	// Space and Enter toggle the row chosen; a skipped row stays out.
-	tt.ClickAt(rowCenter(t, tt, "bastion.example.com:2222"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "bastion.example.com:2222")))
 	if a.imp.row < 0 || a.imp.rows[a.imp.row].e.Host.Name != "bastion" {
 		t.Fatalf("row %d", a.imp.row)
 	}
@@ -285,7 +285,7 @@ func TestImportFinalShell(t *testing.T) {
 	if !importBox(t, tt, "bastion").Checked {
 		t.Error("enter did not check")
 	}
-	tt.ClickAt(rowCenter(t, tt, "db.example.com:5022"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "db.example.com:5022")))
 	tt.Key(0, ui.KeySpace)
 	if importBox(t, tt, "pg-main").Checked {
 		t.Error("a present host checked")
@@ -306,7 +306,7 @@ func TestImportFinalShell(t *testing.T) {
 	}
 	// Unchecking a row leaves it out.
 	box := importBox(t, tt, "192.0.2.40")
-	tt.ClickAt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: box.Bounds.X + box.Bounds.W/2, Y: box.Bounds.Y + box.Bounds.H/2})
 	if importBox(t, tt, "192.0.2.40").Checked || !tt.HasText(locales.ImportCount(3)) {
 		t.Fatalf("unchecked: texts %q", tt.Texts())
 	}
@@ -494,7 +494,7 @@ func TestImportedHostAsksPassword(t *testing.T) {
 		t.Fatalf("host %+v", h)
 	}
 
-	main := ui.NewTester(a.View, 1280, 820)
+	main := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = main
 	a.connectFromManager(h)
 	p.until(t, "the prompt", func() bool { return a.pwOpen })

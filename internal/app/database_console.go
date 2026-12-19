@@ -942,8 +942,14 @@ var (
 // keywords, types, strings, comments, quoted names and numbers each in
 // their token's color.
 func dbDDLSpans(ddl string, th *editor.Theme) []ui.Span {
+	spans, _ := dbDDLTokens(ddl, th)
+	return spans
+}
+
+// dbDDLTokens returns the colored runs of ddl and the token kind of each.
+func dbDDLTokens(ddl string, th *editor.Theme) ([]ui.Span, []editor.TokenKind) {
 	var spans []ui.Span
-	kinds := []editor.TokenKind{}
+	var kinds []editor.TokenKind
 	add := func(kind editor.TokenKind, text string) {
 		if text == "" {
 			return
@@ -1037,7 +1043,7 @@ func dbDDLSpans(ddl string, th *editor.Theme) []ui.Span {
 			i++
 		}
 	}
-	return spans
+	return spans, kinds
 }
 
 // dbRunButton is the editor's primary button, with its shortcut.

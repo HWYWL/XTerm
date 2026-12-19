@@ -184,7 +184,7 @@ func TestImportSSHConfigJumpUnchecked(t *testing.T) {
 	toggle := func() {
 		t.Helper()
 		box := importBox(t, tt, "bastion")
-		tt.ClickAt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: box.Bounds.X + box.Bounds.W/2, Y: box.Bounds.Y + box.Bounds.H/2})
 		tt.Frame()
 	}
 	if countText(tt, via) != 2 || countText(tt, none) != 1 {

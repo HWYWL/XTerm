@@ -17,7 +17,7 @@ import (
 func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]color.RGBA) {
 	t.Helper()
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	shows := map[*Session]color.RGBA{}
@@ -139,7 +139,7 @@ func TestClickSessionRowSelectsIt(t *testing.T) {
 				order = append(order, i)
 			}
 			for _, i := range order {
-				tt.ClickAt(centers[i][0], centers[i][1])
+				tt.ClickAt(ui.Point{X: centers[i][0], Y: centers[i][1]})
 				checkShows(t, a, tt, shows, i, "click")
 			}
 			if k.name == "interleaved" {
@@ -157,9 +157,9 @@ func TestClickSessionRowSelectsIt(t *testing.T) {
 			checkShows(t, a, tt, shows, n-1, "previous tab around to")
 			tt.Key(digit.Mods, digitKeys[1])
 			checkShows(t, a, tt, shows, 1, "switch tab to")
-			tt.ClickAt(centers[n-1][0], centers[n-1][1])
+			tt.ClickAt(ui.Point{X: centers[n-1][0], Y: centers[n-1][1]})
 			checkShows(t, a, tt, shows, n-1, "click after the keys")
-			tt.ClickAt(centers[0][0], centers[0][1])
+			tt.ClickAt(ui.Point{X: centers[0][0], Y: centers[0][1]})
 			checkShows(t, a, tt, shows, 0, "click after the keys")
 		})
 	}
@@ -179,19 +179,19 @@ func TestDoubleClickRowReconnects(t *testing.T) {
 	tt.Frame()
 	centers := rowCenters(t, a, tt)
 
-	tt.ClickAt(centers[1][0], centers[1][1])
+	tt.ClickAt(ui.Point{X: centers[1][0], Y: centers[1][1]})
 	tt.Frame()
 	if a.current() != bravo || bravo.status != statusClosed {
 		t.Fatalf("a click: row %d selected, bravo %v", a.active, bravo.status)
 	}
-	tt.ClickAt(centers[0][0], centers[0][1])
-	tt.ClickAt(centers[0][0], centers[0][1])
+	tt.ClickAt(ui.Point{X: centers[0][0], Y: centers[0][1]})
+	tt.ClickAt(ui.Point{X: centers[0][0], Y: centers[0][1]})
 	tt.Frame()
 	if a.current() != alpha || alpha.status != statusConnected {
 		t.Fatalf("a double click on alpha: row %d selected, alpha %v", a.active, alpha.status)
 	}
-	tt.ClickAt(centers[1][0], centers[1][1])
-	tt.ClickAt(centers[1][0], centers[1][1])
+	tt.ClickAt(ui.Point{X: centers[1][0], Y: centers[1][1]})
+	tt.ClickAt(ui.Point{X: centers[1][0], Y: centers[1][1]})
 	tt.Frame()
 	if a.current() != bravo || bravo.status != statusConnecting {
 		t.Fatalf("a double click on bravo: row %d selected, bravo %v", a.active, bravo.status)

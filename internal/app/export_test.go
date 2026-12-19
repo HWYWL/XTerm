@@ -10,6 +10,8 @@ import (
 
 	"finallyshell/internal/config"
 	"finallyshell/locales"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The room past the Connections page's rows imports the connections, and
@@ -20,7 +22,7 @@ func TestConnectionsMenuImportsAndExports(t *testing.T) {
 	a.connTree.tree.Open.Clear()
 	tt.Frame()
 
-	tt.RightClickAt(100, 790)
+	tt.RightClickAt(ui.Point{X: 100, Y: 790})
 	if err := tt.ChooseMenuItem(locales.Import()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}
@@ -30,7 +32,7 @@ func TestConnectionsMenuImportsAndExports(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "connections.json")
 	p.pickSave(path, nil)
-	tt.RightClickAt(100, 790)
+	tt.RightClickAt(ui.Point{X: 100, Y: 790})
 	if err := tt.ChooseMenuItem(locales.ExportConnections()); err != nil {
 		t.Fatalf("%v; menu %q", err, tt.Menu())
 	}

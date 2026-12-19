@@ -245,7 +245,7 @@ func TestWrongSavedPasswordAsksAgain(t *testing.T) {
 	a.hosts.Add(h)
 	key := hostSecretKey("h1", secretPassword)
 	p.put(key, "outdated")
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	p.until(t, "the prompt", func() bool { settled(a.current())(); return a.pwOpen })
@@ -312,7 +312,7 @@ func TestPassphrasePrompt(t *testing.T) {
 	h := &config.Host{ID: "h1", Name: "web", Addr: srv.host, Port: srv.port, User: "u", Auth: config.AuthKey, KeyPath: keyPath, NoMonitor: true}
 	a.hosts.Add(h)
 	key := hostSecretKey("h1", secretPassphrase)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 
 	// None stored: the session fails at once, asking for it.
@@ -373,7 +373,7 @@ func TestPromptWithoutRemember(t *testing.T) {
 	// A port nothing listens on, to fail at once.
 	h := &config.Host{ID: "h1", Addr: "127.0.0.1", Port: 1, User: "u", Auth: config.AuthPassword}
 	a.hosts.Add(h)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
@@ -447,7 +447,7 @@ func TestSecretsUnavailable(t *testing.T) {
 	// The prompt asks at once, and says so too.
 	other := &config.Host{ID: "h2", Name: "db", Addr: "127.0.0.1", Port: 1, User: "u", Auth: config.AuthPassword}
 	a.hosts.Add(other)
-	main := ui.NewTester(a.View, 1280, 820)
+	main := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = main
 	a.openSession(other)
 	if !a.pwOpen {
@@ -575,7 +575,7 @@ func TestRememberedJumpHostPassword(t *testing.T) {
 	a.hosts.Add(j)
 	a.hosts.Add(h)
 	a.saveHosts(a.hosts)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 
 	a.openSession(h)

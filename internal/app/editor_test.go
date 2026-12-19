@@ -92,7 +92,7 @@ func typeInto(t *testing.T, tt *ui.Tester, label, text string) {
 		t.Fatalf("no field %q", label)
 	}
 	b := f.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	if !tt.Focused(label) {
 		t.Fatalf("%s not focused", label)
 	}
@@ -117,7 +117,7 @@ func savedHosts(a *App) *[]byte {
 func TestEditorNewFromManager(t *testing.T) {
 	a, p := testApp(t)
 	saved := savedHosts(a)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = mainWin
 	// With no hosts, the manager opens on a new one.
 	managerKey := a.shortcut(scManager)
@@ -223,7 +223,7 @@ func TestEditorEditKeepsFields(t *testing.T) {
 	a.hosts.Add(&h)
 	a.passwords["h1"] = "phrase"
 	a.proxySecrets()["proxy/h1"] = "pp"
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = mainWin
 	a.openManager()
 	if a.windowOpen(WindowEditor) {
@@ -231,7 +231,7 @@ func TestEditorEditKeepsFields(t *testing.T) {
 	}
 	manager := p.show(t, WindowManager)
 	manager.Frame()
-	manager.RightClickAt(rowCenter(t, manager, "web"))
+	manager.RightClickAt(ptOf(rowCenter(t, manager, "web")))
 	if err := manager.ChooseMenuItem(locales.Edit()); err != nil {
 		t.Fatal(err)
 	}
@@ -793,7 +793,7 @@ func TestKeySequences(t *testing.T) {
 				t.Skip("no terminal:", err)
 			}
 			defer term.Close()
-			tt := ui.NewTester(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, 400, 200)
+			tt := ui.NewTester(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, float32(400), float32(200))
 			tt.Frame()
 			for _, k := range tc.keys {
 				tt.Key(k.mods, k.key)

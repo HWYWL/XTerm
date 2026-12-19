@@ -45,7 +45,7 @@ func aiApp(t *testing.T, baseURL string) (*App, *fakePlatform, *ui.Tester, *Sess
 	s := demoSession(a, "web-1", "127.0.0.1")
 	a.active = 0
 	a.bottomTab = tabAI
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	return a, p, tt, s
@@ -193,7 +193,7 @@ func TestAIOptionsPage(t *testing.T) {
 	a.openOptions()
 	a.optionsNav.Page = pageAI
 	tt := p.show(t, WindowOptions)
-	tt.SetSize(760, 1400) // the page is longer than the window
+	tt.Resize(float32(760), float32(1400)) // the page is longer than the window
 	tt.Frame()
 	for _, want := range []string{locales.OptionsAI(), locales.AiEnable(), locales.AiService(), locales.AiModel(),
 		locales.AiAllowExec(), locales.AiTestConnection()} {

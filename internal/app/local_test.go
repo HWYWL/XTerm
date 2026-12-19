@@ -51,7 +51,7 @@ func headerLocal(t *testing.T, tt *ui.Tester) {
 	if !ok {
 		t.Fatal("no local terminal button")
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 }
 
 // The header's button opens a local terminal at the end of the list and
@@ -131,7 +131,7 @@ func TestLocalTerminalFromStartPage(t *testing.T) {
 	b, q := testApp(t)
 	b.settings.LocalShell = testShell
 	b.NewTab()
-	tt2 := ui.NewTester(b.View, 1280, 820)
+	tt2 := ui.NewTester(b.View, float32(1280), float32(820))
 	q.tt = tt2
 	t.Cleanup(b.CloseAll)
 	b.setLeftPage(leftConnections)
@@ -292,7 +292,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 	tt.Frame()
 
 	// Its row is the one that says "This computer"; Rename names it.
-	tt.RightClickAt(rowCenter(t, tt, locales.LocalThisComputer()))
+	tt.RightClickAt(ptOf(rowCenter(t, tt, locales.LocalThisComputer())))
 	items := tt.Menu()
 	for _, want := range []string{locales.Reconnect(), locales.DuplicateSession(), locales.Disconnect(), locales.Rename(), locales.Close()} {
 		if !slices.Contains(items, want) {
@@ -321,7 +321,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 	row := func() (float32, float32) { return rowCenter(t, tt, "scratch") }
 
 	// Duplicate: another local terminal, a program of its own.
-	tt.RightClickAt(row())
+	tt.RightClickAt(ptOf(row()))
 	if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 	// screen it showed for the run after.
 	s.term().Feed([]byte("\r\nkept-across-the-drop\r\n"))
 	tt.Frame()
-	tt.RightClickAt(row())
+	tt.RightClickAt(ptOf(row()))
 	if err := tt.ChooseMenuItem(locales.Disconnect()); err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +349,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 	if s.status != statusClosed || s.term() != nil || !tt.HasText(locales.StatusDisconnected()) {
 		t.Fatalf("disconnect: status %v; texts %q", s.status, tt.Texts())
 	}
-	tt.RightClickAt(row())
+	tt.RightClickAt(ptOf(row()))
 	if err := tt.ChooseMenuItem(locales.Reconnect()); err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +364,7 @@ func TestLocalTerminalMenu(t *testing.T) {
 	// Close: the program ends with the tab.
 	term := s.term()
 	tt.Frame()
-	tt.RightClickAt(row())
+	tt.RightClickAt(ptOf(row()))
 	if err := tt.ChooseMenuItem(locales.Close()); err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +412,7 @@ func TestLocalTerminalExit(t *testing.T) {
 	s.term().Send([]byte("bye\r"))
 	p.until(t, "the program to exit again", func() bool { return s.status == statusClosed })
 	tt.Frame()
-	tt.ClickAt(760, 200) // the terminal area, which takes Enter
+	tt.ClickAt(ui.Point{X: 760, Y: 200}) // the terminal area, which takes Enter
 	k := a.shortcut(scReconnect)
 	tt.Key(k.Mods, k.Key)
 	if s.status != statusConnected {
@@ -564,7 +564,7 @@ func TestLocalTerminalOption(t *testing.T) {
 	if !ok {
 		t.Fatalf("no field; texts %q", tt.Texts())
 	}
-	tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: f.Bounds.X + f.Bounds.W/2, Y: f.Bounds.Y + f.Bounds.H/2})
 	tt.Type("pwsh -NoLogo")
 	tt.Frame()
 	if a.settings.LocalShell != "pwsh -NoLogo" || config.LoadSettings().LocalShell != "pwsh -NoLogo" {

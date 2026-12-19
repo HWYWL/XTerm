@@ -26,7 +26,7 @@ func TestSFTPOnlySession(t *testing.T) {
 	h := &config.Host{ID: "files", Name: "files", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, Protocol: config.ProtocolSFTP}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()

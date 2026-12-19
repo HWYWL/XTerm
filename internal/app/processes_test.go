@@ -162,7 +162,7 @@ func processesApp(t *testing.T) (*App, *fakePlatform, *Session, *fakeProcesses, 
 	a.processes.api = f
 	a.bottomTab = tabProcesses
 	a.terminalPct = 28 // room for the list and the details
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	p.until(t, "the processes", func() bool { return s.procs.loaded })
@@ -442,7 +442,7 @@ func TestProcessesNotLinux(t *testing.T) {
 	a.active = 0
 	a.processes.api = &fakeProcesses{listErr: monitor.ErrNotLinux}
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	p.until(t, "the error", func() bool { return s.procs.err != nil })

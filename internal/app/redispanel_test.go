@@ -68,7 +68,7 @@ func redisPanelApp(t *testing.T, info string) (*App, *ui.Tester, *Session) {
 	}
 	a.active = 0
 	a.setLeftPage(leftSystem)
-	tt := ui.NewTester(func() { a.View() }, 1280, 820)
+	tt := ui.NewTester(func() { a.View() }, float32(1280), float32(820))
 	p.tt = tt
 	tt.Frame()
 	return a, tt, s

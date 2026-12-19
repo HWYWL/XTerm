@@ -161,7 +161,7 @@ func (a *App) endSplit(size *float32, reset float32, l splitLimits, start, end f
 	}
 	return ui.Row().Direction(flipped).Children(func() {
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.Split(size, pane(end), pane(start)).SplitReset(reset).Style(style.Width(style.Fill), style.Height(style.Fill))
+		split := splitPanes(size, false, false, pane(end), pane(start)).Reset(reset).Style(style.Width(style.Fill), style.Height(style.Fill))
 		a.splitMoved(split, size, l)
 	})
 }

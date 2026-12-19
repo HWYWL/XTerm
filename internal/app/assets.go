@@ -487,7 +487,7 @@ func (a *App) assetsView() {
 		// The cards keep their own heights, and the window scrolls when
 		// they are taller than it: a squeezed card would draw its grid or
 		// its note past its border.
-		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
 				a.assetCounts(st)
 				a.assetCards(st)
@@ -513,10 +513,14 @@ func (a *App) assetsHeader() {
 			}
 			// TODO(mygo 1.0): this handler changes a.assetRange, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(r.label()).OnClick(func() {
+				defer touch()
+
 				a.assetRange = id
 			})
 		}
 		ui.Button(locales.AssetsReset()).OnClick(func() {
+			defer touch()
+
 			a.resetAssetStats()
 		})
 	})

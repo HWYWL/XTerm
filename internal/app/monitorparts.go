@@ -59,6 +59,8 @@ func (a *App) monitorHidden() hiddenParts { return hiddenParts{a.settings.Monito
 // then a check box per part.
 func (a *App) monitorMenu(m *ui.Menu) {
 	m.Item(a.moveMonitorLabel()).OnClick(func() {
+		defer touch()
+
 		a.setMonitorOnRight(!a.monitorOnRight())
 	})
 	m.Separator()
@@ -71,6 +73,8 @@ func (a *App) monitorPartItems(m *ui.Menu) {
 	hidden := a.monitorHidden()
 	for _, p := range monitorParts {
 		m.Item(p.label()).ID("part:" + p.key).Checked(hidden.shows(p.key)).OnClick(func() {
+			defer touch()
+
 			a.changeSettings(func() { a.settings.MonitorHidden = hidden.Toggle(p.key) })
 		})
 	}

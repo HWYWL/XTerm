@@ -11,11 +11,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // shortcutsPage is the state of Options › Terminal › Shortcuts: the row
 // chosen, and the dialog that takes a new key for it.
 type shortcutsPage struct {
-	list ui.ListState
+	list ListState
 	row  int
 	// capturing shows the dialog for the action of capture.
 	capturing bool
@@ -46,7 +46,7 @@ func (a *App) shortcutsPageView() {
 			on := a.settings.OptionAsAlt
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if ui.Checkbox(&on, locales.OptionAsAlt()).Changed() {
+			if checkbox(&on, locales.OptionAsAlt()).Changed() {
 				a.changeSettings(func() { a.settings.OptionAsAlt = on })
 			}
 			widgets.Muted(locales.OptionAsAltNote()).Style(s.FontSize(12), s.PaddingStart(18))
@@ -59,8 +59,8 @@ func (a *App) shortcutsPageView() {
 	}
 	p.list.Selected = &p.row
 	p.list.Label = func(i int) string { return shortcutActions[i].title() }
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	table := ui.Table(&p.list, cols, len(shortcutActions), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	table := tableView(&p.list, cols, len(shortcutActions), func(row, col int) {
 		act := &shortcutActions[row]
 		switch col {
 		case 0:
@@ -86,14 +86,20 @@ func (a *App) shortcutsPageView() {
 	}
 	ui.Row().Style(s.Gap(8)).Children(func() {
 		ui.Button(locales.ShortcutChange()).Disabled(!chosen).OnClick(func() {
+			defer touch()
+
 			a.startCapture(shortcutActions[p.row].id)
 		})
 		ui.Button(locales.ShortcutReset()).Disabled(!chosen || *shortcutActions[max(p.row, 0)].field(&a.settings.Shortcuts) == "").OnClick(func() {
+			defer touch()
+
 			act := &shortcutActions[p.row]
 			a.changeSettings(func() { rebind(&a.settings.Shortcuts, goos, act.id, act.defaultKey(goos)) })
 		})
 		ui.Box().Style(s.Grow(1))
 		ui.Button(locales.ShortcutResetAll()).Disabled(a.settings.Shortcuts == config.Shortcuts{}).OnClick(func() {
+			defer touch()
+
 			a.changeSettings(func() { a.settings.Shortcuts = config.Shortcuts{} })
 		})
 	})
@@ -115,7 +121,7 @@ func (a *App) captureDialog() {
 	goos := runtime.GOOS
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep p.capturing in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&p.capturing, func() {
+	modal(&p.capturing, func() {
 		cp := &p.capture
 		act := actionOf(cp.id)
 		ui.Column().Style(s.Width(420), s.Gap(10)).Children(func() {
@@ -178,14 +184,20 @@ func (a *App) captureDialog() {
 			ui.Row().Style(s.Gap(8), s.Padding(6, 0, 0, 0)).Children(func() {
 				// TODO(mygo 1.0): this handler changes cp.key, cp.taken, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.ShortcutUseDefault()).OnClick(func() {
+					defer touch()
+
 					cp.key, cp.taken = act.defaultKey(goos), true
 				})
 				ui.Box().Style(s.Grow(1))
 				// TODO(mygo 1.0): this handler changes p.capturing, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					p.capturing = false
 				})
 				ui.PrimaryButton(locales.Ok()).Disabled(!cp.taken || problem != keyOK).OnClick(func() {
+					defer touch()
+
 					id, k := cp.id, cp.key
 					a.changeSettings(func() { rebind(&a.settings.Shortcuts, goos, id, k) })
 					p.capturing = false

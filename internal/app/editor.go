@@ -857,11 +857,15 @@ func (a *App) editorView() {
 			}
 			// TODO(mygo 1.0): this handler changes a.focusBack, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.focusBack = true
 				a.closeWindow(WindowEditor)
 			})
 			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.Ok()).OnClick(func() {
+				defer touch()
+
 				submit = true
 			})
 		})
@@ -878,7 +882,7 @@ func (a *App) passwordField(ed *connEditor, key, label string, value *string, in
 	show := ed.show[key]
 	return ui.Field(label, func() {
 		ui.Row().Style(style.Grow(1), style.Gap(6), style.Align(style.Center)).Children(func() {
-			field := ui.TextInput(value).Style(style.Grow(1), style.MinWidth(0))
+			field := textInput(value).Style(style.Grow(1), style.MinWidth(0))
 			if !show {
 				field.Password()
 			}
@@ -905,6 +909,8 @@ func (a *App) passwordField(ed *connEditor, key, label string, value *string, in
 			})
 			// TODO(mygo 1.0): this handler changes ed.show, ed.show[key], ed.focusPassword, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			eye.OnClick(func() {
+				defer touch()
+
 				if ed.show == nil {
 					ed.show = map[string]bool{}
 				}
@@ -924,19 +930,19 @@ func (a *App) sshPage(ed *connEditor, errs map[editorField]string, input func(ui
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
 			ui.Field(locales.FieldHost(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
 			}).Error(errs[fieldAddr])
 			ui.Field(locales.FieldPort(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.port).Style(style.Width(90)))
+				input(textInput(&ed.port).Style(style.Width(90)))
 			}).Error(errs[fieldPort])
 			ui.Field(locales.FieldNotes(), func() {
 				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
-				ui.TextArea(&ed.notes).Lines(2, 4)
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 		ui.Fieldset(locales.SectionAuth(), func() {
@@ -947,13 +953,13 @@ func (a *App) sshPage(ed *connEditor, errs map[editorField]string, input func(ui
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&chosen, names).Style(style.Width(160)).Changed() {
+				if selectInput(&chosen, names).Style(style.Width(160)).Changed() {
 					ed.auth = kinds[slices.Index(names, chosen)]
 				}
 			})
 			ui.Field(locales.FieldUser(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.user in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.user))
+				input(textInput(&ed.user))
 			}).Error(errs[fieldUser])
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch ed.auth {
@@ -963,8 +969,10 @@ func (a *App) sshPage(ed *connEditor, errs map[editorField]string, input func(ui
 				ui.Field(locales.FieldKeyFile(), func() {
 					ui.Row().Style(style.Gap(8)).Children(func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.keyPath in a *ui.Signal and pass it
-						input(ui.TextInput(&ed.keyPath).Placeholder("~/.ssh/id_ed25519").Style(style.Grow(1), style.MinWidth(0)))
+						input(textInput(&ed.keyPath).Placeholder("~/.ssh/id_ed25519").Style(style.Grow(1), style.MinWidth(0)))
 						ui.Button(locales.Browse()).OnClick(func() {
+							defer touch()
+
 							a.browseKey()
 						})
 					})
@@ -984,11 +992,11 @@ func (a *App) sshPage(ed *connEditor, errs map[editorField]string, input func(ui
 			ui.Fieldset(locales.SectionAdvanced(), func() {
 				ui.Field("", func() {
 					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.monitor in a *ui.Signal and pass it
-					ui.Checkbox(&ed.monitor, locales.MonitorChannel())
+					checkbox(&ed.monitor, locales.MonitorChannel())
 				}).Description(locales.MonitorChannelHint())
 				ui.Field("", func() {
 					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.forwardAgent in a *ui.Signal and pass it
-					ui.Checkbox(&ed.forwardAgent, locales.FieldForwardAgent())
+					checkbox(&ed.forwardAgent, locales.FieldForwardAgent())
 				}).Description(locales.FieldForwardAgentHint())
 			})
 		}
@@ -1003,6 +1011,8 @@ func (a *App) agentField(ed *connEditor) {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 				ui.Text(locales.AgentUsesOptions())
 				ui.Button(locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(ed.agentCheck.running).OnClick(func() {
+					defer touch()
+
 					a.checkAgent(&ed.agentCheck)
 				})
 			})

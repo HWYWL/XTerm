@@ -69,7 +69,7 @@ func (a *App) diagDialogs() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() { a.diagView(d, &open) })
+	modal(&open, func() { a.diagView(d, &open) })
 	if !open || d.s.status != statusConnected {
 		a.diag = nil
 	}
@@ -318,10 +318,12 @@ func (a *App) diagView(d *diagDialog, open *bool) {
 			ui.Spacer()
 			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
+
 				*open = false
 			})
 		})
-		ui.ScrollView().Style(style.MaxHeight(580)).Children(func() {
+		scrollView().Style(style.MaxHeight(580)).Children(func() {
 			ui.Column().Style(style.Padding(14, 16, 16, 16), style.Gap(14)).Children(func() {
 				procDialogSection(locales.DiagSession(), func() {
 					procDialogField(locales.DiagProtocol(), "SSH")
@@ -377,11 +379,15 @@ func (a *App) diagView(d *diagDialog, open *bool) {
 		})
 		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10, 16, 12, 16), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			ui.Button(locales.DiagAll()).OnClick(func() {
+				defer touch()
+
 				a.diagAll()
 			})
 			widgets.Muted(locales.DiagAllNote()).Style(style.FontSize(11.5), style.Shrink(1), style.MinWidth(0))
 			ui.Spacer()
 			ui.Button(locales.DiagCopy()).OnClick(func() {
+				defer touch()
+
 				c.WriteClipboard(d.diagText())
 				a.notify(locales.DiagCopied())
 			})
@@ -395,6 +401,8 @@ func diagSection(title, action string, busy bool, run func(), body func()) {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
 			ui.Spacer()
 			ui.Button(action).Disabled(busy).OnClick(func() {
+				defer touch()
+
 				run()
 			})
 		})

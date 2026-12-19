@@ -121,6 +121,8 @@ func (a *App) storageRow(name, note string, size int64, cleanable bool, clean fu
 		ui.Text(humanSize(size)).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 		if cleanable {
 			ui.Button(locales.StorageClean()).OnClick(func() {
+				defer touch()
+
 				a.askClean(name, clean)
 			})
 		} else {

@@ -20,7 +20,7 @@ func (a *App) networkPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep show in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&show, locales.OptionShowLocations(geoDownloadSize(false))).Changed() {
+		if checkbox(&show, locales.OptionShowLocations(geoDownloadSize(false))).Changed() {
 			a.setLocations(show)
 		}
 		widgets.Muted(locales.OptionShowLocationsNote()).Style(s.FontSize(12), s.PaddingStart(18))
@@ -28,7 +28,7 @@ func (a *App) networkPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep v6 in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&v6, locales.OptionLocationsV6(geoDownloadSize(true))).Disabled(!on).Changed() {
+		if checkbox(&v6, locales.OptionLocationsV6(geoDownloadSize(true))).Disabled(!on).Changed() {
 			a.setLocationsV6(v6)
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -45,6 +45,8 @@ func (a *App) networkPage() {
 				widgets.Muted(locales.OptionGeoNoData())
 			}
 			ui.Button(locales.GeoDeleteData()).Disabled(!known || size == 0).OnClick(func() {
+				defer touch()
+
 				a.askDeleteGeoData()
 			})
 		})
@@ -56,7 +58,7 @@ func (a *App) networkPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep online in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&online, locales.OptionGeoOnline()).Disabled(!on).Changed() {
+		if checkbox(&online, locales.OptionGeoOnline()).Disabled(!on).Changed() {
 			a.setOnline(online)
 		}
 		widgets.Muted(locales.OptionGeoOnlineNote()).Style(s.FontSize(12), s.PaddingStart(18))

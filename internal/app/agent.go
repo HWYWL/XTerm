@@ -172,11 +172,13 @@ func (a *App) agentOption() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.TextInput(&v).Placeholder(locales.OptionSSHAgentDefault(def)).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(120)).Label(locales.OptionSSHAgent()).Changed() {
+				if textInput(&v).Placeholder(locales.OptionSSHAgentDefault(def)).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(120)).Label(locales.OptionSSHAgent()).Changed() {
 					a.agentOptionCheck.reset()
 					a.changeSettings(func() { a.settings.SSHAgent = v })
 				}
 				ui.Button(locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(a.agentOptionCheck.running).OnClick(func() {
+					defer touch()
+
 					a.checkAgent(&a.agentOptionCheck)
 				})
 			})

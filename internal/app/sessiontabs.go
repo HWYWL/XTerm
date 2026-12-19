@@ -44,7 +44,7 @@ func (a *App) sessionTabs() {
 		// The button that hides the left side, and shows it again.
 		a.sidebarButton()
 		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
+		scrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
 			TrackScroll(&a.tabsScroll).HandleInput(a.sessionTabsWheel).Children(func() {
 			ui.Row().Style(style.Gap(4), style.NoShrink(true), style.Align(style.Center)).Children(func() {
 				for i, s := range a.sessions {
@@ -62,11 +62,15 @@ func (a *App) sessionTabs() {
 		// options: the plugins not on the row have no icon but its entry
 		// (plugins.go).
 		headerButton("puzzle", locales.PluginsTitle()).OnClick(func() {
+			defer touch()
+
 			a.openPlugins()
 		})
 		for _, p := range a.plugins.pinned() {
 			id := p.id
 			headerButton(p.icon, p.name()).OnClick(func() {
+				defer touch()
+
 				a.openPlugin(id)
 			})
 		}
@@ -75,12 +79,16 @@ func (a *App) sessionTabs() {
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if a.dark {
 			headerButton("sun", locales.AppearanceLight()).OnClick(func() {
+				defer touch()
+
 				a.toggleAppearance()
 			})
 		} else if headerButton("moon", locales.AppearanceDark()).Clicked() {
 			a.toggleAppearance()
 		}
 		headerButton("settings", locales.Options()).OnClick(func() {
+			defer touch()
+
 			a.openOptions()
 		})
 	})
@@ -112,6 +120,8 @@ func (a *App) sessionTab(i int, s *Session, after *func()) (closed bool) {
 	}
 	// TODO(mygo 1.0): this handler changes a.active, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	tab.OnClick(func() {
+		defer touch()
+
 		a.active = i
 		if a.leftPage() == leftNotes {
 			a.setLeftPage(leftSessions)
@@ -135,6 +145,8 @@ func (a *App) sessionTab(i int, s *Session, after *func()) (closed bool) {
 		}
 		// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		closeBtn.OnClick(func() {
+			defer touch()
+
 			closed = true
 		})
 	})
@@ -147,31 +159,45 @@ func (a *App) sessionTab(i int, s *Session, after *func()) (closed bool) {
 func (a *App) tabMenu(tab ui.Element, s *Session, closed *bool, after *func()) {
 	tab.ContextMenu(func(m *ui.Menu) {
 		m.Item(locales.DuplicateTab()).Disabled(!canDuplicate(s)).OnClick(func() {
+			defer touch()
+
 			a.duplicateSession(s)
 		})
 		m.Separator()
 		m.Item(locales.Connect()).Disabled(!canConnect(s)).OnClick(func() {
+			defer touch()
+
 			a.reconnect(s)
 		})
 		// TODO(mygo 1.0): this handler changes *after, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.ConnectAll()).Disabled(!a.anyTabToConnect()).OnClick(func() {
+			defer touch()
+
 			tabs := slices.Clone(a.sessions)
 			*after = func() { a.connectTabs(tabs) }
 		})
 		m.Separator()
 		m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).OnClick(func() {
+			defer touch()
+
 			a.disconnectSession(s)
 		})
 		m.Separator()
 		// TODO(mygo 1.0): this handler changes *closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.Close()).Danger().OnClick(func() {
+			defer touch()
+
 			*closed = true
 		})
 		m.Separator()
 		m.Item(locales.CloseOtherTabs()).Disabled(s.isPanelTab() || len(a.sessions) < 2).OnClick(func() {
+			defer touch()
+
 			*after = func() { a.closeOtherTabs(s) }
 		})
 		m.Item(locales.CloseAllTabs()).OnClick(func() {
+			defer touch()
+
 			*after = func() { a.closeAllTabs() }
 		})
 	})

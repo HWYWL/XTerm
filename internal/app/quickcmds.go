@@ -213,7 +213,7 @@ const quickGroupsWidth = 170
 func (a *App) quickGroups(store *config.QuickCommands) {
 	q := &a.quickUI
 	ui.Column().Style(style.Width(quickGroupsWidth), style.NoShrink(true), style.BorderColor(colors.line), style.BorderWidth(0, 1, 0, 0)).Children(func() {
-		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(6), style.Gap(2)).Children(func() {
+		scrollView().Style(style.Grow(1), style.MinHeight(0), style.Padding(6), style.Gap(2)).Children(func() {
 			a.quickGroupRow(store, nil)
 			for _, g := range store.Groups {
 				a.quickGroupRow(store, g)
@@ -228,6 +228,8 @@ func (a *App) quickGroups(store *config.QuickCommands) {
 			})
 			// TODO(mygo 1.0): this handler changes q.naming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			add.OnClick(func() {
+				defer touch()
+
 				q.naming = &groupNaming{text: locales.QuickNewGroup(), fresh: true}
 			})
 		})
@@ -275,10 +277,14 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup) {
 		row.ContextMenu(func(m *ui.Menu) {
 			// TODO(mygo 1.0): this handler changes q.naming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item(locales.Rename()).OnClick(func() {
+				defer touch()
+
 				q.naming = &groupNaming{id: g.ID, text: g.Name, fresh: true}
 			})
 			m.Separator()
 			m.Item(locales.Delete()).Danger().OnClick(func() {
+				defer touch()
+
 				a.askDeleteGroup(g)
 			})
 		})
@@ -293,6 +299,8 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup) {
 	})
 	// TODO(mygo 1.0): this handler changes q.group, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
+		defer touch()
+
 		q.group = id
 	})
 }
@@ -303,7 +311,7 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup) {
 func (a *App) groupNameField() {
 	n := a.quickUI.naming
 	// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep n.text in a *ui.Signal and pass it
-	in := ui.TextInput(&n.text).Key("group-name").Style(style.Width(style.Fill), style.MinWidth(0)).Label(locales.QuickGroupName())
+	in := textInput(&n.text).Key("group-name").Style(style.Width(style.Fill), style.MinWidth(0)).Label(locales.QuickGroupName())
 	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
 	// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
@@ -409,6 +417,8 @@ func (a *App) quickToolbar(s *Session, live bool) {
 			ui.Text(locales.QuickNewCommand()).Style(style.SingleLine(true))
 		})
 		add.OnClick(func() {
+			defer touch()
+
 			a.newQuickCommand()
 		})
 		a.cmdEditorToggle()
@@ -425,7 +435,7 @@ func (a *App) quickToolbar(s *Session, live bool) {
 				a.quickTarget("quick")
 			}
 			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep a.quickUI.query in a *ui.Signal and pass it
-			ui.SearchField(&a.quickUI.query).Placeholder(placeholder).Label(locales.QuickSearch()).Style(style.Basis(220), style.Shrink(1), style.MinWidth(searchMinWidth))
+			searchField(&a.quickUI.query).Placeholder(placeholder).Label(locales.QuickSearch()).Style(style.Basis(220), style.Shrink(1), style.MinWidth(searchMinWidth))
 		})
 	})
 }
@@ -459,7 +469,7 @@ func (a *App) quickButtons(store *config.QuickCommands, s *Session, live bool) {
 	// What the buttons ask that changes the list is done after it is
 	// built: the loop goes on over the list as it was.
 	var act func()
-	area := ui.ScrollView().Key("quick-buttons").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+	area := scrollView().Key("quick-buttons").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Row().Style(style.Wrap(true), style.Gap(6), style.Padding(2, 8, 8, 8)).Children(func() {
 			for _, cmd := range cmds {
 				a.quickButton(store, s, live, cmd, &act)
@@ -526,17 +536,25 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, cm
 	btn.ContextMenu(func(m *ui.Menu) {
 		// TODO(mygo 1.0): this handler changes *act, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.QuickSend()).Disabled(!live).OnClick(func() {
+			defer touch()
+
 			*act = func() { a.sendQuick(s, cmd) }
 		})
 		line, ok := a.barLine(s, cmd)
 		m.Item(locales.QuickPutInBar()).Disabled(!ok).OnClick(func() {
+			defer touch()
+
 			*act = func() { a.putInBar(s, line) }
 		})
 		m.Separator()
 		m.Item(locales.QuickEdit()).OnClick(func() {
+			defer touch()
+
 			a.editQuickCommand(cmd)
 		})
 		m.Item(locales.QuickDuplicate()).OnClick(func() {
+			defer touch()
+
 			*act = func() {
 				dup := *cmd
 				if n := strings.TrimSpace(cmd.Name); n != "" {
@@ -556,16 +574,22 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, cm
 				}
 			}
 			m.Item(locales.QuickNoGroup()).ID("no-group").Radio(store.Group(cmd.Group) == nil).OnClick(func() {
+				defer touch()
+
 				to("")
 			})
 			for _, g := range store.Groups {
 				m.Item(g.Name).ID("group-" + g.ID).Radio(cmd.Group == g.ID).OnClick(func() {
+					defer touch()
+
 					to(g.ID)
 				})
 			}
 		})
 		m.Separator()
 		m.Item(locales.Delete()).Danger().OnClick(func() {
+			defer touch()
+
 			a.askDeleteQuick(cmd)
 		})
 	})

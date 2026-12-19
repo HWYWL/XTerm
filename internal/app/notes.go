@@ -156,7 +156,7 @@ func (a *App) notesPage() {
 			a.noteDropZone(blank, notesRoot())
 		})
 	}
-	scroll := ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(tree).
+	scroll := scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(tree).
 		ContextMenu(func(m *ui.Menu) { a.noteMenu(m, "") })
 	a.noteDropZone(scroll, notesRoot())
 }
@@ -225,19 +225,29 @@ func (a *App) noteMenu(m *ui.Menu, path string) {
 		}
 	}
 	m.Item(locales.NoteNewMarkdown()).OnClick(func() {
+		defer touch()
+
 		a.noteCreate(dir, "md")
 	})
 	m.Item(locales.NoteNewText()).OnClick(func() {
+		defer touch()
+
 		a.noteCreate(dir, "txt")
 	})
 	m.Item(locales.NoteNewFolder()).OnClick(func() {
+		defer touch()
+
 		a.noteCreate(dir, "dir")
 	})
 	m.Item(locales.NoteUpload()).OnClick(func() {
+		defer touch()
+
 		a.noteUpload(dir)
 	})
 	m.Separator()
 	m.Item(locales.NoteShowInFolder()).OnClick(func() {
+		defer touch()
+
 		if path == "" {
 			a.plat.ShowInFolder(dir)
 		} else {
@@ -245,6 +255,8 @@ func (a *App) noteMenu(m *ui.Menu, path string) {
 		}
 	})
 	m.Item(locales.Refresh()).OnClick(func() {
+		defer touch()
+
 		a.notesRefresh()
 	})
 	if path == "" {
@@ -256,9 +268,13 @@ func (a *App) noteMenu(m *ui.Menu, path string) {
 		a.noteExport(path)
 	}
 	m.Item(locales.Rename()).OnClick(func() {
+		defer touch()
+
 		a.noteAskRename(path)
 	})
 	m.Item(locales.Delete()).OnClick(func() {
+		defer touch()
+
 		a.noteAskDelete(path)
 	})
 }
@@ -509,14 +525,20 @@ func (a *App) notesArea() {
 					if isMarkdownPath(n.sel) {
 						// TODO(mygo 1.0): this handler changes n.preview, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						widgets.ToggleIconButton("eye", locales.NotePreview(), n.preview).OnClick(func() {
+							defer touch()
+
 							n.preview = !n.preview
 						})
 					}
 					// TODO(mygo 1.0): this handler changes n.aiOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					widgets.ToggleIconButton("sparkles", locales.NoteAI(), n.aiOpen).OnClick(func() {
+						defer touch()
+
 						n.aiOpen = !n.aiOpen
 					})
 					widgets.IconButton("upload", locales.NotePasteImage()).OnClick(func() {
+						defer touch()
+
 						a.notePasteImage(n)
 					})
 				})
@@ -571,7 +593,10 @@ func (a *App) noteEditor() {
 	n := &a.notes
 	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
 	code := editor.View(c.Key("note"), n.code).Grow(1).MinHeight(0).FillWidth().AutoFocus()
-	code.OnShortcut(ui.Cmd, ui.KeyV, func() { a.notePasteImage(n) })
+	code.OnShortcut(ui.Cmd, ui.KeyV, func() {
+		defer touch()
+		a.notePasteImage(n)
+	})
 	if code.Shortcut(ui.Cmd, ui.KeyS) {
 		a.notesSave()
 	}
@@ -594,7 +619,7 @@ func (a *App) noteEditor() {
 // from the notes folder.
 func (a *App) notePreview() {
 	text := a.notes.code.Buffer.String()
-	ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+	scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Column().Style(style.Gap(8), style.Padding(12)).Children(func() {
 			var pending strings.Builder
 			flush := func() {
@@ -712,7 +737,7 @@ func (a *App) noteAIPanel() {
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep n.aiPrompt in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			submit := ui.TextInput(&n.aiPrompt).Placeholder(locales.NoteAIPlaceholder()).
+			submit := textInput(&n.aiPrompt).Placeholder(locales.NoteAIPlaceholder()).
 				Label(locales.NoteAI()).Style(style.Width(style.Fill)).Submitted()
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if n.aiBusy {
@@ -720,6 +745,8 @@ func (a *App) noteAIPanel() {
 			}
 			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.NoteAISend()).Disabled(n.aiBusy).OnClick(func() {
+				defer touch()
+
 				submit = true
 			})
 			if submit && !n.aiBusy {
@@ -736,15 +763,19 @@ func (a *App) noteAIPanel() {
 		}
 		ui.Row().Style(style.Gap(6)).Children(func() {
 			ui.Button(locales.NoteAIReplace()).OnClick(func() {
+				defer touch()
+
 				n.code.Buffer.Set(n.aiAnswer)
 				a.notesSave()
 			})
 			ui.Button(locales.NoteAIAppend()).OnClick(func() {
+				defer touch()
+
 				n.code.Buffer.Set(n.code.Buffer.String() + "\n\n" + n.aiAnswer)
 				a.notesSave()
 			})
 		})
-		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			ui.Text(n.aiAnswer).Style(style.Font("monospace"), style.FontSize(11)).Selectable()
 		})
 	})
@@ -1134,20 +1165,24 @@ func (a *App) notesDialogs() {
 		open := true
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-		ui.Modal(&open, func() {
+		modal(&open, func() {
 			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
 				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				name := strings.TrimSpace(p.value)
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-				submit := ui.TextInput(&p.value).Label(p.label).AutoFocus().Submitted()
+				submit := textInput(&p.value).Label(p.label).AutoFocus().Submitted()
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 					// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
 						open = false
 					})
 					// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.PrimaryButton(locales.Ok()).Disabled(name == "").OnClick(func() {
+						defer touch()
+
 						submit = true
 					})
 				})
@@ -1165,15 +1200,19 @@ func (a *App) notesDialogs() {
 	if q := a.notes.ask; q != nil {
 		open := true
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		ui.Modal(&open, func() {
+		modal(&open, func() {
 			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 				ui.Text(q.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				ui.Text(q.body)
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
 						open = false
 					})
 					ui.PrimaryButton(locales.Delete()).OnClick(func() {
+						defer touch()
+
 						open = false
 						q.yes()
 					})

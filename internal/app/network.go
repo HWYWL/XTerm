@@ -67,7 +67,7 @@ func (a *App) netAPI() networkAPI {
 	return a.network.api
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // netState is a session's Network tab: the sockets, the table's filter,
 // sort and choice, and the tabs opened below it.
 type netState struct {
@@ -77,7 +77,7 @@ type netState struct {
 	err    error
 
 	filter string
-	table  ui.ListState
+	table  ListState
 	sort   ui.SortOrder
 	row    int
 	key    string // the row chosen, which a refresh keeps
@@ -91,14 +91,14 @@ type netState struct {
 	tab  int
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // netTab is a tab below the table: a row's connections, or a trace.
 type netTab struct {
 	key   string // the row's, for connections
 	title string
 	trace *traceRun // for a trace
 
-	table ui.ListState
+	table ListState
 	sort  ui.SortOrder
 	row   int
 	sel   netip.AddrPort // the connection chosen
@@ -293,7 +293,7 @@ func (a *App) networkPanel() {
 		}
 		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.network.listPct in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.SplitVerticalPercent(&a.network.listPct, func() { a.netList(s) }, func() { a.netTabs(s) }).
+		split := splitPanes(&a.network.listPct, true, true, func() { a.netList(s) }, func() { a.netTabs(s) }).
 			SplitReset(defaultNetListPct).Style(style.Grow(1))
 		a.splitMoved(split, &a.network.listPct, netListLimits)
 	})
@@ -303,7 +303,7 @@ func (a *App) netToolbar(s *Session) {
 	ns := &s.net
 	ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep ns.filter in a *ui.Signal and pass it
-		ui.SearchField(&ns.filter).Placeholder(locales.NetFilter()).Label(locales.NetFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
+		searchField(&ns.filter).Placeholder(locales.NetFilter()).Label(locales.NetFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case !execAllowed(s.Host):
@@ -333,6 +333,8 @@ func (a *App) netToolbar(s *Session) {
 			a.openTraceDialog(s, "")
 		}
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+			defer touch()
+
 			ns.poll.pollNow()
 		})
 	})
@@ -357,8 +359,8 @@ func (a *App) netList(s *Session) {
 		}
 	}
 	connected := s.status == statusConnected
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	t := ui.Table(&ns.table, netColumns(), len(view), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	t := tableView(&ns.table, netColumns(), len(view), func(row, col int) {
 		g := view[row]
 		text := ""
 		switch col {
@@ -440,6 +442,8 @@ func netBytes(known bool, n uint64) string {
 func (a *App) netMenu(m *ui.Menu, s *Session, g monitor.NetGroup) {
 	c := ui.Current()
 	m.Item(locales.NetOpenConns()).OnClick(func() {
+		defer touch()
+
 		a.openNetTab(s, g)
 	})
 	m.Separator()
@@ -453,6 +457,8 @@ func (a *App) netMenu(m *ui.Menu, s *Session, g monitor.NetGroup) {
 	}
 	m.Separator()
 	m.Item(locales.Refresh()).OnClick(func() {
+		defer touch()
+
 		s.net.poll.pollNow()
 	})
 }
@@ -493,7 +499,7 @@ func (a *App) netTabs(s *Session) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep ns.tab in a *ui.Signal and pass it
-			tabs := ui.TabsBase(&ns.tab)
+			tabs := tabsBase(&ns.tab)
 			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
@@ -649,8 +655,8 @@ func (a *App) connView(s *Session, t *netTab) {
 			a.connMenu(m, s, view[row])
 		}
 	}
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	tbl := ui.Table(&t.table, cols, len(view), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	tbl := tableView(&t.table, cols, len(view), func(row, col int) {
 		x := view[row]
 		var text string
 		switch cols[col].ID {
@@ -688,9 +694,13 @@ func (a *App) connMenu(m *ui.Menu, s *Session, x monitor.Socket) {
 	c := ui.Current()
 	ip := x.Remote.Addr()
 	m.Item(locales.NetCopyIP()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(ip.String())
 	})
 	m.Item(locales.NetCopyAddress()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(x.Remote.String())
 	})
 	m.Separator()

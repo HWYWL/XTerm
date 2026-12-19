@@ -114,32 +114,34 @@ func (a *App) openWindow(spec WindowSpec, view func()) {
 	a.windows[spec.Kind] = true
 	kind, title, sheet, ownKeys, closed := spec.Kind, spec.Title, spec.Modal && sheets, spec.OwnKeys, spec.Closed
 	a.plat.OpenWindow(spec, func() {
-		c := ui.Current()
-		useTheme()
-		a.dark = c.Theme().Dark
-		// The window's own background, as the main window's: without it the
-		// dialog shows the system's, not the app's.
-		a.backdrop(kind)
-		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-		if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut()) {
-			if kind == WindowEditor {
-				a.focusBack = true
+		dynamicView(func() {
+			c := ui.Current()
+			useTheme()
+			a.dark = c.Theme().Dark
+			// The window's own background, as the main window's: without it the
+			// dialog shows the system's, not the app's.
+			a.backdrop(kind)
+			// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
+			if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut()) {
+				if kind == WindowEditor {
+					a.focusBack = true
+				}
+				a.closeWindow(kind)
 			}
-			a.closeWindow(kind)
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if !sheet {
-			// The bar the window's buttons sit in, as the main window's:
-			// the window has no title bar of its own.
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if !sheet {
+				// The bar the window's buttons sit in, as the main window's:
+				// the window has no title bar of its own.
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+					a.chromeBar(title())
+					ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
+				})
+				return
+			}
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-				a.chromeBar(title())
+				ui.Text(title()).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
 				ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 			})
-			return
-		}
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Text(title()).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
-			ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 		})
 	}, func() {
 		delete(a.windows, kind)

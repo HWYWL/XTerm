@@ -940,6 +940,8 @@ func (a *App) sideButtonTone(label string, bg style.Color, fn func()) {
 	b := ui.Box().Style(style.Width(style.Fill), style.Height(25), style.Padding(0, 6), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.Background(bg), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
 	b.Children(func() { ui.Text(label).Style(style.FontSize(10), style.TextColor(style.RGBA(255, 255, 255, 255))) })
 	b.OnClick(func() {
+		defer touch()
+
 		fn()
 	})
 }
@@ -956,6 +958,8 @@ func (a *App) desktopPill(label string, chosen bool, fn func()) {
 	pill := ui.Box().Style(style.Height(24), style.Padding(0, 7), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.Background(bg), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
 	pill.Children(func() { ui.Text(label).Style(style.FontSize(11), style.TextColor(text)) })
 	pill.OnClick(func() {
+		defer touch()
+
 		fn()
 	})
 }
@@ -1137,7 +1141,7 @@ func (a *App) desktopBar(s *Session, d *desktopState) {
 			}
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if ui.Select(&choice, opts).Style(style.Width(140)).Changed() {
+			if selectInput(&choice, opts).Style(style.Width(140)).Changed() {
 				screen := -1
 				for i, o := range opts[1:] {
 					if o == choice {
@@ -1157,6 +1161,8 @@ func (a *App) desktopBar(s *Session, d *desktopState) {
 		}
 		// TODO(mygo 1.0): this handler changes d.wantFocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Button(label).OnClick(func() {
+			defer touch()
+
 			a.setFullScreen(!a.fullScreen.on)
 			d.wantFocus = true
 			a.redraw()
@@ -1178,11 +1184,15 @@ func (a *App) desktopBar(s *Session, d *desktopState) {
 		}
 		// TODO(mygo 1.0): this handler changes d.fit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		fit.OnClick(func() {
+			defer touch()
+
 			d.fit = true
 			d.wantFocus = true
 			a.redraw()
 		})
 		actual.OnClick(func() {
+			defer touch()
+
 			d.fit = false
 			d.wantFocus = true
 			a.redraw()

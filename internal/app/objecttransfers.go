@@ -170,6 +170,8 @@ func (a *App) objectTransferTray(s *Session) {
 			if finished > 0 {
 				// TODO(mygo 1.0): this handler changes f.transfers, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.ObjectClearFinished()).OnClick(func() {
+					defer touch()
+
 					kept := f.transfers[:0]
 					for _, t := range f.transfers {
 						if t.running() {

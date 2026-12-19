@@ -18,19 +18,19 @@ func (a *App) telnetPage(ed *connEditor, errs map[editorField]string, input func
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
 			ui.Field(locales.FieldHost(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
 			}).Error(errs[fieldAddr])
 			ui.Field(locales.FieldPort(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.port).Style(s.Width(90)))
+				input(textInput(&ed.port).Style(s.Width(90)))
 			}).Error(errs[fieldPort]).Description(locales.TelnetLoginHint())
 			ui.Field(locales.FieldNotes(), func() {
 				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
-				ui.TextArea(&ed.notes).Lines(2, 4)
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 	})

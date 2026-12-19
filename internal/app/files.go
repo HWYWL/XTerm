@@ -155,7 +155,9 @@ func (a *App) filePanel() {
 	ui.Column().Key(s.ID).Style(style.Grow(1)).Children(func() {
 		ui.Row().Style(style.Padding(4, 8), style.Gap(4), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.pathEdit in a *ui.Signal and pass it
-			ui.TextInput(&f.pathEdit).OnSubmit(func() {
+			textInput(&f.pathEdit).OnSubmit(func() {
+				defer touch()
+
 				a.openDir(s, f.pathEdit)
 			}).Style(style.Grow(1))
 
@@ -180,9 +182,13 @@ func (a *App) filePanel() {
 			// Their context menus also have the archive transfers.
 			uploadMenu := func(m *ui.Menu) { a.uploadMenuItems(m, s, f.cwd) }
 			widgets.IconButton("upload", locales.UploadFiles()).ContextMenu(uploadMenu).OnClick(func() {
+				defer touch()
+
 				a.pickAndUpload(s, f.cwd, false)
 			})
 			widgets.IconButton("folder-up", locales.UploadFolder()).ContextMenu(uploadMenu).OnClick(func() {
+				defer touch()
+
 				a.pickAndUpload(s, f.cwd, true)
 			})
 			names := f.chosenNames()
@@ -209,7 +215,7 @@ func (a *App) filePanel() {
 		}
 		// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.treeWidth in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.Split(&a.treeWidth, func() { a.dirTree(s) }, func() { a.fileTable(s) }).SplitReset(defaultTreeWidth).Style(style.Grow(1))
+		split := splitPanes(&a.treeWidth, false, false, func() { a.dirTree(s) }, func() { a.fileTable(s) }).Reset(defaultTreeWidth).Style(style.Grow(1))
 		a.splitMoved(split, &a.treeWidth, treeLimits)
 	})
 }
@@ -267,6 +273,8 @@ func (a *App) fileTable(s *Session) {
 			names := f.chosenNames()
 			if e, ok := f.entry(names); ok && editable(e) {
 				m.Item(locales.Edit()).OnClick(func() {
+					defer touch()
+
 					a.openRemoteFile(s, path.Join(f.cwd, e.Name))
 				})
 				m.Separator()
@@ -277,6 +285,8 @@ func (a *App) fileTable(s *Session) {
 					for _, t := range targets {
 						dst := t
 						m.Item(dst.label() + "  " + dst.files.cwd).OnClick(func() {
+							defer touch()
+
 							a.copyToSession(s, names, dst)
 						})
 					}
@@ -286,9 +296,13 @@ func (a *App) fileTable(s *Session) {
 			a.uploadMenuItems(m, s, f.cwd)
 			m.Separator()
 			m.Item(locales.NewFolder()).OnClick(func() {
+				defer touch()
+
 				a.askNew(s, f.cwd, opMkdir)
 			})
 			m.Item(locales.NewFile()).OnClick(func() {
+				defer touch()
+
 				a.askNew(s, f.cwd, opCreate)
 			})
 			m.Separator()
@@ -303,6 +317,8 @@ func (a *App) fileTable(s *Session) {
 			}
 			m.Separator()
 			m.Item(locales.Refresh()).OnClick(func() {
+				defer touch()
+
 				a.openDir(s, f.cwd)
 			})
 			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })

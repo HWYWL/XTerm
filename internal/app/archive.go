@@ -33,12 +33,18 @@ func (f *fileState) archivable(names []string) bool {
 // dir: files, a folder, or folders as an archive.
 func (a *App) uploadMenuItems(m *ui.Menu, s *Session, dir string) {
 	m.Item(locales.UploadFiles()).OnClick(func() {
+		defer touch()
+
 		a.pickAndUpload(s, dir, false)
 	})
 	m.Item(locales.UploadFolder()).OnClick(func() {
+		defer touch()
+
 		a.pickAndUpload(s, dir, true)
 	})
 	m.Item(locales.UploadAsArchive()).OnClick(func() {
+		defer touch()
+
 		a.pickAndUploadArchive(s, dir)
 	})
 }
@@ -49,9 +55,13 @@ func (a *App) uploadMenuItems(m *ui.Menu, s *Session, dir string) {
 func (a *App) downloadMenuItems(m *ui.Menu, s *Session, names []string) {
 	f := &s.files
 	m.Item(locales.Download()).Disabled(len(names) == 0).OnClick(func() {
+		defer touch()
+
 		a.download(s, names, "")
 	})
 	m.Item(locales.DownloadTo()).Disabled(len(names) == 0).OnClick(func() {
+		defer touch()
+
 		a.pickAndDownload(s, names)
 	})
 	// Not for a single file, where it gains nothing.

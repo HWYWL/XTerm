@@ -399,7 +399,7 @@ func (a *App) pluginsView() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 14, 12, 14), style.Gap(10)).Children(func() {
 		ui.Text(locales.PluginsNote()).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.MaxLines(2))
 		a.pluginChips()
-		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.pluginTiles() })
+		scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.pluginTiles() })
 	})
 }
 
@@ -426,6 +426,8 @@ func (a *App) pluginChip(id, name string, n int) {
 	}
 	// TODO(mygo 1.0): this handler changes a.pluginCat, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	chip.OnClick(func() {
+		defer touch()
+
 		a.pluginCat = id
 	})
 }
@@ -476,6 +478,8 @@ func (a *App) pluginTile(p pluginDef) {
 				}
 			}
 			ui.Button(status).Style(style.FontSize(10)).Disabled(!canOpen).OnClick(func() {
+				defer touch()
+
 				a.openPlugin(p.id)
 			})
 			ui.Spacer()
@@ -487,13 +491,15 @@ func (a *App) pluginTile(p pluginDef) {
 					label = locales.PluginsPinned()
 				}
 				ui.Button(label).Style(style.FontSize(10)).OnClick(func() {
+					defer touch()
+
 					a.pinPlugin(p.id, !pinned)
 				})
 			}
 			switched := on
 			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep switched in a *ui.Signal and pass it
-			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-			ui.Switch(&switched).Label(p.name()).Style(style.NoShrink(true))
+			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: switchToggle(on, "Label")
+			switchToggle(&switched).Label(p.name()).Style(style.NoShrink(true))
 			if switched != on {
 				a.setPlugin(p.id, switched)
 			}

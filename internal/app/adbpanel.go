@@ -40,7 +40,7 @@ func (a *App) adbPanel(s *Session) {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep metricsOn in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&metricsOn, locales.AdbMetricsOn()).Style(style.FontSize(11)).Changed() {
+		if checkbox(&metricsOn, locales.AdbMetricsOn()).Style(style.FontSize(11)).Changed() {
 			m.setMetrics(metricsOn)
 		}
 		if v.Metrics {
@@ -140,7 +140,7 @@ func (a *App) adbPanel(s *Session) {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep logOn in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&logOn, locales.AdbLogOn()).Style(style.FontSize(11)).Changed() {
+		if checkbox(&logOn, locales.AdbLogOn()).Style(style.FontSize(11)).Changed() {
 			m.setLogcat(s, logOn)
 		}
 		if v.Logcat {

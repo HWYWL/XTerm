@@ -478,7 +478,7 @@ func (a *App) rawBar(s *Session) {
 	live := s.status == statusConnected
 	ui.Row().Style(style.Background(theme.Background), style.BorderColor(theme.Border), style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep con.input in a *ui.Signal and pass it
-		field := ui.TextInput(&con.input).
+		field := textInput(&con.input).
 			Placeholder(locales.RawInputPlaceholder()).Label(locales.RawInputLabel()).
 			Style(style.Grow(1), style.MinWidth(0)).
 			Disabled(!live)
@@ -494,6 +494,8 @@ func (a *App) rawBar(s *Session) {
 			a.rawSend(s, con)
 		}
 		ui.Button(locales.RawClear()).Disabled(!live).OnClick(func() {
+			defer touch()
+
 			if t := s.term(); t != nil {
 				t.ClearScreen()
 			}
@@ -502,13 +504,13 @@ func (a *App) rawBar(s *Session) {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&on, locales.RawTimestamps()).Changed() {
+		if checkbox(&on, locales.RawTimestamps()).Changed() {
 			con.stamps.Store(on)
 		}
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep con.hex in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&con.hex, locales.RawHex()).Changed() {
+		if checkbox(&con.hex, locales.RawHex()).Changed() {
 			// A hexadecimal line is bytes, not text: no line ending unless
 			// the user chose one.
 		}
@@ -517,10 +519,12 @@ func (a *App) rawBar(s *Session) {
 		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep eol in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Select(&eol, names).Style(style.Width(78)).Label(locales.RawLineEnd()).Changed() {
+		if selectInput(&eol, names).Style(style.Width(78)).Label(locales.RawLineEnd()).Changed() {
 			con.eol = values[slices.Index(names, eol)]
 		}
 		ui.Button(locales.RawSaveLog()).Disabled(!live).OnClick(func() {
+			defer touch()
+
 			a.rawSaveLog(s)
 		})
 	})

@@ -136,12 +136,14 @@ func (a *App) dangerGuardView() {
 		if high {
 			ui.Text(locales.DangerGuardType(name)).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.MaxLines(2))
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.guard.typed in a *ui.Signal and pass it
-			ui.TextInput(&a.guard.typed).Style(style.Font("monospace"), style.Width(style.Fill)).Label(locales.DangerGuardType(name))
+			textInput(&a.guard.typed).Style(style.Font("monospace"), style.Width(style.Fill)).Label(locales.DangerGuardType(name))
 		}
 		ui.Spacer()
 		ui.Row().Style(style.Gap(8)).Children(func() {
 			ui.Spacer()
 			ui.Button(locales.DangerGuardCancel()).OnClick(func() {
+				defer touch()
+
 				a.rejectDanger()
 			})
 			label := locales.DangerGuardRunAnyway()
@@ -150,6 +152,8 @@ func (a *App) dangerGuardView() {
 			}
 			ready := !high || strings.TrimSpace(a.guard.typed) == name
 			ui.PrimaryButton(label).Disabled(!ready).OnClick(func() {
+				defer touch()
+
 				a.approveDanger()
 			})
 		})

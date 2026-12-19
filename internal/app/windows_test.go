@@ -75,7 +75,7 @@ func (p *fakeWindows) CloseWindow(kind WindowKind) {
 	w.closed()
 }
 
-func (p *fakeWindows) Redraw() { p.redraws++ }
+func (p *fakeWindows) Redraw() { p.redraws++; touch() }
 
 func (p *fakeWindows) setLocale(tag string) {
 	for _, w := range p.windows {

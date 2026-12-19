@@ -554,9 +554,9 @@ func (a *App) rememberBox(remember *bool, passphrase bool) ui.Element {
 	if a.secretsUnavailable() {
 		off := false
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep off in a *ui.Signal and pass it
-		return ui.Checkbox(&off, label).Disabled(true)
+		return checkbox(&off, label).Disabled(true)
 	}
-	return ui.Checkbox(remember, label)
+	return checkbox(remember, label)
 }
 
 // rememberNote says where a password goes, with remember or without.

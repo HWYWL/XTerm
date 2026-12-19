@@ -82,9 +82,11 @@ func (a *App) commandPaletteView() {
 			ui.Column().Style(style.Width(560), style.MaxWidth(style.Percent(92)), style.Padding(10), style.Gap(8), style.Radius(10), style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Border), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)})).
 				Children(func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.cmd.query in a *ui.Signal and pass it
-					field := ui.TextInput(&a.cmd.query).Placeholder(locales.CommandSearch()).Label(locales.CommandPalette()).AutoFocus()
+					field := textInput(&a.cmd.query).Placeholder(locales.CommandSearch()).Label(locales.CommandPalette()).AutoFocus()
 					// TODO(mygo 1.0): this handler changes a.cmd.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					field.OnSubmit(func() {
+						defer touch()
+
 						if len(shown) > 0 {
 							a.cmd.open = false
 							shown[0].run()
@@ -108,6 +110,8 @@ func (a *App) commandPaletteView() {
 							ui.Text(action.label).Style(style.FontSize(12), style.SingleLine(true))
 						})
 						row.OnClick(func() {
+							defer touch()
+
 							a.cmd.open = false
 							action.run()
 						})

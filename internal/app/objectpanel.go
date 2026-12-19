@@ -112,7 +112,9 @@ func (a *App) objectToolbar(s *Session) {
 	f := &s.objects
 	ui.Row().Style(style.Padding(4, 8), style.Gap(4), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.pathEdit in a *ui.Signal and pass it
-		ui.TextInput(&f.pathEdit).OnSubmit(func() {
+		textInput(&f.pathEdit).OnSubmit(func() {
+			defer touch()
+
 			a.objectOpen(s, f.pathEdit)
 		}).Style(style.Grow(1))
 
@@ -121,6 +123,8 @@ func (a *App) objectToolbar(s *Session) {
 			a.objectOpen(s, objectUp(f.cwd))
 		}
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+			defer touch()
+
 			a.objectOpen(s, f.cwd)
 		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
@@ -129,6 +133,8 @@ func (a *App) objectToolbar(s *Session) {
 		}
 		ui.Box().Style(style.Width(1), style.Height(16), style.Background(colors.line), style.Margin(0, 4))
 		widgets.IconButton("upload", locales.UploadFiles()).OnClick(func() {
+			defer touch()
+
 			a.objectUpload(s, f.cwd)
 		})
 		names := f.chosenKeys()
@@ -144,6 +150,8 @@ func (a *App) objectToolbar(s *Session) {
 			}
 		}
 		widgets.IconButton("folder-plus", locales.NewFolder()).OnClick(func() {
+			defer touch()
+
 			a.askObjectFolder(s, f.cwd)
 		})
 		del := widgets.IconButton("trash-2", locales.Delete())
@@ -186,8 +194,8 @@ func (a *App) objectTable(s *Session) {
 		if len(entries) == 0 && !f.loading {
 			widgets.Muted(locales.ObjectEmpty()).Style(style.Padding(12, 14))
 		}
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		t := ui.Table(&f.table, objectColumns(), len(entries), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		t := tableView(&f.table, objectColumns(), len(entries), func(row, col int) {
 			e := entries[row]
 			switch col {
 			case 0:
@@ -235,6 +243,8 @@ func (a *App) objectTable(s *Session) {
 				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 				if e.Dir {
 					m.Item(locales.OpenFolder()).OnClick(func() {
+						defer touch()
+
 						a.objectOpen(s, e.Key)
 					})
 				} else if m.Item(locales.Download()).Chosen() {
@@ -243,13 +253,19 @@ func (a *App) objectTable(s *Session) {
 				m.Separator()
 			}
 			m.Item(locales.NewFolder()).OnClick(func() {
+				defer touch()
+
 				a.askObjectFolder(s, f.cwd)
 			})
 			m.Item(locales.UploadFiles()).OnClick(func() {
+				defer touch()
+
 				a.objectUpload(s, f.cwd)
 			})
 			m.Separator()
 			m.Item(locales.Refresh()).OnClick(func() {
+				defer touch()
+
 				a.objectOpen(s, f.cwd)
 			})
 			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
@@ -294,19 +310,25 @@ func (a *App) objectDialogs() {
 		open := p.open
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-		ui.Modal(&open, func() {
+		modal(&open, func() {
 			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
 				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
-				ui.TextInput(&p.value).OnSubmit(func() {
+				textInput(&p.value).OnSubmit(func() {
+					defer touch()
+
 					open = false
 				})
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
 						open = false
 					})
 					ui.Button(locales.Ok()).OnClick(func() {
+						defer touch()
+
 						open = false
 					})
 				})
@@ -325,15 +347,19 @@ func (a *App) objectDialogs() {
 	if d := a.objectDeleteAsk; d != nil {
 		open := d.open
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		ui.Modal(&open, func() {
+		modal(&open, func() {
 			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 				ui.Text(locales.Delete()).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				ui.Textf(locales.ObjectDeleteAsk(), len(d.entries))
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
 						open = false
 					})
 					ui.Button(locales.Delete()).OnClick(func() {
+						defer touch()
+
 						open = false
 						a.objectDelete(d.s, d.entries)
 					})

@@ -98,8 +98,8 @@ func (a *App) adbFilesTab() {
 		}
 		// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.treeWidth in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.Split(&a.treeWidth, func() { a.adbDirTree(s) },
-			func() { a.adbFileTable(s) }).SplitReset(defaultTreeWidth).Style(style.Grow(1))
+		split := splitPanes(&a.treeWidth, false, false, func() { a.adbDirTree(s) },
+			func() { a.adbFileTable(s) }).Reset(defaultTreeWidth).Style(style.Grow(1))
 		a.splitMoved(split, &a.treeWidth, treeLimits)
 	})
 }
@@ -110,7 +110,9 @@ func (a *App) adbToolbar(s *Session) {
 	f := &s.adbFiles
 	ui.Row().Style(style.Padding(4, 8), style.Gap(4), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.pathEdit in a *ui.Signal and pass it
-		ui.TextInput(&f.pathEdit).OnSubmit(func() {
+		textInput(&f.pathEdit).OnSubmit(func() {
+			defer touch()
+
 			a.loadADBFiles(s, adb.CleanDir(f.pathEdit))
 		}).Style(style.Grow(1), style.MinWidth(0))
 
@@ -119,16 +121,24 @@ func (a *App) adbToolbar(s *Session) {
 			a.loadADBFiles(s, path.Dir(f.cwd))
 		}
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+			defer touch()
+
 			a.loadADBFiles(s, f.cwd)
 		})
 		widgets.IconButton("house", locales.HomeFolder()).OnClick(func() {
+			defer touch()
+
 			a.loadADBFiles(s, adbHome)
 		})
 		ui.Box().Style(style.Width(1), style.Height(16), style.Background(colors.line), style.Margin(0, 4))
 		widgets.IconButton("upload", locales.UploadFiles()).OnClick(func() {
+			defer touch()
+
 			a.uploadADB(s, f.cwd, false)
 		})
 		widgets.IconButton("folder-up", locales.UploadFolder()).OnClick(func() {
+			defer touch()
+
 			a.uploadADB(s, f.cwd, true)
 		})
 		e, one := f.entry(f.chosenNames())
@@ -142,6 +152,8 @@ func (a *App) adbToolbar(s *Session) {
 			a.downloadADB(s, f.cwd, e.Name)
 		}
 		widgets.IconButton("folder-plus", locales.NewFolder()).OnClick(func() {
+			defer touch()
+
 			a.askNew(s, f.cwd, opMkdir)
 		})
 		del := widgets.IconButton("trash-2", locales.Delete())
@@ -202,6 +214,8 @@ func (a *App) adbFileTable(s *Session) {
 				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 				if e.IsDir() {
 					m.Item(locales.OpenFolder()).OnClick(func() {
+						defer touch()
+
 						a.loadADBFiles(s, path.Join(f.cwd, e.Name))
 					})
 				} else if m.Item(locales.Download()).Chosen() {
@@ -210,16 +224,24 @@ func (a *App) adbFileTable(s *Session) {
 				m.Separator()
 			}
 			m.Item(locales.UploadFiles()).OnClick(func() {
+				defer touch()
+
 				a.uploadADB(s, f.cwd, false)
 			})
 			m.Item(locales.UploadFolder()).OnClick(func() {
+				defer touch()
+
 				a.uploadADB(s, f.cwd, true)
 			})
 			m.Separator()
 			m.Item(locales.NewFolder()).OnClick(func() {
+				defer touch()
+
 				a.askNew(s, f.cwd, opMkdir)
 			})
 			m.Item(locales.NewFile()).OnClick(func() {
+				defer touch()
+
 				a.askNew(s, f.cwd, opCreate)
 			})
 			m.Separator()
@@ -233,6 +255,8 @@ func (a *App) adbFileTable(s *Session) {
 			}
 			m.Separator()
 			m.Item(locales.Refresh()).OnClick(func() {
+				defer touch()
+
 				a.loadADBFiles(s, f.cwd)
 			})
 			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
@@ -248,23 +272,35 @@ func (a *App) adbFileTable(s *Session) {
 func (a *App) adbTreeMenu(m *ui.Menu, s *Session, dir string) {
 	c := ui.Current()
 	m.Item(locales.OpenFolder()).OnClick(func() {
+		defer touch()
+
 		a.loadADBFiles(s, dir)
 	})
 	m.Separator()
 	m.Item(locales.UploadFiles()).OnClick(func() {
+		defer touch()
+
 		a.uploadADB(s, dir, false)
 	})
 	m.Item(locales.UploadFolder()).OnClick(func() {
+		defer touch()
+
 		a.uploadADB(s, dir, true)
 	})
 	m.Item(locales.NewFolder()).OnClick(func() {
+		defer touch()
+
 		a.askNew(s, dir, opMkdir)
 	})
 	m.Separator()
 	m.Item(locales.Refresh()).OnClick(func() {
+		defer touch()
+
 		a.loadADBFiles(s, dir)
 	})
 	m.Item(locales.CopyPath()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(dir)
 	})
 }

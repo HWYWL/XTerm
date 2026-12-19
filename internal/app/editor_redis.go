@@ -20,7 +20,7 @@ func (a *App) redisPage(ed *connEditor, errs map[editorField]string, input func(
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
 			ui.Field(locales.FieldRedisMode(), func() {
 				modes := []string{locales.RedisStandalone(), locales.RedisCluster()}
@@ -31,7 +31,7 @@ func (a *App) redisPage(ed *connEditor, errs map[editorField]string, input func(
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&chosen, modes).Style(style.Width(160)).Changed() {
+				if selectInput(&chosen, modes).Style(style.Width(160)).Changed() {
 					ed.cluster = chosen == modes[1]
 				}
 			})
@@ -39,25 +39,25 @@ func (a *App) redisPage(ed *connEditor, errs map[editorField]string, input func(
 			if ed.cluster {
 				ui.Field(locales.FieldRedisSeeds(), func() {
 					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.seeds in a *ui.Signal and pass it
-					ui.TextArea(&ed.seeds).Lines(3, 6).Placeholder(locales.RedisSeedsPlaceholder())
+					textArea(&ed.seeds).Lines(3, 6).Placeholder(locales.RedisSeedsPlaceholder())
 				}).Error(errs[fieldSeeds]).Description(locales.RedisSeedsHint())
 			} else {
 				ui.Field(locales.FieldHost(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+					input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
 				}).Error(errs[fieldAddr])
 				ui.Field(locales.FieldPort(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.port).Style(style.Width(90)))
+					input(textInput(&ed.port).Style(style.Width(90)))
 				}).Error(errs[fieldPort])
 				ui.Field(locales.FieldRedisDB(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.db in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.db).Style(style.Width(90)))
+					input(textInput(&ed.db).Style(style.Width(90)))
 				}).Error(errs[fieldDB])
 			}
 			ui.Field(locales.FieldNotes(), func() {
 				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
-				ui.TextArea(&ed.notes).Lines(2, 4)
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 		ui.Fieldset(locales.SectionAuth(), func() {

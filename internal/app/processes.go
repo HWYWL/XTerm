@@ -99,7 +99,7 @@ func (a *App) procAPI() processAPI {
 	return a.processes.api
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // procState is a session's Processes tab: the list, its filter, sort
 // and choice, and the processes opened in tabs below it.
 type procState struct {
@@ -109,7 +109,7 @@ type procState struct {
 	err    error // why the last read failed
 
 	filter string
-	table  ui.ListState
+	table  ListState
 	sort   ui.SortOrder
 	row    int
 	pid    int // the process chosen, which a refresh keeps; 0 for none
@@ -125,7 +125,7 @@ type procState struct {
 	tab  int
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // procTab is a process opened below the list.
 type procTab struct {
 	pid   int
@@ -138,7 +138,7 @@ type procTab struct {
 	gen     int
 	cancel  context.CancelFunc
 
-	env    ui.ListState
+	env    ListState
 	envRow int
 }
 
@@ -261,7 +261,7 @@ func (a *App) processPanel() {
 		}
 		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.processes.listPct in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.SplitVerticalPercent(&a.processes.listPct, func() { a.procList(s) }, func() { a.procDetails(s) }).
+		split := splitPanes(&a.processes.listPct, true, true, func() { a.procList(s) }, func() { a.procDetails(s) }).
 			SplitReset(defaultProcListPct).Style(style.Grow(1))
 		a.splitMoved(split, &a.processes.listPct, procListLimits)
 	})
@@ -271,7 +271,7 @@ func (a *App) procToolbar(s *Session) {
 	ps := &s.procs
 	ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep ps.filter in a *ui.Signal and pass it
-		ui.SearchField(&ps.filter).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
+		searchField(&ps.filter).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case !execAllowed(s.Host):
@@ -295,6 +295,8 @@ func (a *App) procToolbar(s *Session) {
 		}
 		ui.Spacer()
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+			defer touch()
+
 			ps.poll.pollNow()
 		})
 	})
@@ -320,8 +322,8 @@ func (a *App) procList(s *Session) {
 		}
 	}
 	connected := s.status == statusConnected
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	t := ui.Table(&ps.table, procColumns(), len(view), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	t := tableView(&ps.table, procColumns(), len(view), func(row, col int) {
 		p := view[row]
 		switch col {
 		case 0:
@@ -365,9 +367,13 @@ func (a *App) procMenu(m *ui.Menu, s *Session, p monitor.Process) {
 	c := ui.Current()
 	connected := s.status == statusConnected
 	m.Item(locales.ProcCopyPID()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(strconv.Itoa(p.PID))
 	})
 	m.Item(locales.ProcCopyCommand()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(p.Args)
 	})
 	m.Separator()
@@ -391,6 +397,8 @@ func (a *App) procMenu(m *ui.Menu, s *Session, p monitor.Process) {
 	}
 	m.Separator()
 	m.Item(locales.Refresh()).OnClick(func() {
+		defer touch()
+
 		s.procs.poll.pollNow()
 	})
 }
@@ -527,7 +535,7 @@ func (a *App) procDetails(s *Session) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep ps.tab in a *ui.Signal and pass it
-			tabs := ui.TabsBase(&ps.tab)
+			tabs := tabsBase(&ps.tab)
 			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
@@ -622,7 +630,7 @@ func (a *App) procTabView(s *Session, t *procTab) {
 		}
 		// TODO(mygo 1.0): ui.SplitPercent takes a signal in 1.0, not a pointer: keep a.processes.fieldsPct in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.SplitPercent(&a.processes.fieldsPct, func() { a.procFields(t) }, func() { a.procEnv(t) }).
+		split := splitPanes(&a.processes.fieldsPct, false, true, func() { a.procFields(t) }, func() { a.procEnv(t) }).
 			SplitReset(defaultProcFieldsPct).Style(style.Grow(1))
 		a.splitMoved(split, &a.processes.fieldsPct, procFieldsLimits)
 	})
@@ -678,7 +686,7 @@ func (a *App) procTabTools(s *Session, t *procTab) {
 }
 
 func (a *App) procFields(t *procTab) {
-	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+	scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Padding(8, 10, 8, 10), style.Gap(6)).Children(func() {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, f := range procFields(t) {
@@ -745,18 +753,24 @@ func (a *App) procEnv(t *procTab) {
 			}
 			v := env[row]
 			m.Item(locales.EnvCopyValue()).OnClick(func() {
+				defer touch()
+
 				c.WriteClipboard(v.Value)
 			})
 			m.Item(locales.EnvCopyPair()).OnClick(func() {
+				defer touch()
+
 				c.WriteClipboard(v.Name + "=" + v.Value)
 			})
 			m.Separator()
 			m.Item(locales.EnvCopyAll()).OnClick(func() {
+				defer touch()
+
 				c.WriteClipboard(envText(env))
 			})
 		}
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		ui.Table(&t.env, envColumns(), len(env), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		tableView(&t.env, envColumns(), len(env), func(row, col int) {
 			v := env[row]
 			if col == 0 {
 				ui.Text(v.Name).Style(style.SingleLine(true))
@@ -893,7 +907,7 @@ func (a *App) signalDialogs() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() { a.signalDialogView(d) })
+	modal(&open, func() { a.signalDialogView(d) })
 	// Closed, or its session is gone.
 	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
 		if a.processes.dlg == d {
@@ -933,11 +947,15 @@ func (a *App) signalDialogView(d *signalDialog) {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.gone {
 				ui.PrimaryButton(locales.Close()).OnClick(func() {
+					defer touch()
+
 					a.closeSignalDialog()
 				})
 				return
 			}
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.closeSignalDialog()
 			})
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })

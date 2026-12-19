@@ -138,7 +138,7 @@ type Platform interface {
 	SetAutomaticUpdateChecks(on bool)
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // App is the state of the window.
 type App struct {
@@ -162,7 +162,7 @@ type App struct {
 	secrets   secretStore       // the system's credential store (secrets.go)
 	sessions  []*Session        // new tabs included
 	active    int
-	sessList  ui.ListState
+	sessList  ListState
 	start     startState // the start page shown while no row is selected
 
 	rename renameState // the session row being renamed (rename.go)
@@ -427,7 +427,12 @@ func New(plat Platform) *App {
 	return a
 }
 
-func (a *App) post(fn func()) { a.plat.Post(fn) }
+func (a *App) post(fn func()) {
+	a.plat.Post(func() {
+		fn()
+		touch()
+	})
+}
 
 func (a *App) current() *Session {
 	if a.active >= 0 && a.active < len(a.sessions) {
@@ -437,7 +442,10 @@ func (a *App) current() *Session {
 }
 
 // View builds the window.
-func (a *App) View() {
+func (a *App) View() { dynamicView(a.viewBody) }
+
+// viewBody is the body of View, made again whenever touch runs.
+func (a *App) viewBody() {
 	c := ui.Current()
 	defer a.stopUnseenPolls()
 	useTheme()
@@ -480,7 +488,7 @@ func (a *App) workspace() {
 	}
 	// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.sideWidth in a *ui.Signal and pass it
 	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-	split := ui.Split(&a.sideWidth, func() { a.sidebar() }, func() { a.mainArea() }).SplitReset(defaultSideWidth).Style(style.Width(style.Fill), style.Height(style.Fill))
+	split := splitPanes(&a.sideWidth, false, false, func() { a.sidebar() }, func() { a.mainArea() }).Reset(defaultSideWidth).Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.splitMoved(split, &a.sideWidth, sidebarLimits)
 }
 
@@ -605,7 +613,7 @@ func (a *App) terminalOverPanel() {
 	}
 	// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.terminalPct in a *ui.Signal and pass it
 	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-	split := ui.SplitVerticalPercent(&a.terminalPct, func() { a.terminalArea() }, func() { a.bottomPanel(&a.bottomTab) }).SplitReset(defaultTerminalPct).Style(style.Width(style.Fill), style.Height(style.Fill))
+	split := splitPanes(&a.terminalPct, true, true, func() { a.terminalArea() }, func() { a.bottomPanel(&a.bottomTab) }).Reset(defaultTerminalPct).Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.splitMoved(split, &a.terminalPct, terminalLimits)
 }
 

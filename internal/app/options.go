@@ -145,6 +145,8 @@ func (a *App) optionsView() {
 		widgets.NavPages(&a.optionsNav, pages).Style(s.Grow(1), s.MinHeight(0))
 		ui.Row().Style(s.Padding(10, 14), s.Justify(s.End), s.BorderColor(theme.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 			ui.PrimaryButton(locales.Done()).OnClick(func() {
+				defer touch()
+
 				a.closeWindow(WindowOptions)
 			})
 		})
@@ -159,11 +161,11 @@ func (a *App) generalPage() {
 		chosen := a.settings.Language
 		ui.RadioGroup(func() {
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, "", locales.FollowSystem())
+			radio(&chosen, "", locales.FollowSystem())
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, tag := range a.plat.Languages() {
 				// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				ui.Radio(&chosen, tag, i18n.Autonym(tag))
+				radio(&chosen, tag, i18n.Autonym(tag))
 			}
 		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.SettingsLanguage())
 		if chosen != a.settings.Language {
@@ -178,18 +180,18 @@ func (a *App) generalPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep autoSelect in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&autoSelect, locales.OptionAutoSelectTab()).Changed() {
+		if checkbox(&autoSelect, locales.OptionAutoSelectTab()).Changed() {
 			a.changeSettings(func() { a.settings.NoAutoSelectTab = !autoSelect })
 		}
 		// What closing the window does, as the tray's menu sets it too.
 		closeNow := a.CloseAction()
 		ui.RadioGroup(func() {
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep closeNow in a *ui.Signal and pass it
-			ui.Radio(&closeNow, config.CloseAsk, locales.OptionCloseAsk())
+			radio(&closeNow, config.CloseAsk, locales.OptionCloseAsk())
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep closeNow in a *ui.Signal and pass it
-			ui.Radio(&closeNow, config.CloseTray, locales.OptionCloseTray())
+			radio(&closeNow, config.CloseTray, locales.OptionCloseTray())
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep closeNow in a *ui.Signal and pass it
-			ui.Radio(&closeNow, config.CloseQuit, locales.OptionCloseQuit())
+			radio(&closeNow, config.CloseQuit, locales.OptionCloseQuit())
 		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.OptionCloseAction())
 		if closeNow != a.CloseAction() {
 			a.changeSettings(func() { a.settings.CloseAction = closeNow })
@@ -198,7 +200,7 @@ func (a *App) generalPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep confirm in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&confirm, locales.OptionConfirmClose()).Changed() {
+		if checkbox(&confirm, locales.OptionConfirmClose()).Changed() {
 			a.changeSettings(func() { a.settings.NoConfirmClose = !confirm })
 		}
 		widgets.Muted(locales.OptionConfirmCloseNote()).Style(s.FontSize(12), s.PaddingStart(18))
@@ -212,7 +214,7 @@ func (a *App) generalPage() {
 			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep secs in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&secs, 0, config.MaxKeepAliveSeconds, 1).Style(s.Width(110)).Label(locales.OptionKeepAliveLabel()).Changed() {
+			if numberInput(&secs, 0, config.MaxKeepAliveSeconds, 1).Style(s.Width(110)).Label(locales.OptionKeepAliveLabel()).Changed() {
 				a.changeSettings(func() { a.settings.SetKeepAliveInterval(int(secs)) })
 			}
 			ui.Text(locales.OptionKeepAliveAfter())

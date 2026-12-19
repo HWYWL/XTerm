@@ -80,6 +80,8 @@ func (a *App) renameMenu(m *ui.Menu, s *Session) {
 		return
 	}
 	m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).OnClick(func() {
+		defer touch()
+
 		a.startRename(s)
 	})
 	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })

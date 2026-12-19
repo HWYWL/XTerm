@@ -46,7 +46,7 @@ func (a *App) redisKeysDialogs() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() { a.redisKeysView(d, &open) })
+	modal(&open, func() { a.redisKeysView(d, &open) })
 	if !open || d.s.status != statusConnected {
 		if a.redisKeysDlg == d {
 			a.redisKeysDlg = nil
@@ -63,18 +63,24 @@ func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
 			ui.Spacer()
 			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
+
 				*open = false
 			})
 		})
 		ui.Row().Style(style.Padding(12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.pattern in a *ui.Signal and pass it
-			ui.TextInput(&d.pattern).Label(locales.RedisKeyPattern()).Style(style.Width(240))
+			textInput(&d.pattern).Label(locales.RedisKeyPattern()).Style(style.Width(240))
 			// TODO(mygo 1.0): this handler changes d.cursor, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.RedisScan()).Disabled(d.loading).OnClick(func() {
+				defer touch()
+
 				d.cursor = "0"
 				a.redisKeysScan(d)
 			})
 			ui.Button(locales.RedisScanMore()).Disabled(d.loading || d.cursor == "0").OnClick(func() {
+				defer touch()
+
 				a.redisKeysScan(d)
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -89,7 +95,7 @@ func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
 		})
 		ui.Row().Style(style.Grow(1), style.MinHeight(360)).Children(func() {
 			ui.Column().Style(style.Width(280), style.Height(style.Fill), style.BorderColor(colors.line), style.BorderWidth(0, 1, 0, 0)).Children(func() {
-				ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 					ui.Column().Style(style.Padding(8), style.Gap(2)).Children(func() {
 						// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						for _, key := range d.keys {
@@ -111,6 +117,8 @@ func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
 							})
 							// TODO(mygo 1.0): this handler changes d.selected, d.confirm, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 							row.OnClick(func() {
+								defer touch()
+
 								d.selected, d.confirm = key, false
 								a.redisKeysLoad(d, key)
 							})
@@ -136,6 +144,8 @@ func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
 						d.editing, d.editMode = d.value, true
 					}
 					ui.Button(locales.Delete()).OnClick(func() {
+						defer touch()
+
 						if d.confirm {
 							a.redisKeysDelete(d)
 						} else {
@@ -150,15 +160,17 @@ func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.kind == "string" && d.editMode {
 					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.editing in a *ui.Signal and pass it
-					ui.TextArea(&d.editing).Lines(8, 16).Style(style.Width(style.Fill))
+					textArea(&d.editing).Lines(8, 16).Style(style.Width(style.Fill))
 					ui.Button(locales.Save()).OnClick(func() {
+						defer touch()
+
 						a.redisKeysSave(d)
 					})
 				} else if d.kind == "string" {
 					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.editing in a *ui.Signal and pass it
-					ui.TextArea(&d.editing).Lines(8, 16).Style(style.Width(style.Fill)).Disabled(true)
+					textArea(&d.editing).Lines(8, 16).Style(style.Width(style.Fill)).Disabled(true)
 				} else {
-					ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+					scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 						ui.Text(d.value).Style(style.FontSize(11.5)).Selectable()
 					})
 				}

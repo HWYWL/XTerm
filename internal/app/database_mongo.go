@@ -338,8 +338,8 @@ func (a *App) dbRunMongo(s *Session) {
 			} else {
 				q.lastQuery = text
 				q.columns, q.types, q.rows = columns, nil, rows
-				// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-				q.list = ui.ListState{}
+				// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+				q.list = ListState{}
 				q.message = fmt.Sprintf(locales.DatabaseResult(), len(rows), q.elapsed.Round(time.Millisecond))
 				if len(columns) > 0 {
 					st.resultTab = 0

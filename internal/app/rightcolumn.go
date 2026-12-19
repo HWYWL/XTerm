@@ -89,7 +89,7 @@ func (a *App) rightColumn(top, bottom func()) {
 		case top != nil && bottom != nil:
 			// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.rightMonitorPct in a *ui.Signal and pass it
 			// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-			split := ui.SplitVerticalPercent(&a.rightMonitorPct, top, bottom).SplitReset(defaultRightMonitorPct).Style(s.Width(s.Fill), s.Height(s.Fill))
+			split := splitPanes(&a.rightMonitorPct, true, true, top, bottom).Reset(defaultRightMonitorPct).Style(s.Width(s.Fill), s.Height(s.Fill))
 			a.splitMoved(split, &a.rightMonitorPct, rightMonitorLimits)
 		case top != nil:
 			top()

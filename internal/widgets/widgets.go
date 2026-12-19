@@ -22,20 +22,18 @@ func IconButton(icon, label string) ui.Element {
 // toggle button: tinted with the accent then. Ask Clicked on what it
 // returns, and flip the value.
 func ToggleIconButton(icon, label string, on bool) ui.Element {
-	b := ui.Box().Key(icon+"|"+label).Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center), style.Radius(5), style.NoShrink(true)).Role(ui.RoleToggleButton).Checked(on).Label(label).Tooltip(label)
-	color := style.Palette.TextMuted
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case on:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Accent.Alpha(0.16))
-		color = style.Palette.Accent
-	case b.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Text.Alpha(0.07))
-	}
+	b := ui.Box().Key(icon+"|"+label).Style(
+		style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center),
+		style.Radius(5), style.NoShrink(true),
+		style.Hover(style.Background(style.Palette.Text.Alpha(0.07))),
+		style.When(on, style.Background(style.Palette.Accent.Alpha(0.16))),
+	).Role(ui.RoleToggleButton).Checked(on).Label(label).Tooltip(label)
 	b.Children(func() {
-		ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(color))
+		ui.Icon(icons.Get(icon)).Style(
+			style.FontSize(15),
+			style.TextColor(style.Palette.TextMuted),
+			style.When(on, style.TextColor(style.Palette.Accent)),
+		)
 	})
 	return b
 }
@@ -43,12 +41,11 @@ func ToggleIconButton(icon, label string, on bool) ui.Element {
 // IconButtonBadge is an IconButton with count in a small badge at its
 // top right corner, none for 0.
 func IconButtonBadge(icon, label string, count int) ui.Element {
-	b := ui.Box().Key(icon+"|"+label).Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center), style.Radius(5), style.NoShrink(true)).Role(ui.RoleButton).Label(label).Tooltip(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(style.Palette.Text.Alpha(0.07))
-	}
+	b := ui.Box().Key(icon+"|"+label).Style(
+		style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center),
+		style.Radius(5), style.NoShrink(true),
+		style.Hover(style.Background(style.Palette.Text.Alpha(0.07))),
+	).Role(ui.RoleButton).Label(label).Tooltip(label)
 	b.Children(func() {
 		ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(style.Palette.TextMuted))
 		if count > 0 {
@@ -90,7 +87,6 @@ func UsageBar(label string, frac float64, text string, fill style.Color) {
 		if label != "" {
 			ui.Text(label).Style(style.Width(64), style.NoShrink(true), style.SingleLine(true))
 		}
-		// TODO(mygo 1.0): .Border(chartBorder(c.Theme())) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Grow(1), style.Height(18), style.Radius(6), style.BorderWidth(1), style.BorderColor(chartBorder(c.Theme())), style.Overflow(style.Clip)).Children(func() {
 			ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Bottom(0), style.Width(style.Percent(float32(frac*100))), style.Background(fill))
 			ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 6, 0, 6), style.Align(style.Center), style.ZIndex(1)).Children(func() {
@@ -111,7 +107,6 @@ func Sparkline(n int, series [][]float64, colors []style.Color, format func(floa
 		}
 	}
 	t := c.Theme()
-	// TODO(mygo 1.0): .Border(chartBorder(t)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Height(46), style.Radius(6), style.BorderWidth(1), style.BorderColor(chartBorder(t)), style.Overflow(style.Clip)).Draw(func(p *ui.Painter, r ui.Rect) {
 		if peak <= 0 {
 			return
@@ -130,7 +125,6 @@ func Sparkline(n int, series [][]float64, colors []style.Color, format func(floa
 			}
 		}
 	}).Children(func() {
-		// TODO(mygo 1.0): .Background(style.Palette.Background.Alpha(0.85)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(format(peak)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Position(style.Absolute), style.Top(1), style.Left(1), style.Padding(0, 3), style.Radius(3), style.Background(style.Palette.
 			Background.Alpha(0.85)), style.ZIndex(1))
 	})
@@ -200,11 +194,8 @@ func StatusDot(color style.Color) ui.Element {
 // width DIPs at the font size size, as a long path keeps its start and
 // its last folder.
 func MiddleEllipsis(s string, width, size float32) string {
-	c := ui.Current()
 	fits := func(t string) bool {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		w, _ := c.MeasureText(0, ui.Span{Text: t, Style: style.FontSize(size)})
-		return w <= width
+		return ui.ShapeText(t, style.Of(style.FontSize(size)), 0).Width <= width
 	}
 	if fits(s) {
 		return s
@@ -231,13 +222,8 @@ func MiddleEllipsis(s string, width, size float32) string {
 // had in the last frame. Style the box with what it returns; padding
 // goes on the text, as pad DIPs on each side.
 func MiddleText(s string, size, pad float32) ui.Element {
-	box := ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip))
-	text := s
-	if w := box.Bounds().W - 2*pad - 1; w > 0 {
-		text = MiddleEllipsis(s, w, size)
-	}
-	box.Children(func() {
-		ui.Text(text).Style(style.FontSize(size), style.SingleLine(true), style.Padding(0, pad, 0, pad))
-	})
-	return box
+	return ui.Text(s).TruncateMiddle().Style(
+		style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip),
+		style.FontSize(size), style.SingleLine(true), style.Padding(0, pad, 0, pad),
+	)
 }

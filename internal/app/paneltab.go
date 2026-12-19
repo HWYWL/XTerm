@@ -112,11 +112,15 @@ func (a *App) panelCornerButton(tab int) {
 	switch {
 	case s.isPanelTab():
 		widgets.IconButton("minimize-2", locales.BackToTerminal()).OnClick(func() {
+			defer touch()
+
 			a.backToTerminal(s)
 		})
 	case s == nil || s.isNewTab() || s.isLocal():
 	default:
 		widgets.IconButton("maximize-2", locales.OpenPanelTab()).OnClick(func() {
+			defer touch()
+
 			a.openPanelTab(s, tab)
 		})
 	}
@@ -160,11 +164,15 @@ func (a *App) panelRow(p *Session, active bool) (closed bool) {
 	hovered := row.Hovered()
 	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(locales.BackToTerminal()).OnClick(func() {
+			defer touch()
+
 			a.backToTerminal(p)
 		})
 		m.Separator()
 		// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.Close()).Danger().OnClick(func() {
+			defer touch()
+
 			closed = true
 		})
 	})
@@ -185,6 +193,8 @@ func (a *App) panelRow(p *Session, active bool) (closed bool) {
 			closeBtn.Invisible()
 		}
 		closeBtn.OnClick(func() {
+			defer touch()
+
 			closed = true
 		})
 	})

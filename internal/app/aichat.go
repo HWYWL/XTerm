@@ -43,6 +43,8 @@ func (a *App) aiTurnedOff() {
 	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Padding(16), style.Gap(10)).Children(func() {
 		widgets.Muted(locales.AiEnableFirst()).Style(style.Wrap(true))
 		ui.PrimaryButton(locales.AiOpenSettings()).OnClick(func() {
+			defer touch()
+
 			a.openAISettings()
 		})
 	})
@@ -58,6 +60,8 @@ func (a *App) aiHeader() {
 	ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		widgets.Muted(label).Style(style.FontSize(11), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 		ui.Button(locales.AiSettingsShort()).Style(style.FontSize(10)).OnClick(func() {
+			defer touch()
+
 			a.openAISettings()
 		})
 	})
@@ -76,8 +80,8 @@ func (a *App) aiTurns(s *Session) {
 	}
 	st.list.FollowEnd = true
 	st.list.Key = func(i int) any { return i }
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-	ui.List(&st.list, len(st.turns), func(i int) { a.aiTurnRow(s, i) }).Style(style.Grow(1), style.MinHeight(0))
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	listView(&st.list, len(st.turns), func(i int) { a.aiTurnRow(s, i) }).Style(style.Grow(1), style.MinHeight(0))
 }
 
 // aiTurnRow is one question and its answer, with what it thought before the
@@ -96,6 +100,8 @@ func (a *App) aiTurnRow(s *Session, i int) {
 			}
 			// TODO(mygo 1.0): this handler changes st.openReasoning[i], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(label).Style(style.FontSize(10)).OnClick(func() {
+				defer touch()
+
 				st.openReasoning[i] = !open
 			})
 			if open {
@@ -121,9 +127,13 @@ func (a *App) aiTurnRow(s *Session, i int) {
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Button(locales.AiCopy()).Style(style.FontSize(10)).Disabled(t.answer == "").OnClick(func() {
+				defer touch()
+
 				a.copyToClipboard(t.answer)
 			})
 			ui.Button(locales.AiInsert()).Style(style.FontSize(10)).Disabled(t.answer == "").OnClick(func() {
+				defer touch()
+
 				a.aiInsert(s, t.answer)
 			})
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
@@ -144,9 +154,13 @@ func (a *App) aiPendingRow(s *Session) {
 		ui.Text(p.cmd).Selectable().Style(style.FontSize(11.5))
 		ui.Row().Style(style.Gap(8)).Children(func() {
 			ui.PrimaryButton(locales.AiAllow()).Style(style.FontSize(11)).OnClick(func() {
+				defer touch()
+
 				a.aiAllow(s)
 			})
 			ui.Button(locales.AiDeny()).Style(style.FontSize(11)).OnClick(func() {
+				defer touch()
+
 				a.aiDeny(s)
 			})
 		})
@@ -166,7 +180,7 @@ func (a *App) aiComposer(s *Session) {
 		var in ui.Element
 		ui.Row().Style(style.Gap(8), style.Align(style.End)).Children(func() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep st.input in a *ui.Signal and pass it
-			in = ui.TextArea(&st.input).Lines(2, 5).
+			in = textArea(&st.input).Lines(2, 5).
 				Placeholder(locales.AiAskPlaceholder()).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12)).
 				Label(locales.AiAskPlaceholder())
 			ui.Column().Style(style.Gap(6), style.NoShrink(true)).Children(func() {
@@ -174,6 +188,8 @@ func (a *App) aiComposer(s *Session) {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if st.busy {
 					ui.Button(locales.AiStop()).Style(style.FontSize(11)).OnClick(func() {
+						defer touch()
+
 						a.aiStop(s)
 					})
 				} else if ui.PrimaryButton(locales.AiSend()).Style(style.FontSize(11)).
@@ -182,11 +198,16 @@ func (a *App) aiComposer(s *Session) {
 				}
 				ui.Button(locales.AiNewChat()).Style(style.FontSize(10)).
 					Disabled(!st.busy && len(st.turns) == 0).OnClick(func() {
+					defer touch()
+
 					a.aiClear(s)
 				})
 			})
 		})
-		in.OnTextKey(func(k ui.TextKey) bool { return a.aiKey(s, k) })
+		in.OnTextKey(func(k ui.TextKey) bool {
+			defer touch()
+			return a.aiKey(s, k)
+		})
 		if st.caretSet {
 			in.SetTextSelection(st.newCaret, st.newCaret)
 			st.caret, st.caretSet = st.newCaret, false

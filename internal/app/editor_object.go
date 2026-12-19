@@ -28,7 +28,7 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
 			ui.Field(locales.FieldObjectProvider(), func() {
 				names := make([]string, len(config.ObjectProviders))
@@ -42,7 +42,7 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&chosen, names).Style(s.Width(220)).Changed() {
+				if selectInput(&chosen, names).Style(s.Width(220)).Changed() {
 					for _, prov := range config.ObjectProviders {
 						if objectProviderName(prov) == chosen {
 							ed.setObjectProvider(prov)
@@ -55,62 +55,62 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 			case config.ObjectKindLocal:
 				ui.Field(locales.FieldLocalPath(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.localPath in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.localPath).Placeholder(locales.FieldLocalPathHint()).AutoFocus())
+					input(textInput(&ed.localPath).Placeholder(locales.FieldLocalPathHint()).AutoFocus())
 				}).Error(errs[fieldLocalPath])
 			case config.ObjectKindWebDAV:
 				ui.Field(locales.FieldEndpoint(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.endpoint in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.endpoint).Placeholder("https://example.com/dav").AutoFocus())
+					input(textInput(&ed.endpoint).Placeholder("https://example.com/dav").AutoFocus())
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldStorageUser(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.accessKey in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.accessKey))
+					input(textInput(&ed.accessKey))
 				})
 				a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
 				ui.Field("", func() {
 					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.tlsInsecure in a *ui.Signal and pass it
-					ui.Checkbox(&ed.tlsInsecure, locales.ObjectTLSInsecure())
+					checkbox(&ed.tlsInsecure, locales.ObjectTLSInsecure())
 				}).Description(locales.ObjectTLSInsecureHint())
 				a.rememberField(&ed.remember, false)
 			case config.ObjectKindFTP:
 				ui.Field(locales.FieldEndpoint(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.endpoint in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.endpoint).Placeholder("127.0.0.1:21").AutoFocus())
+					input(textInput(&ed.endpoint).Placeholder("127.0.0.1:21").AutoFocus())
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldStorageUser(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.accessKey in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.accessKey).Placeholder("anonymous"))
+					input(textInput(&ed.accessKey).Placeholder("anonymous"))
 				})
 				a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
 				a.rememberField(&ed.remember, false)
 			case config.ObjectKindSMB:
 				ui.Field(locales.FieldEndpoint(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.endpoint in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.endpoint).Placeholder("127.0.0.1").AutoFocus())
+					input(textInput(&ed.endpoint).Placeholder("127.0.0.1").AutoFocus())
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldSMBShare(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.bucket in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.bucket).Placeholder("share"))
+					input(textInput(&ed.bucket).Placeholder("share"))
 				}).Error(errs[fieldBucket])
 				ui.Field(locales.FieldStorageUser(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.accessKey in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.accessKey).Placeholder(`DOMAIN\user`))
+					input(textInput(&ed.accessKey).Placeholder(`DOMAIN\user`))
 				})
 				a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
 				a.rememberField(&ed.remember, false)
 			case config.ObjectKindNFS:
 				ui.Field(locales.FieldEndpoint(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.endpoint in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.endpoint).Placeholder("127.0.0.1:111").AutoFocus())
+					input(textInput(&ed.endpoint).Placeholder("127.0.0.1:111").AutoFocus())
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldNFSExport(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.bucket in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.bucket).Placeholder("/data"))
+					input(textInput(&ed.bucket).Placeholder("/data"))
 				}).Error(errs[fieldBucket])
 			default:
 				ui.Field(locales.FieldEndpoint(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.endpoint in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.endpoint).Placeholder("s3.amazonaws.com").AutoFocus())
+					input(textInput(&ed.endpoint).Placeholder("s3.amazonaws.com").AutoFocus())
 				}).Error(errs[fieldEndpoint])
 				if p.S3 {
 					region := ui.Field(locales.FieldRegion(), func() {
@@ -118,7 +118,7 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 						// it does not list is typed, from the last item.
 						if len(p.Regions) == 0 || ed.regionCustom {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.region in a *ui.Signal and pass it
-							input(ui.TextInput(&ed.region).Style(s.Width(180)))
+							input(textInput(&ed.region).Style(s.Width(180)))
 							return
 						}
 						names := append(slices.Clone(p.Regions), locales.ObjectRegionCustom())
@@ -128,7 +128,7 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 						}
 						// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-						if ui.Select(&chosen, names).Style(s.Width(220)).Changed() {
+						if selectInput(&chosen, names).Style(s.Width(220)).Changed() {
 							if chosen == locales.ObjectRegionCustom() {
 								ed.regionCustom = true
 								return
@@ -146,30 +146,30 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 					}
 					ui.Field(locales.FieldBucket(), func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.bucket in a *ui.Signal and pass it
-						input(ui.TextInput(&ed.bucket).Placeholder("my-bucket"))
+						input(textInput(&ed.bucket).Placeholder("my-bucket"))
 					}).Error(errs[fieldBucket])
 					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.pathStyle in a *ui.Signal and pass it
-					ui.Checkbox(&ed.pathStyle, locales.ObjectPathStyle())
+					checkbox(&ed.pathStyle, locales.ObjectPathStyle())
 				} else {
 					ui.Field(locales.FieldBucket(), func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.bucket in a *ui.Signal and pass it
-						input(ui.TextInput(&ed.bucket).Placeholder(locales.FieldContainerPlaceholder()))
+						input(textInput(&ed.bucket).Placeholder(locales.FieldContainerPlaceholder()))
 					}).Error(errs[fieldBucket])
 				}
 				ui.Field(locales.FieldAccessKey(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.accessKey in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.accessKey))
+					input(textInput(&ed.accessKey))
 				}).Error(errs[fieldAccessKey])
 				a.passwordField(ed, "password", locales.FieldSecretKey(), &ed.password, input)
 				a.rememberField(&ed.remember, false)
 			}
 			ui.Field(locales.FieldObjectRoot(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.objectRoot in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.objectRoot).Placeholder(locales.FieldObjectRootHint()))
+				input(textInput(&ed.objectRoot).Placeholder(locales.FieldObjectRootHint()))
 			})
 			ui.Field(locales.FieldNotes(), func() {
 				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
-				ui.TextArea(&ed.notes).Lines(2, 4).Placeholder("")
+				textArea(&ed.notes).Lines(2, 4).Placeholder("")
 			})
 		})
 	})

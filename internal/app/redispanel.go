@@ -41,6 +41,8 @@ func (a *App) redisPanel(s *Session) {
 				ui.Icon(icons.Get("copy")).Style(style.FontSize(12), style.TextColor(theme.Accent))
 			})
 			cp.OnClick(func() {
+				defer touch()
+
 				a.copyToClipboard(addr)
 			})
 		})
@@ -77,6 +79,8 @@ func (a *App) redisPanel(s *Session) {
 		redisNetCard(s)
 		redisKeysCard(in)
 		ui.Button(locales.RedisBrowseKeys()).Style(style.Grow(1)).OnClick(func() {
+			defer touch()
+
 			a.openRedisKeys(s)
 		})
 
@@ -89,6 +93,8 @@ func (a *App) redisPanel(s *Session) {
 		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Margin(4, 0, 0, 0)).Children(func() {
 			widgets.Muted(locales.RedisSection()).Style(style.FontSize(11.5))
 			ui.Button(a.redisSection).Style(style.Grow(1)).Tooltip(locales.RedisSectionsHint()).OnClick(func() {
+				defer touch()
+
 				a.openRedisSections(s, a.redisSection)
 			})
 		})

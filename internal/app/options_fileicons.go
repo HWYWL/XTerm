@@ -97,9 +97,13 @@ func (a *App) fileIconsPage() {
 
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(4, 0, 0, 0)).Children(func() {
 			ui.Button(locales.InstallVSIX()).Disabled(st.installing).OnClick(func() {
+				defer touch()
+
 				a.installIconTheme()
 			})
 			ui.Button(locales.Refresh()).Disabled(st.scanning).OnClick(func() {
+				defer touch()
+
 				a.scanIconThemes()
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -119,12 +123,14 @@ func (a *App) fileIconsPage() {
 // button that removes it when remove is not nil.
 func (a *App) iconThemeRow(chosen *string, key, label, detail string, remove func()) {
 	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinHeight(24)).Children(func() {
-		ui.Radio(chosen, key, label)
+		radio(chosen, key, label)
 		if detail != "" {
 			widgets.Muted(detail).Style(s.FontSize(12), s.SingleLine(true))
 		}
 		if remove != nil {
 			widgets.IconButton("trash-2", locales.RemoveNamedIconTheme(label)).OnClick(func() {
+				defer touch()
+
 				remove()
 			})
 		}

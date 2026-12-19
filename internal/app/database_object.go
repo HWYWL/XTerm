@@ -439,19 +439,29 @@ func (a *App) dbAskDrop(s *Session, obj dbObject) {
 func (a *App) dbViewMenu(m *ui.Menu, s *Session, name string) {
 	c := ui.Current()
 	m.Item(locales.DatabaseEditDefinition()).OnClick(func() {
+		defer touch()
+
 		a.dbOpenView(s, name)
 	})
 	m.Item(locales.DatabaseQueryData()).OnClick(func() {
+		defer touch()
+
 		a.dbOpenTable(s, name)
 	})
 	m.Separator()
 	m.Item(locales.DatabaseCopyName()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(name)
 	})
 	m.Item(locales.Rename()).OnClick(func() {
+		defer touch()
+
 		a.dbAskRename(s, dbObject{kind: dbObjectView, name: name})
 	})
 	m.Item(locales.Delete()).OnClick(func() {
+		defer touch()
+
 		a.dbAskDrop(s, dbObject{kind: dbObjectView, name: name})
 	})
 }
@@ -460,17 +470,25 @@ func (a *App) dbViewMenu(m *ui.Menu, s *Session, name string) {
 func (a *App) dbRoutineMenu(m *ui.Menu, s *Session, name string) {
 	c := ui.Current()
 	m.Item(locales.DatabaseEditDefinition()).OnClick(func() {
+		defer touch()
+
 		a.dbOpenRoutine(s, name)
 	})
 	m.Separator()
 	m.Item(locales.DatabaseCopyName()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(name)
 	})
 	obj := dbObject{kind: routineKindOf(&s.dbState, name), name: name}
 	m.Item(locales.Rename()).OnClick(func() {
+		defer touch()
+
 		a.dbAskRename(s, obj)
 	})
 	m.Item(locales.Delete()).OnClick(func() {
+		defer touch()
+
 		a.dbAskDrop(s, obj)
 	})
 }
@@ -482,20 +500,24 @@ func (a *App) databaseDialogs() {
 		open := true
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-		ui.Modal(&open, func() {
+		modal(&open, func() {
 			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
 				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				name := strings.TrimSpace(p.value)
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-				submit := ui.TextInput(&p.value).Label(p.label).AutoFocus().Submitted()
+				submit := textInput(&p.value).Label(p.label).AutoFocus().Submitted()
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 					// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
 						open = false
 					})
 					// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.PrimaryButton(locales.Ok()).Disabled(name == "").OnClick(func() {
+						defer touch()
+
 						submit = true
 					})
 				})
@@ -513,15 +535,19 @@ func (a *App) databaseDialogs() {
 	if q := a.dbQuestion; q != nil {
 		open := true
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		ui.Modal(&open, func() {
+		modal(&open, func() {
 			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 				ui.Text(q.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				ui.Text(q.body)
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
 						open = false
 					})
 					ui.PrimaryButton(locales.Ok()).OnClick(func() {
+						defer touch()
+
 						open = false
 						q.yes()
 					})

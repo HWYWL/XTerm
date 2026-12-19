@@ -199,13 +199,19 @@ func (a *App) targetLabel() string {
 func (a *App) targetMenu(m *ui.Menu, anchor string) {
 	mode := a.sendTo.mode
 	m.Item(locales.SendToCurrent()).Radio(mode == targetCurrent).OnClick(func() {
+		defer touch()
+
 		a.setTarget(targetCurrent)
 	})
 	m.Item(locales.SendToAll()).Radio(mode == targetAll).OnClick(func() {
+		defer touch()
+
 		a.setTarget(targetAll)
 	})
 	// TODO(mygo 1.0): this handler changes a.sendTo.picking, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	m.Item(locales.SendToChoose()).Radio(mode == targetChosen).OnClick(func() {
+		defer touch()
+
 		a.sendTo.picking = anchor
 	})
 }
@@ -249,7 +255,7 @@ func (a *App) targetPicker(anchor ui.Element, id string) {
 				widgets.Muted(locales.SendToNoSessions()).Style(style.Padding(4))
 				return
 			}
-			ui.ScrollView().Style(style.MaxHeight(300), style.Gap(2)).Children(func() {
+			scrollView().Style(style.MaxHeight(300), style.Gap(2)).Children(func() {
 				for _, s := range sessions {
 					a.pickerRow(s)
 				}
@@ -278,12 +284,14 @@ func (a *App) pickerRow(s *Session) {
 	}
 	row.Children(func() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		ui.Checkbox(&on, "").Label(locales.SendToTip(s.label())).Style(style.NoShrink(true))
+		checkbox(&on, "").Label(locales.SendToTip(s.label())).Style(style.NoShrink(true))
 		sessionMark(s, false)
 		ui.Text(s.label()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 	})
 	// TODO(mygo 1.0): this handler changes on, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
+		defer touch()
+
 		on = !on
 	})
 	if on == was {
@@ -313,10 +321,10 @@ func (a *App) sendAskDialog() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	modal(&open, func() {
 		ui.Column().Style(style.Width(420), style.Gap(12)).Children(func() {
 			ui.Text(locales.SendToConfirm(len(q.sessions))).Style(style.FontSize(16), style.FontWeight(style.Bold))
-			ui.ScrollView().Style(style.MaxHeight(240), style.Gap(4), style.Padding(8), style.Radius(6), style.Background(colors.note)).Children(func() {
+			scrollView().Style(style.MaxHeight(240), style.Gap(4), style.Padding(8), style.Radius(6), style.Background(colors.note)).Children(func() {
 				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, s := range q.sessions {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
@@ -330,9 +338,13 @@ func (a *App) sendAskDialog() {
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes a.sendTo.ask, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					a.sendTo.ask = nil
 				})
 				ui.PrimaryButton(locales.QuickSend()).AutoFocus().OnClick(func() {
+					defer touch()
+
 					a.sendTo.ask = nil
 					q.send()
 				})

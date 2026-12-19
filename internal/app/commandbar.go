@@ -47,7 +47,7 @@ const (
 	popupHistory
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // cmdBar is a session's command bar.
 type cmdBar struct {
 	text string
@@ -74,7 +74,7 @@ type cmdBar struct {
 	// filter, or the text), to start the highlight over as it changes.
 	shown string
 	cols  int // the columns of the grid, as the last frame laid it out
-	list  ui.ListState
+	list  ListState
 
 	data barData // what the popups show, read from the server
 }
@@ -136,7 +136,7 @@ func (a *App) commandBar(s *Session) {
 		// for which pane it sends to while the session has several.
 		ui.Icon(icons.Get("terminal")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep b.text in a *ui.Signal and pass it
-		input = ui.TextInput(&b.text).Style(style.Grow(1), style.MinWidth(0)).Label(locales.CmdBarLabel()).Disabled(!live)
+		input = textInput(&b.text).Style(style.Grow(1), style.MinWidth(0)).Label(locales.CmdBarLabel()).Disabled(!live)
 		placeholder := ""
 		if s.split() {
 			placeholder = locales.CmdBarFocusedPane()
@@ -154,7 +154,10 @@ func (a *App) commandBar(s *Session) {
 		b.popup, b.focused = popupNone, false
 		return
 	}
-	input.OnTextKey(func(k ui.TextKey) bool { return a.barKey(s, k) })
+	input.OnTextKey(func(k ui.TextKey) bool {
+		defer touch()
+		return a.barKey(s, k)
+	})
 	if b.caretSet {
 		input.SetTextSelection(b.newCaret, b.newCaret)
 		b.caret, b.caretSet = b.newCaret, false
@@ -306,8 +309,8 @@ func (a *App) complete(s *Session, e barEdit, caret int) {
 func (a *App) openPopup(s *Session, p barPopup, start int) {
 	b := &s.bar
 	b.popup, b.start, b.sel, b.field, b.reveal, b.shown = p, start, 0, -1, true, ""
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	b.list = ui.ListState{}
+	// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+	b.list = ListState{}
 	if p == popupPaths {
 		b.data.dirs = nil // listed again as the picker opens
 	}
@@ -664,6 +667,8 @@ func (a *App) popupHeader(s *Session, view popupContent) {
 		if s.bar.popup == popupHistory && len(view.items) > 0 {
 			clear := ui.Text(locales.CmdBarClearList()).Style(style.FontSize(12), style.TextColor(theme.Accent), style.Cursor(style.CursorPointer), style.NoShrink(true))
 			clear.OnClick(func() {
+				defer touch()
+
 				a.clearHostHistory(s)
 			})
 		}
@@ -684,8 +689,8 @@ func (a *App) gridRows(s *Session, view popupContent) {
 	if b.reveal {
 		b.list.ScrollIntoView(b.sel / cols)
 	}
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-	ui.List(&b.list, n, func(r int) {
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	listView(&b.list, n, func(r int) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if r == rows {
 			ui.Text(locales.CmdBarMore(view.more)).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.Padding(4, 8))
@@ -746,8 +751,8 @@ func (a *App) historyRows(s *Session, view popupContent) {
 	if b.reveal {
 		b.list.ScrollIntoView(n - 1 - b.sel)
 	}
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-	ui.List(&b.list, n, func(r int) {
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	listView(&b.list, n, func(r int) {
 		i := n - 1 - r
 		it := view.items[i]
 		on := i == b.sel
@@ -787,6 +792,8 @@ func (a *App) historyRows(s *Session, view popupContent) {
 				}
 				// TODO(mygo 1.0): this handler changes field, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				t.OnClick(func() {
+					defer touch()
+
 					field = fi
 				})
 			}

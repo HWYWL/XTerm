@@ -198,6 +198,8 @@ func (a *App) downloadsButton() {
 	b := widgets.IconButtonBadge("circle-arrow-down", locales.DownloadsButton(), a.transfers.active())
 	// TODO(mygo 1.0): this handler changes p.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	b.OnClick(func() {
+		defer touch()
+
 		p.open = !p.open
 	})
 	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep p.open in a *ui.Signal and pass it
@@ -210,7 +212,7 @@ func (a *App) downloadsBody() {
 	q := &a.transfers
 	ui.Column().Style(style.Width(popoverWidth)).Children(func() {
 		a.downloadFolderLine()
-		ui.ScrollView().Style(style.MaxHeight(330)).Children(func() {
+		scrollView().Style(style.MaxHeight(330)).Children(func() {
 			if len(q.jobs) == 0 {
 				widgets.Muted(locales.TransfersEmpty()).Style(style.Padding(14, 12))
 			}
@@ -225,6 +227,8 @@ func (a *App) downloadsBody() {
 			}
 			ui.Spacer()
 			smallButton(locales.ClearFinished()).Disabled(len(q.jobs) == q.active()).OnClick(func() {
+				defer touch()
+
 				a.clearFinished()
 			})
 		})
@@ -239,9 +243,13 @@ func (a *App) downloadFolderLine() {
 		ui.Icon(icons.Get("folder")).Style(style.FontSize(14), style.TextColor(folderColor), style.NoShrink(true))
 		widgets.MiddleText(dir, 12.5, 0).Tooltip(dir)
 		smallButton(locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).OnClick(func() {
+			defer touch()
+
 			a.chooseDownloadDir(WindowMain)
 		})
 		smallButton(showFolderLabel(runtime.GOOS)).OnClick(func() {
+			defer touch()
+
 			a.showDownloadDir()
 		})
 	})
@@ -260,9 +268,13 @@ func (a *App) transfersPage() {
 			ui.Text(locales.DownloadFolder()).Style(style.NoShrink(true))
 			widgets.MiddleText(a.downloadDir(), theme.FontSize, 8).Style(style.Padding(4, 0, 4, 0), style.Radius(4), style.BorderWidth(1), style.BorderColor(theme.Border), style.Background(colors.sidebar)).Tooltip(a.downloadDir())
 			ui.Button(locales.ChangeFolder()).Disabled(a.transfers.popover.choosing).OnClick(func() {
+				defer touch()
+
 				a.chooseDownloadDir(WindowOptions)
 			})
 			ui.Button(locales.DownloadFolderDefault()).Disabled(a.settings.DownloadDir == "").OnClick(func() {
+				defer touch()
+
 				a.setDownloadDir("")
 			})
 		})
@@ -271,7 +283,7 @@ func (a *App) transfersPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ask in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&ask, locales.OptionAskDownloadDir()).Changed() {
+		if checkbox(&ask, locales.OptionAskDownloadDir()).Changed() {
 			a.changeSettings(func() { a.settings.AskDownloadDir = ask })
 		}
 	})

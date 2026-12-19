@@ -24,7 +24,7 @@ func (a *App) monitorPanel() {
 	if s != nil && s.isNewTab() {
 		s = nil
 	}
-	panel := ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+	panel := scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		switch {
 		case s.isRedis():
 			a.redisPanel(s)
@@ -92,6 +92,8 @@ func (a *App) serverView(s *Session) {
 						ui.Icon(icons.Get("copy")).Style(style.FontSize(12), style.TextColor(theme.Accent))
 					})
 					cp.OnClick(func() {
+						defer touch()
+
 						if s != nil && s.isWSL() {
 							a.copyToClipboard(s.Host.Target())
 						} else {
@@ -111,6 +113,8 @@ func (a *App) serverView(s *Session) {
 		if s != nil && s.status == statusConnected && s.jumpedFrom() {
 			widgets.Muted(locales.JumpedSession()).Style(style.FontSize(11.5))
 			ui.Button(locales.NewConnectionThrough()).Style(style.FontSize(10)).OnClick(func() {
+				defer touch()
+
 				a.newConnectionThrough(s.Host)
 			})
 		}
@@ -452,8 +456,8 @@ func (a *App) sessionsPage() {
 		// built: closing it in the row would leave the rows after it to
 		// build with fewer sessions than the list was given.
 		var closing *Session
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		ui.List(&a.sessList, len(a.sessions), func(i int) {
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		listView(&a.sessList, len(a.sessions), func(i int) {
 			if a.sessionRow(a.sessions[i], i == a.active) {
 				closing = a.sessions[i]
 			}
@@ -494,6 +498,8 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 		row.ContextMenu(func(m *ui.Menu) {
 			// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item(locales.Close()).Danger().OnClick(func() {
+				defer touch()
+
 				closed = true
 			})
 		})
@@ -509,9 +515,13 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 	}
 	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(locales.Reconnect()).OnClick(func() {
+			defer touch()
+
 			a.reconnect(s)
 		})
 		m.Item(locales.DuplicateSession()).OnClick(func() {
+			defer touch()
+
 			// In a tab of its own, though a new tab is selected.
 			a.duplicateSession(s)
 		})
@@ -521,6 +531,8 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 			a.newConnectionThrough(s.Host)
 		}
 		m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).OnClick(func() {
+			defer touch()
+
 			a.disconnectSession(s)
 		})
 		diag := s.status != statusConnected || s.isLocal() || s.isRedis() || s.isDesktop()
@@ -529,6 +541,8 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 			a.openDiag(s)
 		}
 		m.Item(locales.RecordFiles()).OnClick(func() {
+			defer touch()
+
 			a.openRecFiles()
 		})
 		m.Separator()
@@ -538,6 +552,8 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 		a.renameMenu(m, s)
 		m.Separator()
 		m.Item(locales.Close()).Danger().OnClick(func() {
+			defer touch()
+
 			closed = true
 		})
 	})

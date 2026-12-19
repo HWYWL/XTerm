@@ -215,6 +215,8 @@ func (a *App) leftTabBar() {
 				}
 			})
 			pill.OnClick(func() {
+				defer touch()
+
 				a.setLeftPage(p)
 			})
 		}
@@ -253,14 +255,20 @@ func (a *App) leftPageButtons(page int) {
 	switch page {
 	case leftConnections:
 		headerButton("plus", locales.NewConnection()).OnClick(func() {
+			defer touch()
+
 			m := &a.connTree
 			a.newConnectionIn(m, a.treeTarget(m))
 		})
 	case leftSessions:
 		headerButton("square-terminal", locales.LocalTerminal()).OnClick(func() {
+			defer touch()
+
 			a.openLocal(nil)
 		})
 		headerButton("plus", locales.NewTab()).OnClick(func() {
+			defer touch()
+
 			a.NewTab()
 		})
 	}
@@ -279,7 +287,7 @@ func (a *App) connectionPage() {
 	var later []func() // what changes the tree, once it is built
 	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(4), style.Padding(0, 4, 4, 4)).Children(func() {
 		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep m.query in a *ui.Signal and pass it
-		search := ui.SearchField(&m.query).Placeholder(locales.SearchConnections()).Label(locales.SearchConnections()).
+		search := searchField(&m.query).Placeholder(locales.SearchConnections()).Label(locales.SearchConnections()).
 			Style(style.Width(style.Fill), style.Margin(0, 2))
 		if a.left.focusSearch {
 			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
@@ -295,6 +303,8 @@ func (a *App) connectionPage() {
 			m.focus = true
 		}
 		search.OnSubmit(func() {
+			defer touch()
+
 			a.connectFound(m)
 		})
 		a.connTreeView(m, &later)
@@ -321,7 +331,7 @@ func (a *App) connTreeView(m *managerState, later *[]func()) {
 	var prefix ui.OutlineRow
 	m.tree.Prefix = func(r ui.OutlineRow) { prefix = r }
 	// TODO(mygo 1.0): ui.Outline is ui.Tree in 1.0: ui.Tree(roots, key, children, func(it T, r ui.TreeRow) { … }); what is open is .Expanded(set), a *ui.Set of keys
-	tree := ui.Outline(&m.tree, t.roots(), t.children, func(it managerItem) {
+	tree := outlineView(&m.tree, t.roots(), t.children, func(it managerItem) {
 		a.connTreeRow(m, it, prefix, drop, later)
 	}).Style(style.Grow(1), style.MinHeight(0))
 	drop(tree, managerItem{}, "")

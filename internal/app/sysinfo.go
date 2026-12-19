@@ -139,7 +139,7 @@ func (a *App) sysInfoDialog() {
 	w, h := c.Size()
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	modal(&open, func() {
 		// TODO(mygo 1.0): .Width(min(w-96, 720)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Height(min(h-120, 640)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Width(min(w-96, 720)), style.Height(min(h-120, 640))).Children(func() {
@@ -154,6 +154,8 @@ func (a *App) sysInfoDialog() {
 				}
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				sysInfoBarButton("x", locales.SysClose()).OnClick(func() {
+					defer touch()
+
 					open = false
 				})
 			})
@@ -177,7 +179,7 @@ func (a *App) sysInfoDialog() {
 			case p.s == nil || p.s.status != statusConnected:
 				widgets.Muted(locales.NotConnected())
 			default:
-				ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 					a.sysInfoCards()
 				})
 			}

@@ -26,7 +26,7 @@ type adbApp struct {
 	System  bool
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // adbAppsState is a session's apps tab.
 type adbAppsState struct {
 	list    []adbApp
@@ -36,7 +36,7 @@ type adbAppsState struct {
 	filter  string
 	system  bool // the list includes the system's apps
 	unzip   bool // the device has unzip, so labels cost little
-	table   ui.ListState
+	table   ListState
 	row     int
 	inited  bool
 	ask     *adbAppAsk          // a question before deleting what it changes
@@ -121,6 +121,8 @@ func (a *App) adbAppsTab() {
 				widgets.Muted(locales.AdbSplitHint()).Style(style.FontSize(10.5), style.SingleLine(true))
 			})
 			ui.Button(locales.AdbInstallPick()).Style(style.NoShrink(true)).OnClick(func() {
+				defer touch()
+
 				a.pickAPK(s)
 			})
 		})
@@ -151,18 +153,20 @@ func (a *App) adbAppsTab() {
 
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.filter in a *ui.Signal and pass it
-			ui.SearchField(&st.filter).Placeholder(locales.AdbAppsFilter()).
+			searchField(&st.filter).Placeholder(locales.AdbAppsFilter()).
 				Label(locales.AdbAppsFilter()).Style(style.Grow(1), style.MinWidth(120))
 			sys := st.system
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep sys in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Checkbox(&sys, locales.AdbAppsSystem()).Style(style.FontSize(11)).Changed() {
+			if checkbox(&sys, locales.AdbAppsSystem()).Style(style.FontSize(11)).Changed() {
 				st.system = sys
 				st.loaded = false
 				a.loadADBApps(s)
 			}
 			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+				defer touch()
+
 				a.loadADBApps(s)
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -183,8 +187,8 @@ func (a *App) adbAppsTab() {
 		st.table.Selected = &st.row
 		st.table.Key = func(i int) any { return view[i].Package }
 		st.table.Label = func(i int) string { return view[i].Package }
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		t := ui.Table(&st.table, adbAppColumns(), len(view), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		t := tableView(&st.table, adbAppColumns(), len(view), func(row, col int) {
 			app := view[row]
 			switch col {
 			case 0:
@@ -228,26 +232,38 @@ func (a *App) adbAppsTab() {
 				return
 			}
 			m.Item(locales.AdbLaunch()).OnClick(func() {
+				defer touch()
+
 				a.runADBApp(s, "launch", app.Package)
 			})
 			m.Item(locales.AdbForceStop()).OnClick(func() {
+				defer touch()
+
 				a.runADBApp(s, "stop", app.Package)
 			})
 			m.Item(locales.AdbClearData()).OnClick(func() {
+				defer touch()
+
 				a.askADBApp(s, locales.AdbClearAsk(app.Package), "", locales.AdbClearData(), func() {
 					a.runADBApp(s, "clear", app.Package)
 				})
 			})
 			m.Item(locales.AdbExportAPK()).OnClick(func() {
+				defer touch()
+
 				a.exportADBApp(s, app)
 			})
 			m.Separator()
 			m.Item(locales.AdbUninstall()).OnClick(func() {
+				defer touch()
+
 				a.askADBApp(s, locales.AdbUninstallAsk(app.Package), "", locales.AdbUninstall(), func() {
 					a.runADBApp(s, "uninstall", app.Package)
 				})
 			})
 			m.Item(locales.AdbCopyPackage()).OnClick(func() {
+				defer touch()
+
 				c.WriteClipboard(app.Package)
 			})
 		})
@@ -302,6 +318,8 @@ func (a *App) adbAppAskView(st *adbAppsState) {
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					open = false
 				})
 				ok := ask.ok
@@ -310,6 +328,8 @@ func (a *App) adbAppAskView(st *adbAppsState) {
 				}
 				// TODO(mygo 1.0): this handler changes ask.run, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.PrimaryButton(ok).OnClick(func() {
+					defer touch()
+
 					open = false
 					if run := ask.run; run != nil {
 						ask.run = nil

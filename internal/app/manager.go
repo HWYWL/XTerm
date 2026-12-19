@@ -44,8 +44,8 @@ func (it managerItem) isHost() bool { return it.host != "" }
 // managerDrag is what dragging rows of the manager drags.
 type managerDrag []managerItem
 
-// TODO(mygo 1.0): ui.OutlineState is gone: ui.Tree and ui.OutlineTable take the items, a key and their children; what is open is .Expanded(set), a *ui.Set of keys
-// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
+// TODO(mygo 1.0): OutlineState is gone: ui.Tree and ui.OutlineTable take the items, a key and their children; what is open is .Expanded(set), a *ui.Set of keys
+// TODO(mygo 1.0): Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
 // managerState is what a tree of the saved hosts keeps while the app
 // runs: the manager's, or the main window's Connections page
 // (conntree.go), which has neither the filter, the sort nor the deleted
@@ -55,7 +55,7 @@ type managerState struct {
 	// the Connections page. The editor it opens is a child of it.
 	win WindowKind
 
-	tree        ui.OutlineState[managerItem]
+	tree        OutlineState[managerItem]
 	row         int // the row chosen, -1 for none
 	sort        ui.SortOrder
 	query       string
@@ -79,7 +79,7 @@ type managerState struct {
 	over   managerItem // the row a drag was over in the last frame
 	// sel are the rows chosen for a drag, Ctrl-click and Shift-click: the
 	// tree's list keeps it as the rows come and go.
-	sel ui.Selection[managerItem]
+	sel Selection[managerItem]
 }
 
 // managerPrompt asks for a name, of a new folder or for a rename.
@@ -313,7 +313,7 @@ func (a *App) managerView() {
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep closeAfter in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Checkbox(&closeAfter, locales.CloseAfterConnect()).Changed() {
+			if checkbox(&closeAfter, locales.CloseAfterConnect()).Changed() {
 				a.changeSettings(func() { a.settings.KeepManagerOpen = !closeAfter })
 			}
 			ui.Spacer()
@@ -372,7 +372,7 @@ func (a *App) managerToolbar() {
 			}
 		}).Label(locales.ManagerTitle()).Style(style.Grow(1), style.MinWidth(0))
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep m.showDeleted in a *ui.Signal and pass it
-		ui.Checkbox(&m.showDeleted, locales.ShowDeleted())
+		checkbox(&m.showDeleted, locales.ShowDeleted())
 		labels, ids := []string{locales.FilterAll()}, []string{""}
 		chosen := labels[0]
 		for _, f := range a.allFolders() {
@@ -388,11 +388,11 @@ func (a *App) managerToolbar() {
 		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Select(&chosen, labels).Label(locales.FolderFilter()).Style(style.Width(150)).Changed() {
+		if selectInput(&chosen, labels).Label(locales.FolderFilter()).Style(style.Width(150)).Changed() {
 			m.filter = ids[max(slices.Index(labels, chosen), 0)]
 		}
 		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep m.query in a *ui.Signal and pass it
-		search := ui.SearchField(&m.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Style(style.Width(220))
+		search := searchField(&m.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Style(style.Width(220))
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if search.Changed() {
 			a.searchChanged(m)
@@ -402,6 +402,8 @@ func (a *App) managerToolbar() {
 			m.focus = true
 		}
 		search.OnSubmit(func() {
+			defer touch()
+
 			a.connectFound(m)
 		})
 	})
@@ -633,8 +635,8 @@ func (a *App) managerTable(later *[]func()) {
 	// A drop on a folder's row goes into the folder, on a host's into its
 	// folder, and past the rows to the top of what the tree shows.
 	dropZone := a.treeDropZone(m, later, &over)
-	// TODO(mygo 1.0): ui.OutlineTable takes the items, a key and their children in 1.0, not an *OutlineState: ui.OutlineTable(items, key, children, columns, func(it T, col int) { … }); what is open is .Expanded(set)
-	table := ui.OutlineTable(&m.tree, managerColumns(), t.roots(), t.children, func(it managerItem, col int) {
+	// TODO(mygo 1.0): ui.OutlineTable takes the items, a key and their children in 1.0, not an *OutlineState: outlineTableView(items, key, children, columns, func(it T, col int) { … }); what is open is .Expanded(set)
+	table := outlineTableView(&m.tree, managerColumns(), t.roots(), t.children, func(it managerItem, col int) {
 		chosen := m.isChosen(it)
 		// The cell's padding included, for drops to land on the row.
 		padY, padX := theme.Space(1.5), theme.Space(2.5)
@@ -725,16 +727,24 @@ func (a *App) newItemsMenu(e ui.Element, m *managerState, folder string, later *
 	e.ContextMenu(func(menu *ui.Menu) {
 		// TODO(mygo 1.0): this handler changes *later, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		menu.Item(locales.NewConnection()).OnClick(func() {
+			defer touch()
+
 			*later = append(*later, func() { a.newConnectionIn(m, folder) })
 		})
 		menu.Item(locales.NewFolder()).OnClick(func() {
+			defer touch()
+
 			*later = append(*later, func() { a.newFolderIn(m, folder) })
 		})
 		menu.Separator()
 		menu.Item(locales.Import()).OnClick(func() {
+			defer touch()
+
 			*later = append(*later, func() { a.openImport() })
 		})
 		menu.Item(locales.ExportConnections()).OnClick(func() {
+			defer touch()
+
 			*later = append(*later, func() { a.exportConnections(m.win) })
 		})
 	})
@@ -761,22 +771,32 @@ func (a *App) managerItemMenu(m *managerState, menu *ui.Menu, it managerItem, la
 			return
 		}
 		menu.Item(locales.ConnectAll()).Disabled(len(a.folderHosts(m, f.ID)) == 0).OnClick(func() {
+			defer touch()
+
 			do(func() { a.connectAll(m, f.ID) })
 		})
 		menu.Separator()
 		menu.Item(locales.NewConnection()).OnClick(func() {
+			defer touch()
+
 			do(func() { a.newConnectionIn(m, f.ID) })
 		})
 		menu.Item(locales.NewSubfolder()).OnClick(func() {
+			defer touch()
+
 			do(func() { a.newFolderIn(m, f.ID) })
 		})
 		menu.Separator()
 		menu.Item(locales.Rename()).Shortcut(0, ui.KeyF2).OnClick(func() {
+			defer touch()
+
 			do(func() { a.renameItem(m, it) })
 		})
 		a.moveMenu(m, menu, it, do)
 		menu.Separator()
 		menu.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).OnClick(func() {
+			defer touch()
+
 			do(func() { a.deleteItem(m, it) })
 		})
 		return
@@ -787,36 +807,54 @@ func (a *App) managerItemMenu(m *managerState, menu *ui.Menu, it managerItem, la
 	}
 	if h.Deleted() {
 		menu.Item(locales.Restore()).OnClick(func() {
+			defer touch()
+
 			do(func() { a.restoreHost(m, h) })
 		})
 		menu.Item(locales.DeleteForever()).OnClick(func() {
+			defer touch()
+
 			do(func() { a.deleteItem(m, it) })
 		})
 		menu.Separator()
 		menu.Item(locales.CopyHost()).OnClick(func() {
+			defer touch()
+
 			c.WriteClipboard(h.Addr)
 		})
 		return
 	}
 	menu.Item(locales.Connect()).OnClick(func() {
+		defer touch()
+
 		do(func() { a.connectFrom(m, h) })
 	})
 	menu.Item(locales.Edit()).OnClick(func() {
+		defer touch()
+
 		do(func() { a.editFrom(m, h) })
 	})
 	menu.Item(locales.Duplicate()).OnClick(func() {
+		defer touch()
+
 		do(func() { a.duplicateHost(m, h) })
 	})
 	menu.Item(locales.Rename()).Shortcut(0, ui.KeyF2).OnClick(func() {
+		defer touch()
+
 		do(func() { a.renameItem(m, it) })
 	})
 	a.moveMenu(m, menu, it, do)
 	menu.Separator()
 	menu.Item(locales.CopyHost()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(h.Addr)
 	})
 	menu.Separator()
 	menu.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).OnClick(func() {
+		defer touch()
+
 		do(func() { a.deleteItem(m, it) })
 	})
 }
@@ -835,11 +873,15 @@ func (a *App) moveMenu(m *managerState, menu *ui.Menu, it managerItem, do func(f
 	menu.Submenu(locales.MoveToFolder(), func(menu *ui.Menu) {
 		items := m.chosenItems(it)
 		menu.Item(locales.TopLevel()).ID("").Disabled(here == "").OnClick(func() {
+			defer touch()
+
 			do(func() { a.moveItems(m, items, "") })
 		})
 		for _, f := range a.allFolders() {
 			inside := !it.isHost() && slices.ContainsFunc(a.hosts.FolderPath(f.ID), func(g *config.Folder) bool { return g.ID == it.folder })
 			menu.Item(a.folderLabel(f.ID)).ID(f.ID).Disabled(f.ID == here || inside).OnClick(func() {
+				defer touch()
+
 				do(func() { a.moveItems(m, items, f.ID) })
 			})
 		}
@@ -1120,20 +1162,24 @@ func (a *App) managerPromptView(m *managerState) {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	modal(&open, func() {
 		ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
 			ui.Text(p.title()).Style(style.FontSize(15), style.FontWeight(style.Bold))
 			name := strings.TrimSpace(p.name)
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.name in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			submit := ui.TextInput(&p.name).Label(locales.FolderName()).AutoFocus().Submitted()
+			submit := textInput(&p.name).Label(locales.FolderName()).AutoFocus().Submitted()
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					open = false
 				})
 				// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.PrimaryButton(locales.Ok()).Disabled(name == "" && !p.optional).OnClick(func() {
+					defer touch()
+
 					submit = true
 				})
 			})
@@ -1158,16 +1204,20 @@ func (a *App) managerQuestionView(m *managerState) {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	modal(&open, func() {
 		ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 			ui.Text(q.title()).Style(style.FontSize(15), style.FontWeight(style.Bold))
 			ui.Text(q.body())
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					open = false
 				})
 				ui.PrimaryButton(q.ok()).OnClick(func() {
+					defer touch()
+
 					open = false
 					q.yes()
 				})

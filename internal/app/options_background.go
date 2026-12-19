@@ -42,9 +42,13 @@ func (a *App) backgroundPage() {
 					}
 				})
 				ui.Button(locales.ChooseImage()).Disabled(st.choosing).OnClick(func() {
+					defer touch()
+
 					a.chooseBackground()
 				})
 				ui.Button(locales.RemoveImage()).Disabled(a.settings.TermBackground == "").OnClick(func() {
+					defer touch()
+
 					a.removeBackground()
 				})
 			})
@@ -55,7 +59,7 @@ func (a *App) backgroundPage() {
 				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, f := range backgroundFits {
 					// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-					ui.Radio(&chosen, f.fit, f.name())
+					radio(&chosen, f.fit, f.name())
 				}
 			}).Style(style.Direction(style.Horizontal), style.Gap(16)).Label(locales.BackgroundFit()).Disabled(a.settings.TermBackground == "")
 			if chosen != a.settings.TermBackgroundFit {
@@ -68,7 +72,7 @@ func (a *App) backgroundPage() {
 				// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep pct in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Slider(&pct, 5, 100).Style(style.Width(220)).Label(locales.BackgroundOpacity()).Disabled(a.settings.TermBackground == "").Changed() {
+				if slider(&pct, 5, 100).Style(style.Width(220)).Label(locales.BackgroundOpacity()).Disabled(a.settings.TermBackground == "").Changed() {
 					v := float32(math.Round(pct))
 					a.changeTerminalSettings(func() { a.settings.TermBackgroundOpacity = orZero(v, config.DefaultBackgroundOpacity) })
 				}

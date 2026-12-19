@@ -20,27 +20,33 @@ func (a *App) closeAskView() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	modal(&open, func() {
 		ui.Column().Style(s.Width(400), s.Gap(12)).Children(func() {
 			ui.Text(locales.CloseAskTitle()).Style(s.FontSize(16), s.FontWeight(s.Bold))
 			ui.Text(locales.CloseAskBody())
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep a.closeAskRemember in a *ui.Signal and pass it
-			ui.Checkbox(&a.closeAskRemember, locales.CloseAskRemember())
+			checkbox(&a.closeAskRemember, locales.CloseAskRemember())
 			widgets.Muted(locales.CloseAskNote()).Style(s.FontSize(12))
 			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					open = false
 				})
 				// A system without a tray has nowhere to keep the app.
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if a.plat.HasTray() {
 					ui.Button(locales.CloseAskTray()).OnClick(func() {
+						defer touch()
+
 						open = false
 						a.closeChosen(config.CloseTray)
 					})
 				}
 				ui.PrimaryButton(locales.CloseAskQuit()).OnClick(func() {
+					defer touch()
+
 					open = false
 					a.closeChosen(config.CloseQuit)
 				})

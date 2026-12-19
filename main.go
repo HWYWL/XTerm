@@ -10,6 +10,7 @@ import (
 
 	"finallyshell/internal/app"
 	"finallyshell/internal/config"
+	"finallyshell/internal/uikit"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo"
@@ -43,21 +44,12 @@ type childWindow struct {
 func (p *platform) Post(fn func()) {
 	p.win.Update(func() {
 		fn()
-		p.redrawChildren()
+		uikit.Touch()
 	})
 }
 
 func (p *platform) Redraw() {
-	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-	p.win.Invalidate()
-	p.redrawChildren()
-}
-
-func (p *platform) redrawChildren() {
-	for _, w := range p.windows {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		w.win.Invalidate()
-	}
+	p.win.Update(uikit.Touch)
 }
 
 func (p *platform) OpenWindow(spec app.WindowSpec, view func(), closed func()) {

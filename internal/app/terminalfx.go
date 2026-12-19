@@ -85,13 +85,13 @@ func (a *App) terminalEffectsOption() {
 		}
 		ui.RadioGroup(func() {
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			ui.Radio(&preset, "off", locales.TermEffectOff())
+			radio(&preset, "off", locales.TermEffectOff())
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			ui.Radio(&preset, "crt", locales.TermEffectCRT())
+			radio(&preset, "crt", locales.TermEffectCRT())
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			ui.Radio(&preset, "glow", locales.TermEffectGlow())
+			radio(&preset, "glow", locales.TermEffectGlow())
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			ui.Radio(&preset, "both", locales.TermEffectBoth())
+			radio(&preset, "both", locales.TermEffectBoth())
 		}).Style(style.Direction(style.Horizontal), style.Gap(16)).Label(locales.OptionsTerminalEffects())
 		if preset != effectPreset(a.settings) {
 			a.changeSettings(func() {
@@ -106,7 +106,7 @@ func (a *App) terminalEffectsOption() {
 		// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep intensity in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Slider(&intensity, 10, 100).Style(style.Width(220)).Label(locales.TermEffectIntensity()).Changed() {
+		if slider(&intensity, 10, 100).Style(style.Width(220)).Label(locales.TermEffectIntensity()).Changed() {
 			a.changeSettings(func() { a.settings.TermEffectIntensity = int(intensity) })
 		}
 		widgets.Muted(locales.OptionTermEffectsNote()).Style(style.FontSize(12), style.PaddingStart(18))

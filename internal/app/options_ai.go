@@ -24,7 +24,7 @@ func (a *App) aiPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep enabled in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&enabled, locales.AiEnable()).Changed() {
+		if checkbox(&enabled, locales.AiEnable()).Changed() {
 			a.changeSettings(func() { a.settings.AI.Enabled = enabled })
 		}
 		a.aiServiceFields()
@@ -51,7 +51,7 @@ func (a *App) aiServiceFields() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.TextInput(&v).Style(s.Width(340)).Label(locales.AiBaseURL()).Changed() {
+			if textInput(&v).Style(s.Width(340)).Label(locales.AiBaseURL()).Changed() {
 				url := strings.TrimSpace(v)
 				a.changeSettings(func() { a.settings.AI.SetProviderURL(p.ID, url) })
 			}
@@ -66,6 +66,8 @@ func (a *App) aiServiceFields() {
 		ui.Field("", func() {
 			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 				ui.Button(locales.AiTestConnection()).Disabled(st.testing).OnClick(func() {
+					defer touch()
+
 					a.aiTestConnection()
 				})
 				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -80,9 +82,13 @@ func (a *App) aiServiceFields() {
 				}
 				ui.Spacer()
 				ui.Button(locales.AiDeleteProvider()).Disabled(len(cfg.Providers) <= 1).OnClick(func() {
+					defer touch()
+
 					a.changeSettings(func() { a.settings.AI.DeleteProvider(p.ID) })
 				})
 				ui.Button(locales.AiAddProvider()).OnClick(func() {
+					defer touch()
+
 					a.changeSettings(func() {
 						a.settings.AI.AddProvider(locales.AiCustomProvider(), "https://")
 					})
@@ -108,7 +114,7 @@ func (a *App) aiServiceSelect() {
 		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Select(&chosen, names).Style(s.Width(240)).Label(locales.AiService()).Changed() {
+		if selectInput(&chosen, names).Style(s.Width(240)).Label(locales.AiService()).Changed() {
 			for _, p := range cfg.Providers {
 				if p.Name == chosen {
 					a.changeSettings(func() {
@@ -133,7 +139,7 @@ func (a *App) aiKeyField(p config.AIProvider) {
 				v = st.key
 			}
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-			field := ui.TextInput(&v).Style(s.Width(340)).Label(locales.AiAPIKey())
+			field := textInput(&v).Style(s.Width(340)).Label(locales.AiAPIKey())
 			if !show {
 				field.Password()
 			}
@@ -166,6 +172,8 @@ func (a *App) aiKeyField(p config.AIProvider) {
 			})
 			// TODO(mygo 1.0): this handler changes st.showKeys, st.showKeys[p.ID], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			eye.OnClick(func() {
+				defer touch()
+
 				if st.showKeys == nil {
 					st.showKeys = map[string]bool{}
 				}
@@ -200,7 +208,7 @@ func (a *App) aiModelFields() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&chosen, names).Style(s.Width(240)).Label(locales.AiModel()).Changed() {
+			if selectInput(&chosen, names).Style(s.Width(240)).Label(locales.AiModel()).Changed() {
 				for _, m := range models {
 					if m.Name == chosen {
 						a.changeSettings(func() { a.settings.AI.Model = m.ID })
@@ -211,9 +219,11 @@ func (a *App) aiModelFields() {
 		ui.Field("", func() {
 			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.ai.newModel in a *ui.Signal and pass it
-				ui.TextInput(&a.ai.newModel).Placeholder(locales.AiNewModel()).Style(s.Width(200)).Label(locales.AiModel())
+				textInput(&a.ai.newModel).Placeholder(locales.AiNewModel()).Style(s.Width(200)).Label(locales.AiModel())
 				// TODO(mygo 1.0): this handler changes a.ai.newModel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.AiAdd()).Disabled(strings.TrimSpace(a.ai.newModel) == "").OnClick(func() {
+					defer touch()
+
 					name := strings.TrimSpace(a.ai.newModel)
 					a.ai.newModel = ""
 					a.changeSettings(func() { a.settings.AI.AddModel(p.ID, name) })
@@ -238,7 +248,7 @@ func (a *App) aiRequestFields() {
 			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep n in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&n, 20, 2000, 20).Style(s.Width(120)).Label(locales.AiContextLines()).Changed() {
+			if numberInput(&n, 20, 2000, 20).Style(s.Width(120)).Label(locales.AiContextLines()).Changed() {
 				lines := int(n)
 				a.changeSettings(func() { a.settings.AI.ContextLines = lines })
 			}
@@ -248,7 +258,7 @@ func (a *App) aiRequestFields() {
 			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep sec in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&sec, 10, 300, 10).Style(s.Width(120)).Label(locales.AiTimeout()).Changed() {
+			if numberInput(&sec, 10, 300, 10).Style(s.Width(120)).Label(locales.AiTimeout()).Changed() {
 				seconds := int(sec)
 				a.changeSettings(func() { a.settings.AI.TimeoutSeconds = seconds })
 			}
@@ -257,7 +267,7 @@ func (a *App) aiRequestFields() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep a.settings.AI.SystemPrompt in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.TextArea(&a.settings.AI.SystemPrompt).Lines(3, 8).
+			if textArea(&a.settings.AI.SystemPrompt).Lines(3, 8).
 				Placeholder(locales.AiDefaultSystemPrompt()).Style(s.Width(420)).
 				Changed() {
 				a.saveSettings(a.settings)
@@ -276,21 +286,21 @@ func (a *App) aiExecFields() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep allow in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&allow, locales.AiAllowExec()).Changed() {
+		if checkbox(&allow, locales.AiAllowExec()).Changed() {
 			a.changeSettings(func() { a.settings.AI.NoExecTool = !allow })
 		}
 		confirm := cfg.ConfirmExec()
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep confirm in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&confirm, locales.AiConfirmExec()).Disabled(!allow).Changed() {
+		if checkbox(&confirm, locales.AiConfirmExec()).Disabled(!allow).Changed() {
 			a.changeSettings(func() { a.settings.AI.NoExecConfirm = !confirm })
 		}
 		screen := cfg.ScreenContext
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep screen in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&screen, locales.AiScreenContext()).Changed() {
+		if checkbox(&screen, locales.AiScreenContext()).Changed() {
 			a.changeSettings(func() { a.settings.AI.ScreenContext = screen })
 		}
 		widgets.Muted(locales.AiExecHint()).Style(s.FontSize(11), s.PaddingStart(18), s.Wrap(true))

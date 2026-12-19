@@ -509,12 +509,18 @@ func (a *App) geoBar() {
 			ui.Text(text).Style(style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(text)
 			ui.Spacer()
 			ui.PrimaryButton(locales.GeoDownload()).OnClick(func() {
+				defer touch()
+
 				a.downloadGeo(v6)
 			})
 			ui.Button(locales.GeoNotNow()).OnClick(func() {
+				defer touch()
+
 				a.geoNotNow(v6)
 			})
 			ui.Button(locales.GeoNever()).OnClick(func() {
+				defer touch()
+
 				a.geoNever(v6)
 			})
 		case geoDownloadingBar:
@@ -527,6 +533,8 @@ func (a *App) geoBar() {
 			ui.ProgressBar(pct).Style(style.Width(200), style.Shrink(1)).Label(locales.GeoDownloading(int(pct * 100)))
 			ui.Spacer()
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.cancelGeoDownload()
 			})
 		case geoFailedBar:
@@ -536,11 +544,15 @@ func (a *App) geoBar() {
 			ui.Spacer()
 			// TODO(mygo 1.0): this handler changes a.geo.dl, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.Retry()).OnClick(func() {
+				defer touch()
+
 				v6 := d.v6
 				a.geo.dl = nil
 				a.downloadGeo(v6)
 			})
 			ui.Button(locales.GeoNotNow()).OnClick(func() {
+				defer touch()
+
 				a.geoNotNow(d.v6)
 			})
 		}

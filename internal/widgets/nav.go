@@ -22,17 +22,18 @@ type NavPage struct {
 	View func()
 }
 
-// TODO(mygo 1.0): ui.OutlineState is gone: ui.Tree and ui.OutlineTable take the items, a key and their children; what is open is .Expanded(set), a *ui.Set of keys
 // NavState is the state of NavPages, which the caller keeps: the page
 // shown, and the tree's.
 type NavState struct {
 	// Page is the ID of the page shown: "", or an ID no page has, is the
 	// first page. Setting it shows that page.
 	Page string
+	// Changed runs after the tree chooses another page, for a caller that
+	// keeps Page in a signal or rebuilds its view.
+	Changed func()
 
-	tree   ui.OutlineState[string]
-	row    int
-	opened bool // the entries with children opened, the first time
+	expanded *ui.Set[string]
+	opened   bool // the entries with children opened, the first time
 }
 
 // NavWidth is the width of the tree of NavPages, in DIPs.
@@ -57,32 +58,45 @@ func NavPages(s *NavState, pages []NavPage) ui.Element {
 			children[p.Parent] = append(children[p.Parent], p.ID)
 		}
 	}
+	if s.expanded == nil {
+		s.expanded = ui.NewSet[string]()
+	}
 	if !s.opened {
 		s.opened = true
 		for id := range children {
-			s.tree.Open.Add(id)
+			s.expanded.Add(id)
 		}
 	}
 	if byID[s.Page] == nil && len(pages) > 0 {
 		s.Page = pages[0].ID
 	}
-	s.row = navRow(s.Page, roots, children, &s.tree.Open)
-	s.tree.List.Selected = &s.row
+	sel := ui.NewSignal(s.Page)
 
 	return ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
 		// With no page in the tree, as a protocol's own page has none,
 		// the page takes the width.
 		if len(roots) > 0 {
-			// TODO(mygo 1.0): ui.Outline is ui.Tree in 1.0: ui.Tree(roots, key, children, func(it T, r ui.TreeRow) { … }); what is open is .Expanded(set), a *ui.Set of keys
-			ui.Outline(&s.tree, roots, func(id string) []string {
+			tree := ui.Tree(roots, func(id string) string { return id }, func(id string) []string {
 				return children[id]
-			}, func(id string) {
+			}, func(id string, _ ui.TreeRow) {
 				ui.Text(byID[id].Title()).Style(style.SingleLine(true))
-			}).Style(style.Width(NavWidth), style.NoShrink(true), style.Padding(6, 4), style.BorderColor(style.Palette.
-				Border), style.BorderWidth(0, 1, 0, 0))
-			if s.row >= 0 && s.row < s.tree.Rows() {
-				s.Page = s.tree.Item(s.row)
-			}
+			}).Expanded(s.expanded).Select(sel).Style(
+				style.Width(NavWidth), style.NoShrink(true), style.Padding(6, 4),
+				style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0),
+			)
+			_ = tree
+			ui.Watch(sel.Get, func(id string, _ string) {
+				if id == "" || id == s.Page {
+					return
+				}
+				if byID[id] == nil {
+					return
+				}
+				s.Page = id
+				if s.Changed != nil {
+					s.Changed()
+				}
+			})
 		}
 		page := byID[s.Page]
 		ui.Column().Key(s.Page).Style(style.Grow(1), style.MinWidth(0)).Children(func() {
@@ -99,28 +113,4 @@ func NavPages(s *NavState, pages []NavPage) ui.Element {
 			})
 		})
 	})
-}
-
-// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
-// navRow is the row of the tree that shows the page of id, as the tree
-// opens the entries in open; -1 when it shows none, as under a closed
-// entry.
-func navRow(id string, roots []string, children map[string][]string, open *ui.Selection[string]) int {
-	row := 0
-	var walk func(ids []string) int
-	walk = func(ids []string) int {
-		for _, x := range ids {
-			if x == id {
-				return row
-			}
-			row++
-			if open.Has(x) {
-				if r := walk(children[x]); r >= 0 {
-					return r
-				}
-			}
-		}
-		return -1
-	}
-	return walk(roots)
 }

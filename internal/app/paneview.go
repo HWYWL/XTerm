@@ -394,16 +394,14 @@ func (a *App) paneNode(s *Session, n *paneNode) {
 	limits := paneLimitsRight
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if n.dir == splitRight {
-		// TODO(mygo 1.0): ui.SplitPercent takes a signal in 1.0, not a pointer: keep n.pct in a *ui.Signal and pass it
-		split = ui.SplitPercent(&n.pct, first, second).Key(n.id)
+		split = splitPanes(&n.pct, false, true, first, second).Key(n.id)
 	} else {
-		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep n.pct in a *ui.Signal and pass it
-		split = ui.SplitVerticalPercent(&n.pct, first, second).Key(n.id)
+		split = splitPanes(&n.pct, true, true, first, second).Key(n.id)
 		limits = paneLimitsDown
 	}
 	// TODO(mygo 1.0): .Fill is an attribute now: put s.Width(s.Fill), s.Height(s.Fill) in the element's Style, given a signal or a function of the state
 	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-	split.SplitReset(50).Fill()
+	split.Reset(50).Fill()
 	clampSplit(split, &n.pct, limits)
 }
 
@@ -760,6 +758,8 @@ func (a *App) paneMenu(m *ui.Menu, s *Session) {
 	}
 	// TODO(mygo 1.0): this handler changes s.panes.refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	m.Item(locales.EqualizePanes()).Disabled(!split).OnClick(func() {
+		defer touch()
+
 		s.panes.equalize()
 		s.panes.refocus = true
 	})

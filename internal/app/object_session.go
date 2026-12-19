@@ -27,8 +27,8 @@ const objectTimeout = 20 * time.Second
 // sooner than that.
 const objectTransferTimeout = 6 * time.Hour
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
 // objectState is the file panel of an object storage session: the folder
 // shown, its entries, what is chosen, and what is under way.
 type objectState struct {
@@ -37,8 +37,8 @@ type objectState struct {
 	entries  []objectstore.Entry
 	loading  bool
 	err      error
-	table    ui.ListState
-	chosen   ui.Selection[string] // keys in cwd
+	table    ListState
+	chosen   Selection[string] // keys in cwd
 	row      int
 	busy     string // what the panel is doing, as "Uploading notes.txt"
 

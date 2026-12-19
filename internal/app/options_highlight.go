@@ -37,6 +37,8 @@ func (a *App) highlightPage() {
 	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 		ui.Text(locales.HighlightCustom()).Style(s.FontWeight(s.Bold), s.Grow(1))
 		ui.Button(locales.HighlightAdd()).OnClick(func() {
+			defer touch()
+
 			a.startHighlightRule("")
 		})
 	})
@@ -69,13 +71,15 @@ func (a *App) highlightCard(i int) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !r.Builtin {
 			ui.Button(locales.Edit()).Style(s.NoShrink(true)).OnClick(func() {
+				defer touch()
+
 				a.startHighlightRule(r.ID)
 			})
 		}
 		on := r.Enabled
 		// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-		ui.Switch(&on).Style(s.NoShrink(true)).Label(highlightName(*r)).Disabled(true)
+		// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: switchToggle(on, "Label")
+		switchToggle(&on).Style(s.NoShrink(true)).Label(highlightName(*r)).Disabled(true)
 	})
 }
 
@@ -87,11 +91,11 @@ func (a *App) highlightEditor() {
 	ui.Column().Style(s.Gap(8), s.Padding(10), s.Radius(8), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
 		ui.Text(a.highlightEditorTitle()).Style(s.FontWeight(s.Bold))
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.Name in a *ui.Signal and pass it
-		ui.TextInput(&d.Name).Label(locales.HighlightName()).Style(s.Width(320))
+		textInput(&d.Name).Label(locales.HighlightName()).Style(s.Width(320))
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.Pattern in a *ui.Signal and pass it
-		ui.TextInput(&d.Pattern).Label(locales.HighlightPattern())
+		textInput(&d.Pattern).Label(locales.HighlightPattern())
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.IgnoreCase in a *ui.Signal and pass it
-		ui.Checkbox(&d.IgnoreCase, locales.HighlightIgnoreCase())
+		checkbox(&d.IgnoreCase, locales.HighlightIgnoreCase())
 		ui.Text(locales.HighlightColor()).Style(s.FontSize(12))
 		ui.Row().Style(s.Gap(6)).Children(func() {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -104,6 +108,8 @@ func (a *App) highlightEditor() {
 				}
 				// TODO(mygo 1.0): this handler changes d.Color, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				sw.OnClick(func() {
+					defer touch()
+
 					d.Color = col
 				})
 			}
@@ -120,6 +126,8 @@ func (a *App) highlightEditor() {
 			}
 			// TODO(mygo 1.0): this handler changes a.hlOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.hlOpen = false
 			})
 			save := ui.PrimaryButton(locales.Save()).Disabled(invalid)

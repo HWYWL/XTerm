@@ -111,7 +111,7 @@ func (a *App) panelTabRow(tabs []bottomTab, tab *int, collapsed bool) {
 		// right column, so that the buttons stay in view; the wheel
 		// scrolls them too (tabsWheel).
 		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
+		scrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
 			TrackScroll(&a.panelTabsScroll).HandleInput(a.tabsWheel).Children(func() {
 			if collapsed {
 				a.collapsedTabs(labels, tab)
@@ -135,7 +135,7 @@ func (a *App) collapsedTabs(labels []string, tab *int) {
 	t := c.Theme()
 	chosen := *tab
 	// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-	tabs := ui.TabsBase(&chosen)
+	tabs := tabsBase(&chosen)
 	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 	tabs.List.Gap(t.Space(1)).Children(func() {
 		for i, label := range labels {
@@ -172,6 +172,8 @@ func (a *App) bottomPanelButton() {
 		icon, label = show, locales.ShowPanel()
 	}
 	widgets.IconButton(icon, label).OnClick(func() {
+		defer touch()
+
 		a.toggleBottomPanel()
 	})
 }
@@ -184,10 +186,14 @@ func (a *App) bottomPanelMenu(m *ui.Menu) {
 		label = locales.ShowPanel()
 	}
 	m.Item(label).OnClick(func() {
+		defer touch()
+
 		a.toggleBottomPanel()
 	})
 	m.Separator()
 	m.Item(a.movePanelLabel()).OnClick(func() {
+		defer touch()
+
 		a.setPanelOnRight(!a.panelOnRight())
 	})
 }

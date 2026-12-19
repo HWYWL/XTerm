@@ -252,16 +252,20 @@ func (a *App) dangerView() {
 				all = locales.DangerAllOn()
 			}
 			ui.Button(all).Style(s.FontSize(11)).Disabled(len(a.danger.rules) == 0).OnClick(func() {
+				defer touch()
+
 				a.switchAllDanger(on == 0)
 			})
 			ui.Button(locales.DangerRestore()).Style(s.FontSize(11)).OnClick(func() {
+				defer touch()
+
 				a.restoreDangerRules()
 			})
 		})
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.danger.draft in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			submitted := ui.TextInput(&a.danger.draft).Placeholder(locales.DangerPattern()).
+			submitted := textInput(&a.danger.draft).Placeholder(locales.DangerPattern()).
 				Style(s.Font("monospace"), s.Grow(1), s.MinWidth(0)).Label(locales.DangerPattern()).Submitted()
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -284,7 +288,7 @@ func (a *App) dangerView() {
 		// The rows are drawn from a copy: one of them may be deleted, or
 		// moved, by the click it takes.
 		rules := append([]config.DangerRule(nil), a.danger.rules...)
-		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		scrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 			for i, r := range rules {
 				a.dangerRuleRow(i, r)
 			}
@@ -317,12 +321,14 @@ func (a *App) dangerRuleRow(i int, r config.DangerRule) {
 			a.dangerLevelPill(i, r)
 			on := !r.Off
 			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
-			ui.Switch(&on).Label(dangerName(r)).Style(s.NoShrink(true))
+			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: switchToggle(on, "Label")
+			switchToggle(&on).Label(dangerName(r)).Style(s.NoShrink(true))
 			if on != !r.Off {
 				a.setDangerOff(i, !on)
 			}
 			widgets.IconButton("trash-2", locales.Delete()).OnClick(func() {
+				defer touch()
+
 				a.removeDangerRule(i)
 			})
 		})
@@ -354,6 +360,8 @@ func (a *App) dangerLevelPill(i int, r config.DangerRule) {
 		ui.Text(label).Style(s.FontSize(10), s.TextColor(color), s.SingleLine(true))
 	})
 	pill.OnClick(func() {
+		defer touch()
+
 		a.toggleDangerLevel(i)
 	})
 }

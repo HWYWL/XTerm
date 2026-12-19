@@ -21,7 +21,7 @@ import (
 // transparent: the app draws their background under them, the theme's
 // color with the background image showing through it (terminalBackdrop).
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // appearance is the state of the terminal's look beyond termFont and
 // termTheme, and of the pages that set it.
 type appearance struct {
@@ -47,7 +47,7 @@ type appearance struct {
 	themes   map[string]*terminal.Theme // the themes the color page showed
 
 	themeQuery    string
-	themeList     ui.ListState
+	themeList     ListState
 	themeScrolled bool // the list scrolled to the theme chosen
 }
 

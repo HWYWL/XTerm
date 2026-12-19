@@ -371,6 +371,8 @@ func (a *App) aiBlock(b mdBlock) {
 					ui.Spacer()
 				}
 				ui.Button(locales.Copy()).Style(style.FontSize(10)).OnClick(func() {
+					defer touch()
+
 					a.copyToClipboard(b.text)
 				})
 			})

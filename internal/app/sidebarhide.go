@@ -36,6 +36,8 @@ func (a *App) sidebarButton() {
 		icon, label = "chevron-right", locales.ShowSidebar()
 	}
 	widgets.IconButton(icon, label).OnClick(func() {
+		defer touch()
+
 		a.toggleSidebar()
 	})
 }
@@ -48,6 +50,8 @@ func (a *App) sidebarMenu(m *ui.Menu) {
 		label = locales.ShowSidebar()
 	}
 	m.Item(label).OnClick(func() {
+		defer touch()
+
 		a.toggleSidebar()
 	})
 }

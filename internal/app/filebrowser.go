@@ -18,9 +18,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
-// TODO(mygo 1.0): ui.OutlineState is gone: ui.Tree and ui.OutlineTable take the items, a key and their children; what is open is .Expanded(set), a *ui.Set of keys
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
+// TODO(mygo 1.0): OutlineState is gone: ui.Tree and ui.OutlineTable take the items, a key and their children; what is open is .Expanded(set), a *ui.Set of keys
 // browserState is the state of a file panel: the folder shown, its
 // entries, what is chosen, the order of the table, and the tree of the
 // folders above and beside it.
@@ -30,8 +30,8 @@ type browserState struct {
 	entries  []remotefs.Entry
 	loading  bool
 	err      error
-	table    ui.ListState
-	chosen   ui.Selection[string] // names in cwd
+	table    ListState
+	chosen   Selection[string] // names in cwd
 	row      int
 
 	// sort is the order the user chose with a click on a column's header,
@@ -48,7 +48,7 @@ type browserState struct {
 	// later one was asked for is dropped, as it may be older than it.
 	seq uint64
 
-	tree     ui.OutlineState[string]
+	tree     OutlineState[string]
 	treeRow  int
 	subdirs  map[string][]string // the directories in each loaded directory
 	treeBusy map[string]bool
@@ -239,7 +239,7 @@ func (a *App) loadSubdirsInto(f *browserState, read browserDir, ctx context.Cont
 func (a *App) folderTree(f *browserState, loadSub func(dir string), row func(ui.Element, string), open func(string)) {
 	f.tree.List.Selected = &f.treeRow
 	// TODO(mygo 1.0): ui.Outline is ui.Tree in 1.0: ui.Tree(roots, key, children, func(it T, r ui.TreeRow) { … }); what is open is .Expanded(set), a *ui.Set of keys
-	tree := ui.Outline(&f.tree, []string{"/"}, func(dir string) []string {
+	tree := outlineView(&f.tree, []string{"/"}, func(dir string) []string {
 		subs, loaded := f.subdirs[dir]
 		if !loaded {
 			if f.tree.Open.Has(dir) {
@@ -291,8 +291,8 @@ func (a *App) browserTable(f *browserState, columns []ui.TableColumn, zone ui.El
 	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
 	over := zone.FileDragOver() && f.cwd != ""
 	zone.Children(func() {
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		t := ui.Table(&f.table, columns, len(entries), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		t := tableView(&f.table, columns, len(entries), func(row, col int) {
 			e := entries[row]
 			a.fileCell(e, col, f.chosen.Has(e.Name))
 		}).Style(style.Grow(1))

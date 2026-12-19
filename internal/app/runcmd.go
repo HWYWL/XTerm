@@ -101,7 +101,7 @@ func (a *App) runCmdView() {
 		a.runCmdHostRow(hosts)
 		ui.Field(locales.RunCmdScript(), func() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep a.runCmd.script in a *ui.Signal and pass it
-			ui.TextArea(&a.runCmd.script).Lines(4, 8).Style(style.Font("monospace"), style.Width(style.Fill))
+			textArea(&a.runCmd.script).Lines(4, 8).Style(style.Font("monospace"), style.Width(style.Fill))
 		})
 		a.runCmdOutput()
 	})
@@ -122,7 +122,7 @@ func (a *App) runCmdHostRow(hosts []*config.Host) {
 		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Select(&chosen, labels).Label(locales.RunCmdHost()).Style(style.Width(320)).Changed() {
+		if selectInput(&chosen, labels).Label(locales.RunCmdHost()).Style(style.Width(320)).Changed() {
 			if i := slices.Index(labels, chosen); i >= 0 {
 				a.runCmd.host = hosts[i].ID
 			}
@@ -134,6 +134,8 @@ func (a *App) runCmdHostRow(hosts []*config.Host) {
 		}
 		ready := !a.runCmd.busy && strings.TrimSpace(a.runCmd.script) != ""
 		ui.PrimaryButton(label).Disabled(!ready).OnClick(func() {
+			defer touch()
+
 			a.runRunCmd()
 		})
 	})
@@ -154,7 +156,7 @@ func (a *App) runCmdOutput() {
 			ui.Text(a.runCmd.err).Style(style.FontSize(11), style.TextColor(theme.Danger), style.SingleLine(true))
 		}
 	})
-	ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+	scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		if a.runCmd.who == "" {
 			widgets.Muted(locales.RunCmdIdle())
 			return

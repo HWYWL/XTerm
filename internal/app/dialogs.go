@@ -15,13 +15,13 @@ func (a *App) dialogs() {
 	a.closeAskView()
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep a.pwOpen in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&a.pwOpen, func() { a.passwordView() })
+	modal(&a.pwOpen, func() { a.passwordView() })
 	a.passwordCancelled()
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s := a.pendingHostKey(); s != nil {
 		open := true
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		ui.Modal(&open, func() { a.hostKeyView(s) })
+		modal(&open, func() { a.hostKeyView(s) })
 		if !open && s.hostKeyQ != nil { // Escape or a click outside
 			s.hostKeyQ.Answer <- false
 			s.hostKeyQ = nil
@@ -45,7 +45,7 @@ func (a *App) dialogs() {
 	if q := a.replace; q != nil {
 		open := true
 		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		ui.Modal(&open, func() { a.replaceView(q) })
+		modal(&open, func() { a.replaceView(q) })
 		if !open {
 			a.replace = nil
 		}
@@ -87,7 +87,7 @@ func (a *App) passwordView() {
 		}
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.pwText in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		submit := ui.TextInput(&a.pwText).Password(true).AutoFocus().Submitted()
+		submit := textInput(&a.pwText).Password(true).AutoFocus().Submitted()
 		ui.Column().Style(style.Gap(4)).Children(func() {
 			a.rememberBox(&a.pwRemember, need.passphrase)
 			widgets.Muted(a.rememberNote(a.pwRemember)).Style(style.FontSize(12))
@@ -95,10 +95,14 @@ func (a *App) passwordView() {
 		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 			// TODO(mygo 1.0): this handler changes a.pwOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.pwOpen = false
 			})
 			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.Connect()).OnClick(func() {
+				defer touch()
+
 				submit = true
 			})
 		})
@@ -129,10 +133,14 @@ func (a *App) hostKeyView(s *Session) {
 		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 			// TODO(mygo 1.0): this handler changes s.hostKeyQ, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Reject()).OnClick(func() {
+				defer touch()
+
 				q.Answer <- false
 				s.hostKeyQ = nil
 			})
 			ui.PrimaryButton(locales.TrustAndConnect()).OnClick(func() {
+				defer touch()
+
 				q.Answer <- true
 				s.hostKeyQ = nil
 			})
@@ -147,9 +155,13 @@ func (a *App) replaceView(q *replaceQuestion) {
 		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 			// TODO(mygo 1.0): this handler changes a.replace, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.replace = nil
 			})
 			ui.PrimaryButton(locales.Replace()).OnClick(func() {
+				defer touch()
+
 				a.replace = nil
 				q.yes()
 			})

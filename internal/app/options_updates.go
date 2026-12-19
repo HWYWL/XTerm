@@ -63,6 +63,8 @@ func (a *App) updatesSection() {
 			widgets.Muted(why).Style(s.FontSize(12))
 			ui.Row().Children(func() {
 				ui.Button(locales.UpdatesReleasesPage()).OnClick(func() {
+					defer touch()
+
 					c.OpenURL(releasesURL)
 				})
 			})
@@ -70,6 +72,8 @@ func (a *App) updatesSection() {
 		}
 		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Button(locales.CheckForUpdates()).OnClick(func() {
+				defer touch()
+
 				a.plat.CheckForUpdates()
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -82,6 +86,8 @@ func (a *App) updatesSection() {
 		// are here, to fetch the new version by hand.
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Button(locales.UpdatesDownload()).OnClick(func() {
+				defer touch()
+
 				c.OpenURL(releasesURL)
 			})
 			widgets.Muted(locales.UpdatesDownloadHint()).Style(s.FontSize(11.5))
@@ -90,7 +96,7 @@ func (a *App) updatesSection() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep auto in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&auto, locales.OptionCheckUpdatesAutomatically()).Changed() {
+		if checkbox(&auto, locales.OptionCheckUpdatesAutomatically()).Changed() {
 			a.plat.SetAutomaticUpdateChecks(auto)
 			a.redraw()
 		}

@@ -97,7 +97,7 @@ func (a *App) procDetailDialogs() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() { a.procDetailDialogView(d, &open) })
+	modal(&open, func() { a.procDetailDialogView(d, &open) })
 	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
 		if a.processes.detail == d {
 			a.closeProcDialog()
@@ -119,10 +119,12 @@ func (a *App) procDetailDialogView(d *procDetailDialog, open *bool) {
 			ui.Spacer()
 			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
+
 				*open = false
 			})
 		})
-		ui.ScrollView().Style(style.MaxHeight(520)).Children(func() {
+		scrollView().Style(style.MaxHeight(520)).Children(func() {
 			ui.Column().Style(style.Padding(14, 16, 16, 16), style.Gap(14)).Children(func() {
 				procDialogSection(locales.ProcDialogSection(), func() {
 					procDialogField(locales.ColPID(), strconv.Itoa(p.PID))
@@ -169,10 +171,14 @@ func (a *App) procDetailDialogView(d *procDetailDialog, open *bool) {
 					ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
 						// TODO(mygo 1.0): this handler changes d.msg, d.fail, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						ui.Button(locales.ProcCopyCommand()).OnClick(func() {
+							defer touch()
+
 							c.WriteClipboard(p.Args)
 							d.msg, d.fail = locales.ProcDialogCopied(), false
 						})
 						ui.Button(locales.ProcDialogLowerPriority()).Disabled(!connected || d.busy).OnClick(func() {
+							defer touch()
+
 							a.reniceProcess(d)
 						})
 						// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)

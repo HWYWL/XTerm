@@ -45,7 +45,7 @@ func (a *App) databaseConsole(s *Session) {
 			ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
 				a.dbQueryTabs(s)
 				// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep st.pct in a *ui.Signal and pass it
-				ui.SplitVerticalPercent(&st.pct, func() {
+				splitPanes(&st.pct, true, true, func() {
 					a.dbEditor(s)
 				}, func() {
 					a.dbResult(s)
@@ -58,9 +58,9 @@ func (a *App) databaseConsole(s *Session) {
 		if st.aiOpen {
 			// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep st.aiPct in a *ui.Signal and pass it
 			// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-			ui.SplitVerticalPercent(&st.aiPct, workspace, func() {
+			splitPanes(&st.aiPct, true, true, workspace, func() {
 				a.dbAIDock(s)
-			}).SplitReset(68).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill))
+			}).Reset(68).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill))
 			return
 		}
 		workspace()
@@ -80,6 +80,8 @@ func (a *App) dbAIDock(s *Session) {
 				ui.Spacer()
 				// TODO(mygo 1.0): this handler changes s.dbState.aiOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				widgets.IconButton("x", locales.Close()).OnClick(func() {
+					defer touch()
+
 					s.dbState.aiOpen = false
 				})
 			})
@@ -103,21 +105,25 @@ func (a *App) databaseSidebarBody(s *Session) {
 		ui.Row().Style(mygostyle.Height(34), mygostyle.Padding(0, 8, 0, 12), mygostyle.Align(mygostyle.Center), mygostyle.Grow(0), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(locales.DatabaseSources()).Style(mygostyle.FontSize(11), mygostyle.FontWeight(mygostyle.Bold), mygostyle.TextColor(theme.TextMuted), mygostyle.Grow(1))
 			widgets.IconButton("plus", locales.DatabaseNewConnection()).OnClick(func() {
+				defer touch()
+
 				a.newDatabaseConnection()
 			})
 			widgets.IconButton("refresh-cw", locales.DatabaseReload()).OnClick(func() {
+				defer touch()
+
 				a.dbReload(s)
 			})
 		})
 		ui.Box().Style(mygostyle.Padding(6, 8, 7, 8)).Children(func() {
 			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.search in a *ui.Signal and pass it
-			ui.SearchField(&st.search).Placeholder(locales.DatabaseSearch()).Style(mygostyle.Width(mygostyle.Fill))
+			searchField(&st.search).Placeholder(locales.DatabaseSearch()).Style(mygostyle.Width(mygostyle.Fill))
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.selectErr != "" {
 			ui.Text(st.selectErr).Style(mygostyle.FontSize(10), mygostyle.TextColor(theme.Danger), mygostyle.Padding(0, 10))
 		}
-		ui.ScrollView().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).Children(func() {
+		scrollView().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).Children(func() {
 			ui.Column().Style(mygostyle.Gap(1), mygostyle.Padding(0, 0, 14, 0)).Children(func() {
 				a.dbTree(s)
 			})
@@ -291,6 +297,8 @@ func (a *App) dbTableNode(s *Session, table string, indent int) {
 		})
 		// TODO(mygo 1.0): this handler changes toggled, st.expanded[table], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ch.OnClick(func() {
+			defer touch()
+
 			toggled = true
 			st.expanded[table] = !open
 			if !open {
@@ -372,6 +380,8 @@ func (a *App) dbConnectionRow(s *Session) {
 		})
 		// TODO(mygo 1.0): this handler changes st.rootOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		caret.OnClick(func() {
+			defer touch()
+
 			st.rootOpen = !st.rootOpen
 		})
 		a.hostIcon(s.Host, 12, theme.Text)
@@ -422,6 +432,8 @@ func (a *App) dbDatabasePicker(s *Session) {
 		current := s.dbCurrentDatabase()
 		for _, name := range st.databases {
 			m.Item(name).Checked(name == current).OnClick(func() {
+				defer touch()
+
 				a.dbUseDatabase(s, name)
 			})
 		}
@@ -583,6 +595,8 @@ func (a *App) dbQueryTabs(s *Session) {
 					})
 					// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					closeBox.OnClick(func() {
+						defer touch()
+
 						closed = true
 						a.dbCloseQuery(s, i)
 					})
@@ -590,17 +604,25 @@ func (a *App) dbQueryTabs(s *Session) {
 				tab.ContextMenu(func(m *ui.Menu) {
 					// TODO(mygo 1.0): this handler changes st.active, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					m.Item(locales.DatabaseRun()).Disabled(q.busy || s.db == nil).OnClick(func() {
+						defer touch()
+
 						st.active = i
 						a.dbRun(s)
 					})
 					m.Separator()
 					m.Item(locales.DatabaseCloseQuery()).OnClick(func() {
+						defer touch()
+
 						a.dbCloseQuery(s, i)
 					})
 					m.Item(locales.CloseOtherTabs()).Disabled(len(st.queries) == 1).OnClick(func() {
+						defer touch()
+
 						a.dbCloseOtherQueries(s, i)
 					})
 					m.Item(locales.CloseAllTabs()).OnClick(func() {
+						defer touch()
+
 						a.dbCloseAllQueries(s)
 					})
 				})
@@ -622,6 +644,8 @@ func (a *App) dbQueryTabs(s *Session) {
 				ui.Icon(icons.Get("plus")).Style(mygostyle.FontSize(13), mygostyle.TextColor(theme.TextMuted))
 			})
 			plus.OnClick(func() {
+				defer touch()
+
 				a.dbAddQuery(s)
 			})
 		})
@@ -678,9 +702,13 @@ func (a *App) dbEditor(s *Session) {
 					label = locales.DatabaseRunSelection()
 				}
 				m.Item(label).Disabled(q.busy).OnClick(func() {
+					defer touch()
+
 					a.dbRun(s)
 				})
 				m.Item(locales.DatabaseFormat()).Disabled(q.busy).OnClick(func() {
+					defer touch()
+
 					q.code.Buffer.Set(formatSQL(q.code.Buffer.String()))
 				})
 			}
@@ -803,7 +831,7 @@ func (a *App) dbTableCard(s *Session, table string) {
 			}
 			height = min(330, 44+float32(lines)*17)
 		}
-		ui.ScrollView().Style(mygostyle.Height(height)).ScrollbarAxes(false, true).Children(func() {
+		scrollView().Style(mygostyle.Height(height)).ScrollbarAxes(false, true).Children(func() {
 			if info == nil || !info.loaded {
 				widgets.Muted(locales.DatabaseLoading()).Style(mygostyle.FontSize(11))
 				return
@@ -1312,14 +1340,20 @@ func (a *App) dbLimitPicker(s *Session, q *dbQuery, compact bool) {
 				item += locales.DatabaseDefault()
 			}
 			m.Item(item).Checked(limit == n).OnClick(func() {
+				defer touch()
+
 				a.dbSetLimit(s, q, n)
 			})
 		}
 		m.Item(locales.DatabaseAllRows()).Checked(limit < 0).OnClick(func() {
+			defer touch()
+
 			a.dbSetLimit(s, q, -1)
 		})
 		// TODO(mygo 1.0): this handler changes q.limitEdit, q.limitErr, q.limitDraft, s.dbState.resultTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.DatabaseCustomRows()).OnClick(func() {
+			defer touch()
+
 			q.limitEdit = true
 			q.limitErr = ""
 			if limit > 0 {
@@ -1332,6 +1366,8 @@ func (a *App) dbLimitPicker(s *Session, q *dbQuery, compact bool) {
 		m.Separator()
 		// TODO(mygo 1.0): this handler changes a.settings.DatabaseRowLimit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.DatabaseSetDefault()).OnClick(func() {
+			defer touch()
+
 			a.settings.DatabaseRowLimit = limit
 			a.saveSettings(a.settings)
 		})
@@ -1358,11 +1394,13 @@ func (a *App) dbLimitEditor(s *Session, q *dbQuery) {
 	ui.Row().Style(mygostyle.Padding(6, 8), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Text(locales.DatabaseRowLimit()).Style(mygostyle.FontSize(11), mygostyle.TextColor(theme.TextMuted))
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep q.limitDraft in a *ui.Signal and pass it
-		input := ui.TextInput(&q.limitDraft).Placeholder("500").Style(mygostyle.Width(90)).AutoFocus()
+		input := textInput(&q.limitDraft).Placeholder("500").Style(mygostyle.Width(90)).AutoFocus()
 		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		apply := input.Submitted()
 		// TODO(mygo 1.0): this handler changes apply, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Button(locales.Ok()).OnClick(func() {
+			defer touch()
+
 			apply = true
 		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
@@ -1420,7 +1458,7 @@ func (a *App) dbResultsView(s *Session, q *dbQuery) {
 	if q.filterOn {
 		ui.Row().Style(mygostyle.Padding(6, 8), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true)).Children(func() {
 			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep q.filter in a *ui.Signal and pass it
-			ui.SearchField(&q.filter).Placeholder(locales.DatabaseFilter()).Style(mygostyle.Width(mygostyle.Fill))
+			searchField(&q.filter).Placeholder(locales.DatabaseFilter()).Style(mygostyle.Width(mygostyle.Fill))
 		})
 	}
 	if len(q.columns) == 0 {
@@ -1484,7 +1522,7 @@ func (a *App) dbGridMeta(s *Session, q *dbQuery) ([]string, int) {
 
 // dbMessagesView shows the message or the error of the last run.
 func (a *App) dbMessages(s *Session, q *dbQuery) {
-	ui.ScrollView().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).Children(func() {
+	scrollView().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).Children(func() {
 		ui.Column().Style(mygostyle.Padding(10, 12), mygostyle.Gap(6)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if q.busy {
@@ -1543,11 +1581,11 @@ func dbEmpty(text string) {
 	})
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // dbDataGrid is a result grid: columns with their names and types, rows
 // that can be chosen, zebra stripes, and a header that stays while the
 // rows scroll.
-func dbDataGrid(cols, types []string, rows [][]string, idx []int, selRow, selAnchor, statusRow, statusCol *int, dragActive *bool, dragRow *int, dragDy *float32, gridWidth *float32, gridTries *int, list *ui.ListState, pk int) {
+func dbDataGrid(cols, types []string, rows [][]string, idx []int, selRow, selAnchor, statusRow, statusCol *int, dragActive *bool, dragRow *int, dragDy *float32, gridWidth *float32, gridTries *int, list *ListState, pk int) {
 	c := ui.Current()
 	widths := dbColumnWidths(cols, types, rows)
 	numbered := selRow != nil
@@ -1569,7 +1607,7 @@ func dbDataGrid(cols, types []string, rows [][]string, idx []int, selRow, selAnc
 		}
 		total = *gridWidth
 	}
-	sc := ui.ScrollView().Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Overflow(mygostyle.Clip), mygostyle.Grow(1), mygostyle.MinHeight(0)).
+	sc := scrollView().Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Overflow(mygostyle.Clip), mygostyle.Grow(1), mygostyle.MinHeight(0)).
 		KeepScrollbars(true).ScrollbarAxes(true, false)
 	if gridWidth != nil {
 		if r := sc.Bounds(); r.W > 0 {
@@ -1636,7 +1674,7 @@ func dbDataGrid(cols, types []string, rows [][]string, idx []int, selRow, selAnc
 					})
 				}
 			})
-			ui.List(list, len(idx), func(i int) {
+			listView(list, len(idx), func(i int) {
 				ri := idx[i]
 				if ri < 0 || ri >= len(rows) {
 					return
@@ -1704,6 +1742,8 @@ func dbDataRow(n int, cols, types, row []string, widths []float32, pk int,
 			})
 			cell.ContextMenu(func(m *ui.Menu) {
 				m.Item(locales.Copy()).OnClick(func() {
+					defer touch()
+
 					c.WriteClipboard(strings.Join(row, "\t"))
 				})
 			})
@@ -1748,6 +1788,8 @@ func dbDataRow(n int, cols, types, row []string, widths []float32, pk int,
 				}
 				// TODO(mygo 1.0): this handler changes picked, *selRow, *selAnchor, *statusRow, *statusCol, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				cell.OnClick(func() {
+					defer touch()
+
 					picked = true
 					*selRow = ri
 					// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
@@ -1808,6 +1850,8 @@ func dbDataRow(n int, cols, types, row []string, widths []float32, pk int,
 			})
 			cell.ContextMenu(func(m *ui.Menu) {
 				m.Item(locales.Copy()).OnClick(func() {
+					defer touch()
+
 					if rowChosen && statusCol != nil && *statusCol < 0 {
 						c.WriteClipboard(strings.Join(row, "\t"))
 					} else {

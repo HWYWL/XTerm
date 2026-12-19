@@ -32,7 +32,7 @@ type adbProc struct {
 	RSS   int64 // bytes, from ps's KiB
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // adbProcsState is a session's processes tab for a device.
 type adbProcsState struct {
 	list    []adbProc
@@ -40,7 +40,7 @@ type adbProcsState struct {
 	loading bool
 	err     string
 	filter  string
-	table   ui.ListState
+	table   ListState
 	sort    ui.SortOrder
 	row     int
 	pid     int // the process chosen, which a refresh keeps
@@ -140,9 +140,11 @@ func (a *App) adbProcessesTab() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.filter in a *ui.Signal and pass it
-			ui.SearchField(&st.filter).Placeholder(locales.ProcFilter()).
+			searchField(&st.filter).Placeholder(locales.ProcFilter()).
 				Label(locales.ProcFilter()).Style(style.Width(300), style.Shrink(1), style.MinWidth(120))
 			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+				defer touch()
+
 				select {
 				case st.wake <- struct{}{}:
 				default:
@@ -170,8 +172,8 @@ func (a *App) adbProcessesTab() {
 		st.table.KeepOffset = true
 		st.table.Key = func(i int) any { return view[i].PID }
 		st.table.Label = func(i int) string { return view[i].Name }
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		t := ui.Table(&st.table, adbProcColumns(), len(view), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		t := tableView(&st.table, adbProcColumns(), len(view), func(row, col int) {
 			p := view[row]
 			switch col {
 			case 0:
@@ -192,14 +194,20 @@ func (a *App) adbProcessesTab() {
 			t.ContextMenu(func(m *ui.Menu) {
 				if p.PID > 1 {
 					m.Item(locales.AdbProcKill()).OnClick(func() {
+						defer touch()
+
 						a.askADBKill(s, p, false)
 					})
 					m.Item(locales.AdbProcKillForce()).OnClick(func() {
+						defer touch()
+
 						a.askADBKill(s, p, true)
 					})
 					m.Separator()
 				}
 				m.Item(locales.AdbProcCopyPID()).OnClick(func() {
+					defer touch()
+
 					c.WriteClipboard(strconv.Itoa(p.PID))
 				})
 			})
@@ -215,9 +223,13 @@ func (a *App) adbProcessesTab() {
 				p, one = view[st.row], true
 			}
 			ui.Button(locales.AdbProcKill()).Disabled(!one || p.PID <= 1).OnClick(func() {
+				defer touch()
+
 				a.askADBKill(s, p, false)
 			})
 			ui.Button(locales.AdbProcKillForce()).Disabled(!one || p.PID <= 1).OnClick(func() {
+				defer touch()
+
 				a.askADBKill(s, p, true)
 			})
 		})
@@ -335,10 +347,14 @@ func (a *App) adbKillAskView(s *Session, st *adbProcsState) {
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					open = false
 				})
 				// TODO(mygo 1.0): this handler changes st.ask, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.PrimaryButton(label).OnClick(func() {
+					defer touch()
+
 					open = false
 					st.ask = nil
 					a.killADBProcess(s, st, ask)

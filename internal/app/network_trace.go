@@ -19,7 +19,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // traceRun is a route traced on the server, in a tab of the Network
 // tab: with NextTrace, or traceroute or tracepath when it is not there.
 type traceRun struct {
@@ -29,7 +29,7 @@ type traceRun struct {
 	gen     int
 	cancel  context.CancelFunc
 
-	table ui.ListState
+	table ListState
 	row   int
 }
 
@@ -207,6 +207,8 @@ func (a *App) traceView(s *Session, t *netTab) {
 				return
 			}
 			m.Item(locales.NetCopyIP()).OnClick(func() {
+				defer touch()
+
 				c.WriteClipboard(hops[row].IP)
 			})
 			m.Separator()
@@ -215,8 +217,8 @@ func (a *App) traceView(s *Session, t *netTab) {
 				a.startTrace(s, hops[row].IP)
 			}
 		}
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		ui.Table(&tr.table, cols, len(hops), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		tableView(&tr.table, cols, len(hops), func(row, col int) {
 			h := hops[row]
 			var text string
 			switch cols[col].ID {
@@ -258,6 +260,8 @@ func nextTraceMissing(r monitor.TraceResult) {
 		ui.Text(monitor.NextTraceInstall).Style(style.Font("monospace"), style.FontSize(12), style.SingleLine(true), style.Padding(2, 6), style.Radius(4), style.Background(theme.Background), style.Shrink(1), style.MinWidth(0)).Selectable()
 
 		widgets.IconButton("copy", locales.Copy()).OnClick(func() {
+			defer touch()
+
 			c.WriteClipboard(monitor.NextTraceInstall)
 		})
 	})
@@ -324,18 +328,20 @@ func (a *App) traceDialogs() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	modal(&open, func() {
 		ui.Column().Style(style.Width(380), style.Gap(12)).Children(func() {
 			ui.Text(locales.TraceRouteTo()).Style(style.FontSize(16), style.FontWeight(style.Bold))
 			go1 := false
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.target in a *ui.Signal and pass it
-			f := ui.TextInput(&d.target).Placeholder(locales.TracePlaceholder()).Label(locales.TracePlaceholder()).AutoFocus()
+			f := textInput(&d.target).Placeholder(locales.TracePlaceholder()).Label(locales.TracePlaceholder()).AutoFocus()
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if f.Changed() {
 				d.bad = false
 			}
 			// TODO(mygo 1.0): this handler changes go1, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			f.OnSubmit(func() {
+				defer touch()
+
 				go1 = true
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -345,9 +351,13 @@ func (a *App) traceDialogs() {
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					open = false
 				})
 				ui.PrimaryButton(locales.TraceRoute()).OnClick(func() {
+					defer touch()
+
 					go1 = true
 				})
 			})

@@ -94,12 +94,12 @@ func (t *transferJob) name() string {
 
 func (t *transferJob) finished() bool { return t.state >= transferDone }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 type transferQueue struct {
 	jobs    []*transferJob
 	running int
 	nextID  int64
-	list    ui.ListState
+	list    ListState
 
 	popover downloadsPopover // the file panel's Downloads popover (downloads.go)
 	shown   taskbarState     // what the app's icon shows of them
@@ -452,13 +452,15 @@ func (a *App) transferPanel() {
 		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Spacer()
 			ui.Button(locales.ClearFinished()).Disabled(len(q.jobs) == a.transfers.active()).OnClick(func() {
+				defer touch()
+
 				a.clearFinished()
 			})
 		})
 		jobs := q.jobs
 		q.list.Key = func(i int) any { return jobs[i].id }
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		ui.List(&q.list, len(jobs), func(i int) {
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		listView(&q.list, len(jobs), func(i int) {
 			a.transferRow(jobs[i])
 		}).Style(style.Grow(1)).Children(func() {
 			if len(jobs) == 0 {
@@ -522,6 +524,8 @@ func (a *App) transferRow(t *transferJob) {
 		switch {
 		case !t.finished():
 			widgets.IconButton("x", locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.cancelTransfer(t)
 			})
 		case t.state == transferFailed || t.state == transferCanceled:
@@ -536,9 +540,13 @@ func (a *App) transferRow(t *transferJob) {
 			}
 		case t.state == transferDone && t.local != "":
 			widgets.IconButton("external-link", locales.OpenFile()).OnClick(func() {
+				defer touch()
+
 				a.openDownload(t)
 			})
 			widgets.IconButton("folder", locales.ShowInFolder()).OnClick(func() {
+				defer touch()
+
 				a.plat.ShowInFolder(t.local)
 			})
 		}

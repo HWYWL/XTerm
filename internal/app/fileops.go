@@ -308,7 +308,7 @@ func (a *App) fileDialogView(d *fileDialog) {
 		} else {
 			before := d.name
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
-			in := ui.TextInput(&d.name).Label(locales.FolderName()).AutoFocus()
+			in := textInput(&d.name).Label(locales.FolderName()).AutoFocus()
 			if d.selectStem {
 				d.selectStem = false
 				in.SetTextSelection(0, stemLength(d.name, d.isDir))
@@ -334,6 +334,8 @@ func (a *App) fileDialogView(d *fileDialog) {
 			}
 			ui.Spacer()
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.closeFileDialog(d)
 			})
 			ok := locales.Ok()
@@ -342,6 +344,8 @@ func (a *App) fileDialogView(d *fileDialog) {
 			}
 			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(ok).Disabled(d.busy || empty).OnClick(func() {
+				defer touch()
+
 				submit = true
 			})
 		})
@@ -357,6 +361,8 @@ func (a *App) treeMenu(m *ui.Menu, s *Session, dir string) {
 	c := ui.Current()
 	f := &s.files
 	m.Item(locales.OpenFolder()).OnClick(func() {
+		defer touch()
+
 		a.openDir(s, dir)
 	})
 	m.Separator()
@@ -367,22 +373,32 @@ func (a *App) treeMenu(m *ui.Menu, s *Session, dir string) {
 	}
 	m.Separator()
 	m.Item(locales.NewFolder()).OnClick(func() {
+		defer touch()
+
 		a.askNew(s, dir, opMkdir)
 	})
 	m.Item(locales.NewFile()).OnClick(func() {
+		defer touch()
+
 		a.askNew(s, dir, opCreate)
 	})
 	if dir != "/" {
 		m.Separator()
 		m.Item(locales.Rename()).OnClick(func() {
+			defer touch()
+
 			a.askRename(s, dir, true)
 		})
 		m.Item(locales.Delete()).OnClick(func() {
+			defer touch()
+
 			a.askDelete(s, path.Dir(dir), []string{path.Base(dir)}, true)
 		})
 	}
 	m.Separator()
 	m.Item(locales.Refresh()).OnClick(func() {
+		defer touch()
+
 		if dir == f.cwd {
 			a.openDir(s, dir)
 		} else {
@@ -390,6 +406,8 @@ func (a *App) treeMenu(m *ui.Menu, s *Session, dir string) {
 		}
 	})
 	m.Item(locales.CopyPath()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(dir)
 	})
 }

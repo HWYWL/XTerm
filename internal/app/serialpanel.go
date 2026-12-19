@@ -140,7 +140,7 @@ func (a *App) serialPanel(s *Session) {
 				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Checkbox(&on, locales.SerialScan()).Style(style.FontSize(11)).Changed() {
+				if checkbox(&on, locales.SerialScan()).Style(style.FontSize(11)).Changed() {
 					m.scan.Store(on)
 				}
 			})
@@ -179,6 +179,8 @@ func serialPair(left, right func()) {
 func (a *App) serialPinToggle(m *serialMeter, label string, on bool, set func(bool) error) {
 	ui.Button(label+" "+serialOnOff(on)).Style(style.FontSize(10), style.NoShrink(true)).
 		Tooltip(locales.SerialPinHint()).OnClick(func() {
+		defer touch()
+
 		if err := set(!on); err != nil {
 			a.notify(describeError(err))
 		}

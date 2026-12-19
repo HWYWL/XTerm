@@ -85,7 +85,7 @@ func (a *App) findBar(p *pane, view ui.Element) {
 			bar = ui.FindBar(&f.open, &f.query, total, &f.match)
 			ui.Row().Style(style.Padding(0, 8, 5, 8)).Children(func() {
 				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep f.regex in a *ui.Signal and pass it
-				ui.Checkbox(&f.regex, locales.FindRegex()).Style(style.FontSize(11))
+				checkbox(&f.regex, locales.FindRegex()).Style(style.FontSize(11))
 			})
 		})
 	})

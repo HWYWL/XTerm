@@ -50,6 +50,8 @@ func (a *App) objectStatusHeader(s *Session, m objectSnapshot) {
 		ui.Text(where).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(where)
 		ui.Spacer()
 		widgets.IconButton("copy", locales.CopyPath()).OnClick(func() {
+			defer touch()
+
 			c.WriteClipboard(where)
 		})
 		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })

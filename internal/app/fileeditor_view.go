@@ -103,7 +103,7 @@ func (a *App) editorTabStrip() {
 	fe := &a.fe
 	ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep fe.sel in a *ui.Signal and pass it
-		tabs := ui.TabsBase(&fe.sel)
+		tabs := tabsBase(&fe.sel)
 		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
@@ -166,6 +166,8 @@ func (a *App) tabCloseButton(t *editTab, show bool) {
 		}
 	})
 	b.OnClick(func() {
+		defer touch()
+
 		a.requestCloseTab(t)
 	})
 }
@@ -207,6 +209,8 @@ func (a *App) editorToolbar(t *editTab) {
 		}
 		// TODO(mygo 1.0): this handler changes a.fe.wrap, a.fe.refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		wrap.OnClick(func() {
+			defer touch()
+
 			a.fe.wrap, a.fe.refocus = !a.fe.wrap, true
 		})
 		button("refresh-cw", locales.EditorReloadFromServer(), ready && !t.saving && a.sftpFor(t) != nil, func() {
@@ -244,11 +248,15 @@ func (a *App) editorBanners(t *editTab) {
 		banner(colors.warningBanner, theme.Warning, "triangle-alert", locales.EditorNotUTF8(), func() {
 			// TODO(mygo 1.0): this handler changes a.fe.refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.EditorReopenAs(string(encGB18030))).OnClick(func() {
+				defer touch()
+
 				a.setEncoding(t, encGB18030)
 				a.fe.refocus = true
 			})
 			// TODO(mygo 1.0): this handler changes t.notUTF8, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			widgets.IconButton("x", locales.Close()).OnClick(func() {
+				defer touch()
+
 				t.notUTF8, a.fe.refocus = false, true
 			})
 		})
@@ -277,10 +285,14 @@ func (a *App) editorNotice(t *editTab) {
 			widgets.Muted(locales.EditorTooLargeBody(formatSize(maxEditSize)))
 			ui.Row().Style(style.Gap(8)).Children(func() {
 				ui.Button(locales.ScCloseTab()).OnClick(func() {
+					defer touch()
+
 					a.closeTab(t)
 				})
 				a.openWithAppButton(t, false)
 				ui.PrimaryButton(locales.EditorOpenAnyway()).OnClick(func() {
+					defer touch()
+
 					a.loadTab(t, true)
 				})
 			})
@@ -290,6 +302,8 @@ func (a *App) editorNotice(t *editTab) {
 			widgets.Muted(locales.EditorBinaryBody())
 			ui.Row().Style(style.Gap(8)).Children(func() {
 				ui.Button(locales.ScCloseTab()).OnClick(func() {
+					defer touch()
+
 					a.closeTab(t)
 				})
 				a.openWithAppButton(t, true)
@@ -299,9 +313,13 @@ func (a *App) editorNotice(t *editTab) {
 			ui.Text(locales.EditorCannotOpen(t.name(), fileErrText(t.err, t.host))).Style(style.FontSize(15), style.TextAlign(style.Center))
 			ui.Row().Style(style.Gap(8)).Children(func() {
 				ui.Button(locales.ScCloseTab()).OnClick(func() {
+					defer touch()
+
 					a.closeTab(t)
 				})
 				ui.PrimaryButton(locales.Retry()).OnClick(func() {
+					defer touch()
+
 					a.loadTab(t, false)
 				})
 			})
@@ -403,6 +421,8 @@ func (a *App) editorStatusBar(t *editTab) {
 			for _, e := range textEncodings {
 				// TODO(mygo 1.0): this handler changes a.fe.refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				m.Item(string(e)).Checked(t.enc == e).OnClick(func() {
+					defer touch()
+
 					a.setEncoding(t, e)
 					a.fe.refocus = true
 				})
@@ -416,6 +436,8 @@ func (a *App) editorStatusBar(t *editTab) {
 			for _, e := range []string{"\n", "\r\n"} {
 				label := strings.NewReplacer("\r", "CR", "\n", "LF").Replace(e)
 				m.Item(label).Checked(t.code.Buffer.LineEnding() == e).OnClick(func() {
+					defer touch()
+
 					t.code.Buffer.SetLineEnding(e)
 					a.fe.refocus = true
 				})
@@ -442,7 +464,7 @@ func (a *App) editorQuestions() {
 		}
 		// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 		// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-		switch ui.AlertDialog(&open, locales.EditorUnsavedTitle(t.name()), body, buttons...) {
+		switch alertDialog(&open, locales.EditorUnsavedTitle(t.name()), body, buttons...) {
 		case 0:
 			a.closeTab(t)
 		case 2:
@@ -470,7 +492,7 @@ func (a *App) editorQuestions() {
 		open := true
 		// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 		// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
-		switch ui.AlertDialog(&open, locales.EditorUnsavedFiles(len(names)), strings.Join(names, "\n")+"\n\n"+locales.EditorUnsavedBody(),
+		switch alertDialog(&open, locales.EditorUnsavedFiles(len(names)), strings.Join(names, "\n")+"\n\n"+locales.EditorUnsavedBody(),
 			locales.DontSave(), locales.Cancel(), locales.SaveAll()) {
 		case 0:
 			fe.discard = true
@@ -495,7 +517,7 @@ func (a *App) editorQuestions() {
 	// TODO(mygo 1.0): ui.AlertDialog takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.AlertDialog returns nothing in 1.0: each button is a ui.AlertButton{Label, Destructive, OnClick} that runs what it does; Escape closes the alert, running none
 	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	switch ui.AlertDialog(&open, title, locales.EditorConflictBody(), locales.Cancel(), locales.EditorReload(), locales.Overwrite()) {
+	switch alertDialog(&open, title, locales.EditorConflictBody(), locales.Cancel(), locales.EditorReload(), locales.Overwrite()) {
 	case 1:
 		a.reloadTab(t)
 	case 2:

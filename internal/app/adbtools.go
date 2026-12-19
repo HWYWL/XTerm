@@ -83,6 +83,8 @@ func (a *App) adbToolsRow() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text(locales.AdbToolsFailed(st.err)).Style(style.FontSize(11), style.TextColor(theme.Danger), style.Grow(1), style.MinWidth(0))
 			ui.Button(locales.AdbToolsRetry()).Style(style.NoShrink(true)).OnClick(func() {
+				defer touch()
+
 				a.installADBTools()
 			})
 		})
@@ -94,6 +96,8 @@ func (a *App) adbToolsRow() {
 		ui.Row().Children(func() {
 			ui.Button(locales.AdbToolsDownload()).
 				Tooltip(locales.AdbToolsHint()).OnClick(func() {
+				defer touch()
+
 				a.installADBTools()
 			})
 		})

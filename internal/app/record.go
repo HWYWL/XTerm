@@ -169,12 +169,16 @@ func (a *App) recordMenu(m *ui.Menu, s *Session) {
 	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if a.recording(s) {
 		m.Item(locales.RecordStop()).OnClick(func() {
+			defer touch()
+
 			a.stopRecording(s, locales.RecordStoppedByUser())
 		})
 	} else if m.Item(locales.RecordStart()).Chosen() {
 		a.startRecording(s)
 	}
 	m.Item(locales.RecordFiles()).OnClick(func() {
+		defer touch()
+
 		a.openRecFiles()
 	})
 }
@@ -224,7 +228,7 @@ func (a *App) recFilesDialog() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() { a.recFilesView() })
+	modal(&open, func() { a.recFilesView() })
 	if !open {
 		f.open = false
 	}
@@ -239,13 +243,17 @@ func (a *App) recFilesView() {
 			widgets.Muted(fmt.Sprintf("%d", len(f.items))).Style(style.NoShrink(true))
 			ui.Spacer()
 			ui.Button(locales.OpenFolder()).OnClick(func() {
+				defer touch()
+
 				openPath(record.Dir(config.Dir()))
 			})
 			ui.Button(locales.Refresh()).OnClick(func() {
+				defer touch()
+
 				a.scanRecFiles()
 			})
 		})
-		ui.ScrollView().Style(style.Grow(1)).Children(func() {
+		scrollView().Style(style.Grow(1)).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(10, 16, 16, 16), style.Gap(6)).Children(func() {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if f.err != nil {
@@ -264,10 +272,14 @@ func (a *App) recFilesView() {
 								Style(style.FontSize(11.5), style.SingleLine(true))
 						})
 						ui.Button(locales.OpenFolder()).OnClick(func() {
+							defer touch()
+
 							openPath(file.path)
 						})
 						// TODO(mygo 1.0): this handler changes f.msg, a.assetRecs.days, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						ui.Button(locales.Delete()).OnClick(func() {
+							defer touch()
+
 							if err := os.Remove(file.path); err != nil {
 								f.msg = describeError(err)
 							} else {
@@ -293,7 +305,7 @@ func (a *App) recordPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&on, locales.RecordAuto()).Changed() {
+		if checkbox(&on, locales.RecordAuto()).Changed() {
 			a.changeSettings(func() { a.settings.RecordAuto = on })
 		}
 		widgets.Muted(locales.RecordAutoNote()).Style(style.FontSize(12), style.PaddingStart(18))
@@ -302,6 +314,8 @@ func (a *App) recordPage() {
 		ui.Text(locales.RecordFolder()).Style(style.FontWeight(style.Bold))
 		widgets.Muted(record.Dir(config.Dir())).Style(style.FontSize(12)).Selectable()
 		ui.Button(locales.OpenFolder()).OnClick(func() {
+			defer touch()
+
 			openPath(record.Dir(config.Dir()))
 		})
 		widgets.Muted(locales.RecordFolderNote()).Style(style.FontSize(12))

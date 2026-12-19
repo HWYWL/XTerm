@@ -13,12 +13,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // tunnelState is a session's tunnels, as the "Tunnels" tab shows them:
 // those of its host when it last connected.
 type tunnelState struct {
 	runs  []*tunnelRun
-	table ui.ListState
+	table ListState
 }
 
 // tunnelRun is one of a session's tunnels. The tunnel itself counts its
@@ -176,14 +176,16 @@ func (a *App) tunnelPanel() {
 				ui.Spacer()
 			}
 			ui.Button(locales.TunnelsConfigure()).OnClick(func() {
+				defer touch()
+
 				a.editTunnels(s.Host)
 			})
 		})
 		runs := ts.runs
 		ts.table.Key = func(i int) any { return runs[i] }
 		ts.table.Label = func(i int) string { return tunnelKindLabel(runs[i].spec.Kind) + " " + runs[i].spec.ListenAddr() }
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		ui.Table(&ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		tableView(&ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
 			a.tunnelCell(s, runs[row], col, connected)
 		}).Style(style.Grow(1))
 	})
@@ -245,6 +247,8 @@ func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected bool) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if run.fwd != nil || run.starting {
 			ui.Button(locales.TunnelStop()).OnClick(func() {
+				defer touch()
+
 				run.stop()
 			})
 		} else if ui.Button(locales.TunnelStart()).Disabled(!connected).Clicked() && connected {

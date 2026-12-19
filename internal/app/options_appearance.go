@@ -17,11 +17,11 @@ func (a *App) appearanceRow() {
 		chosen := a.settings.Appearance.Normal()
 		ui.RadioGroup(func() {
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, config.AppearanceSystem, locales.AppearanceSystem())
+			radio(&chosen, config.AppearanceSystem, locales.AppearanceSystem())
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, config.AppearanceLight, locales.AppearanceLight())
+			radio(&chosen, config.AppearanceLight, locales.AppearanceLight())
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			ui.Radio(&chosen, config.AppearanceDark, locales.AppearanceDark())
+			radio(&chosen, config.AppearanceDark, locales.AppearanceDark())
 		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.OptionsAppearance())
 		widgets.Muted(locales.AppearanceNote()).Style(s.FontSize(12))
 		if chosen != a.settings.Appearance.Normal() {

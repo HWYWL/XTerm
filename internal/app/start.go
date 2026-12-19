@@ -26,12 +26,12 @@ import (
 // last one is closed, the terminal area shows the page too, and
 // connecting there opens a tab.
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // startState is what a start page keeps: its search and the row chosen.
 type startState struct {
 	query string
 	row   int // in the rows listed, a host's, -1 for none
-	list  ui.ListState
+	list  ListState
 }
 
 // recentLimit is how many hosts the start page lists as recent; those
@@ -190,6 +190,8 @@ func (a *App) startEmpty(tab *Session) {
 		widgets.Muted(locales.NoHostsBody()).Style(style.TextAlign(style.Center), style.MaxWidth(480))
 		ui.Column().Style(style.Gap(8), style.Width(200)).Children(func() {
 			ui.PrimaryButton(locales.NewConnection()).AutoFocus().OnClick(func() {
+				defer touch()
+
 				a.startNewConnection()
 			})
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
@@ -198,6 +200,8 @@ func (a *App) startEmpty(tab *Session) {
 				a.showManager(false)
 			}
 			localButton().OnClick(func() {
+				defer touch()
+
 				a.openLocal(tab)
 			})
 		})
@@ -233,7 +237,7 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 		ui.Text(locales.QuickConnect()).Style(style.FontSize(16), style.FontWeight(style.Bold), style.Grow(1))
 		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.query in a *ui.Signal and pass it
-		search := ui.SearchField(&st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Style(style.Width(300)).AutoFocus()
+		search := searchField(&st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Style(style.Width(300)).AutoFocus()
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if search.Changed() {
 			rows = quickRows(quickHosts(a.hosts, st.query))
@@ -258,6 +262,8 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 		}
 		// TODO(mygo 1.0): this handler changes connect, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		search.OnSubmit(func() {
+			defer touch()
+
 			connect = rows[hostAt[max(slices.Index(hostAt, st.row), 0)]].host
 		})
 	})
@@ -280,8 +286,8 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			return rows[i].host.Title()
 		}
 		st.list.Header = func(i int) bool { return rows[i].host == nil }
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		list := ui.List(&st.list, len(rows), func(i int) {
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		list := listView(&st.list, len(rows), func(i int) {
 			h := rows[i].host
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if h == nil {
@@ -294,6 +300,8 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			}
 			row := ui.Row().Style(style.Gap(12), style.Padding(7, 12), style.Cursor(style.CursorPointer), style.Align(style.Center))
 			row.OnClick(func() {
+				defer touch()
+
 				connect = h
 			})
 			row.Children(func() {
@@ -321,6 +329,8 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 	})
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Button(locales.ClearRecents()).Disabled(len(a.hosts.Recent(1)) == 0).OnClick(func() {
+			defer touch()
+
 			a.clearRecents()
 		})
 		widgets.Muted(locales.WelcomeHint(a.shortcutLabel(scManager))).Style(style.FontSize(12), style.Grow(1), style.TextAlign(style.End))

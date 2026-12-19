@@ -205,7 +205,7 @@ func (a *App) withCmdEditor(tab ui.Element, s *Session, live bool, commands func
 		}
 		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep b.pct in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := ui.SplitVerticalPercent(&b.pct, top, pane).SplitReset(defaultCmdEditorPct).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
+		split := splitPanes(&b.pct, true, true, top, pane).Reset(defaultCmdEditorPct).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
 		a.splitMoved(split, &b.pct, cmdEditorStackLimits)
 		return
 	}
@@ -229,10 +229,14 @@ func (a *App) cmdEditorPane(s *Session, live bool) {
 			ui.Text(locales.CmdEditor()).Style(style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 			ui.Spacer()
 			ui.Button(locales.CmdEditorSaveAs()).Style(style.NoShrink(true)).Disabled(buf.Len() == 0).OnClick(func() {
+				defer touch()
+
 				a.cmdSaveAsCommand()
 			})
 			// TODO(mygo 1.0): this handler changes b.focus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.CmdEditorClear()).Style(style.NoShrink(true)).Disabled(buf.Len() == 0).OnClick(func() {
+				defer touch()
+
 				buf.Set("") // undone with Cmd+Z
 				b.focus = true
 			})
@@ -289,11 +293,15 @@ func (a *App) cmdEditorOptions() {
 		st := &a.settings
 		// TODO(mygo 1.0): this handler changes st.CommandEditorNoEnter, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.QuickEnter()).Checked(!st.CommandEditorNoEnter).OnClick(func() {
+			defer touch()
+
 			st.CommandEditorNoEnter = !st.CommandEditorNoEnter
 			a.saveSettings(*st)
 		})
 		// TODO(mygo 1.0): this handler changes st.CommandEditorClear, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.CmdEditorClearAfter()).Checked(st.CommandEditorClear).OnClick(func() {
+			defer touch()
+
 			st.CommandEditorClear = !st.CommandEditorClear
 			a.saveSettings(*st)
 		})

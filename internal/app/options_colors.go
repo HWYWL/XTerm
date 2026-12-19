@@ -38,7 +38,7 @@ func (a *App) colorsPage() {
 	st := &a.look
 	current := a.currentTheme()
 	// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.themeQuery in a *ui.Signal and pass it
-	ui.SearchField(&st.themeQuery).Placeholder(locales.SearchThemes()).Label(locales.SearchThemes()).Style(s.Width(280))
+	searchField(&st.themeQuery).Placeholder(locales.SearchThemes()).Label(locales.SearchThemes()).Style(s.Width(280))
 	names := matchingThemes(st.themeQuery)
 	row := slices.Index(names, current)
 	if !st.themeScrolled && row >= 0 {
@@ -49,8 +49,8 @@ func (a *App) colorsPage() {
 	st.themeList.Key = func(i int) any { return names[i] }
 	st.themeList.Label = func(i int) string { return names[i] }
 	ui.Column().Style(s.Height(184), s.BorderWidth(1), s.BorderColor(theme.Border), s.Radius(6), s.Overflow(s.Clip)).Children(func() {
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		ui.List(&st.themeList, len(names), func(i int) {
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		listView(&st.themeList, len(names), func(i int) {
 			a.themeRow(names[i], i == row)
 		}).Style(s.Grow(1), s.Padding(4)).Label(locales.OptionsColorScheme()).Children(func() {
 			if len(names) == 0 {

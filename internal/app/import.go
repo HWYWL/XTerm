@@ -50,7 +50,7 @@ var importSpec = WindowSpec{
 	Modal:  true,
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // importState is the import window's, while it is open.
 type importState struct {
 	source   importSource // the source chosen
@@ -60,7 +60,7 @@ type importState struct {
 	err      error        // reading it failed
 	src      *importer.Source
 	rows     []importRow
-	list     ui.ListState
+	list     ListState
 	row      int
 	reads    int // the readings started, so that an older one's result is dropped
 
@@ -283,12 +283,16 @@ func (a *App) importView() {
 					ui.Text(a.importError(st)).Style(style.TextColor(theme.Danger), style.TextAlign(style.Center), style.MaxWidth(520))
 					if st.path == "" { // the chooser failed: the top row has no button
 						ui.PrimaryButton(st.chooseLabel()).OnClick(func() {
+							defer touch()
+
 							a.readImport(st, true, true)
 						})
 					}
 				case st.notFound:
 					ui.Text(st.source.notFound()).Style(style.TextAlign(style.Center), style.MaxWidth(520))
 					ui.PrimaryButton(st.chooseLabel()).OnClick(func() {
+						defer touch()
+
 						a.readImport(st, true, true)
 					})
 				}
@@ -298,9 +302,13 @@ func (a *App) importView() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.src != nil {
 				ui.Button(locales.SelectAll()).OnClick(func() {
+					defer touch()
+
 					st.checkAll(statuses, true)
 				})
 				ui.Button(locales.SelectNone()).OnClick(func() {
+					defer touch()
+
 					st.checkAll(statuses, false)
 				})
 				widgets.Muted(locales.ImportChosen(chosen, len(st.rows))).Style(style.SingleLine(true), style.MinWidth(0))
@@ -310,9 +318,13 @@ func (a *App) importView() {
 			}
 			ui.Spacer()
 			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.closeWindow(WindowImport)
 			})
 			ui.PrimaryButton(locales.ImportCount(chosen)).Disabled(chosen == 0 || st.busy).OnClick(func() {
+				defer touch()
+
 				a.importChosen(st, statuses)
 			})
 		})
@@ -332,7 +344,7 @@ func (a *App) importSourceRow(st *importState) {
 		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Select(&chosen, names).Label(locales.ImportFrom()).Style(style.Width(200)).Changed() {
+		if selectInput(&chosen, names).Label(locales.ImportFrom()).Style(style.Width(200)).Changed() {
 			if i := slices.Index(names, chosen); i >= 0 {
 				a.chooseImportSource(st, a.importSources[i])
 			}
@@ -358,6 +370,8 @@ func (a *App) importSourceRow(st *importState) {
 			ui.Spinner()
 		}
 		ui.Button(st.chooseLabel()).Disabled(st.busy).OnClick(func() {
+			defer touch()
+
 			a.readImport(st, true, true)
 		})
 	})
@@ -409,8 +423,8 @@ func (a *App) importTable(st *importState, statuses []importStatus) {
 	st.list.Selected = &st.row
 	st.list.Label = func(row int) string { return st.rows[row].e.Host.Title() }
 	cols := importColumns(slices.ContainsFunc(st.rows, func(r importRow) bool { return r.e.Password != "" }))
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	table := ui.Table(&st.list, cols, len(st.rows), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	table := tableView(&st.list, cols, len(st.rows), func(row, col int) {
 		r, s := &st.rows[row], statuses[row]
 		h := r.e.Host
 		color := theme.Text
@@ -429,7 +443,7 @@ func (a *App) importTable(st *importState, statuses []importStatus) {
 			checked := r.checked && !s.skipped()
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep checked in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if ui.Checkbox(&checked, "").Label(h.Title()).Disabled(s.skipped()).Changed() {
+			if checkbox(&checked, "").Label(h.Title()).Disabled(s.skipped()).Changed() {
 				r.checked = checked
 			}
 		case "name":
@@ -514,7 +528,7 @@ func (a *App) importProblems(st *importState) {
 			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
 			widgets.Muted(locales.ImportProblems(failed, skipped)).Style(style.SingleLine(true), style.MinWidth(0))
 		})
-		ui.ScrollView().Style(style.MaxHeight(78)).Children(func() {
+		scrollView().Style(style.MaxHeight(78)).Children(func() {
 			ui.Column().Style(style.Gap(2), style.Padding(0, 0, 0, 19)).Children(func() {
 				for _, p := range st.src.Problems {
 					widgets.Muted(locales.ProblemLine(p.File, importProblemText(p, st.source.name()))).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0)).Tooltip(p.Detail)
@@ -528,6 +542,8 @@ func (a *App) importProblems(st *importState) {
 // and where it was saved, or why not.
 func (a *App) importTemplateButton(st *importState) {
 	ui.Button(locales.SaveTemplate()).Disabled(st.saving).OnClick(func() {
+		defer touch()
+
 		a.saveImportTemplate(st)
 	})
 	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

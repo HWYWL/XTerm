@@ -37,7 +37,7 @@ func (a *App) redisSectionsDialogs() {
 	open := true
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() { a.redisSectionsView(d, &open) })
+	modal(&open, func() { a.redisSectionsView(d, &open) })
 	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
 		if a.redisSectionsDlg == d {
 			a.redisSectionsDlg = nil
@@ -55,6 +55,8 @@ func (a *App) redisSectionsView(d *redisSectionsDialog, open *bool) {
 			widgets.Muted(locales.ReadingServerInfo())
 			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
+
 				*open = false
 			})
 		})
@@ -75,10 +77,12 @@ func (a *App) redisSectionsView(d *redisSectionsDialog, open *bool) {
 			widgets.Muted(addr).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			ui.Spacer()
 			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
+
 				*open = false
 			})
 		})
-		ui.ScrollView().Style(style.MaxHeight(560)).Children(func() {
+		scrollView().Style(style.MaxHeight(560)).Children(func() {
 			ui.Column().Style(style.Padding(14, 16, 16, 16), style.Gap(12)).Children(func() {
 				a.redisSectionPills(d, in)
 				ui.Column().Style(style.Width(style.Fill)).Children(func() {
@@ -139,6 +143,8 @@ func (a *App) redisSectionPills(d *redisSectionsDialog, in redis.Info) {
 			})
 			// TODO(mygo 1.0): this handler changes d.section, a.redisSection, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			pill.OnClick(func() {
+				defer touch()
+
 				d.section, a.redisSection = sec.Name, sec.Name
 			})
 		}

@@ -271,6 +271,8 @@ func (a *App) followButton(s *Session) {
 	on := !a.settings.NoFollowTerminalDir
 	b := widgets.ToggleIconButton("folder-sync", locales.FollowTerminalDir(), on)
 	b.OnClick(func() {
+		defer touch()
+
 		a.changeSettings(func() { a.settings.NoFollowTerminalDir = on })
 		if !on { // turned on: go where the shell is now
 			a.followShellDir(s)

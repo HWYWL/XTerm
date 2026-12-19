@@ -21,7 +21,7 @@ func (a *App) commandBarPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep show in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&show, locales.OptionShowCommandBar()).Changed() {
+		if checkbox(&show, locales.OptionShowCommandBar()).Changed() {
 			a.changeSettings(func() { a.settings.NoCommandBar = !show })
 		}
 		widgets.Muted(locales.OptionShowCommandBarNote()).Style(style.FontSize(12), style.PaddingStart(18))
@@ -53,7 +53,7 @@ func (a *App) commandBarPage() {
 			checked := !*sw.off
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep checked in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if ui.Checkbox(&checked, sw.label).Disabled(!on).Changed() {
+			if checkbox(&checked, sw.label).Disabled(!on).Changed() {
 				a.changeSettings(func() { *sw.off = !checked })
 			}
 			widgets.Muted(sw.note).Style(style.FontSize(12), style.PaddingStart(18))
@@ -66,12 +66,14 @@ func (a *App) commandBarPage() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep server in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Checkbox(&server, locales.OptionServerHistory()).Disabled(!on || a.settings.NoCommandBarHistory).Changed() {
+		if checkbox(&server, locales.OptionServerHistory()).Disabled(!on || a.settings.NoCommandBarHistory).Changed() {
 			a.changeSettings(func() { a.settings.NoServerHistory = !server })
 		}
 		widgets.Muted(locales.OptionServerHistoryNote()).Style(style.FontSize(12), style.PaddingStart(18))
 		ui.Row().Style(style.Padding(4, 0, 0, 0)).Children(func() {
 			ui.Button(locales.ClearAllHistory()).OnClick(func() {
+				defer touch()
+
 				a.askClearAllHistory()
 			})
 		})

@@ -65,7 +65,7 @@ func choiceSelect[K ~string](name string, value *K, choices []choice[K], def *K)
 	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if !ui.Select(&chosen, labels).Style(s.Width(240)).Label(name).Changed() {
+	if !selectInput(&chosen, labels).Style(s.Width(240)).Label(name).Changed() {
 		return false
 	}
 	for i, l := range labels {

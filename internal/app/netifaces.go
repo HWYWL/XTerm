@@ -87,6 +87,8 @@ func netMenu(m *ui.Menu, st *monitor.Stats, v monitor.NetView, p netPicker) {
 	}
 	for _, name := range v.Missing {
 		m.Item(name).ID("if:" + name).Checked(true).Trailing(locales.NetIfaceNotFound()).OnClick(func() {
+			defer touch()
+
 			p.choose(toggleIface(p.chosen, name))
 		})
 	}

@@ -42,7 +42,7 @@ func (a *App) fontPage() {
 			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep size in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&size, 6, 48, 0.5).Style(style.Width(120)).Changed() {
+			if numberInput(&size, 6, 48, 0.5).Style(style.Width(120)).Changed() {
 				a.changeTerminalSettings(func() { a.settings.TermFontSize = orZero(float32(size), config.DefaultTermFontSize) })
 			}
 		})
@@ -51,7 +51,7 @@ func (a *App) fontPage() {
 			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep lh in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.NumberInput(&lh, 0.8, 2, 0.05).Style(style.Width(120)).Changed() {
+			if numberInput(&lh, 0.8, 2, 0.05).Style(style.Width(120)).Changed() {
 				a.changeTerminalSettings(func() { a.settings.TermLineHeight = orZero(float32(lh), 1) })
 			}
 		}).Description(locales.FontLineHeightHint())
@@ -67,7 +67,7 @@ func (a *App) fontPage() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&chosen, names).Style(style.Width(160)).Changed() {
+			if selectInput(&chosen, names).Style(style.Width(160)).Changed() {
 				for _, w := range fontWeights {
 					if w.name() == chosen {
 						a.changeTerminalSettings(func() { a.settings.TermFontWeight = orZero(w.weight, 400) })
@@ -80,7 +80,7 @@ func (a *App) fontPage() {
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ligatures in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Checkbox(&ligatures, locales.FontLigatures()).Changed() {
+			if checkbox(&ligatures, locales.FontLigatures()).Changed() {
 				a.changeTerminalSettings(func() { a.settings.TermNoLigatures = !ligatures })
 			}
 		}).Description(locales.FontLigaturesHint())
@@ -118,6 +118,8 @@ func (a *App) lookFooter(note string, reset func(), defaults bool) {
 	ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Padding(4, 0, 0, 0)).Children(func() {
 		widgets.Muted(note).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
 		ui.Button(locales.LookRestoreDefaults()).Disabled(defaults).OnClick(func() {
+			defer touch()
+
 			a.changeTerminalSettings(reset)
 		})
 	})

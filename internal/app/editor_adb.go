@@ -30,13 +30,13 @@ func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
 			ui.Field(locales.FieldADBConnection(), func() {
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&chosen, names).Style(s.Width(200)).Changed() {
+				if selectInput(&chosen, names).Style(s.Width(200)).Changed() {
 					ed.adbMode = values[slices.Index(names, chosen)]
 					if ed.adbMode == config.ADBTCP && strings.TrimSpace(ed.port) == "22" {
 						ed.port = strconv.Itoa(config.ADBPort)
@@ -47,18 +47,18 @@ func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui
 			if mode == config.ADBTCP {
 				ui.Field(locales.FieldHost(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+					input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
 				}).Error(errs[fieldAddr])
 				ui.Field(locales.FieldPort(), func() {
 					ui.Row().Children(func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it
-						input(ui.TextInput(&ed.port).Style(s.Width(90)))
+						input(textInput(&ed.port).Style(s.Width(90)))
 					})
 				}).Error(errs[fieldPort]).Description(locales.AdbHint())
 			} else {
 				ui.Field(locales.FieldADBDevice(), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.adbDevice in a *ui.Signal and pass it
-					input(ui.TextInput(&ed.adbDevice).Placeholder(locales.FieldADBDevicePlaceholder()).AutoFocus())
+					input(textInput(&ed.adbDevice).Placeholder(locales.FieldADBDevicePlaceholder()).AutoFocus())
 				}).Description(locales.FieldADBDeviceHint() + " · " + locales.AdbWiredHint())
 				ui.Field(locales.AdbTools(), func() {
 					a.adbToolsRow()
@@ -66,7 +66,7 @@ func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui
 			}
 			ui.Field(locales.FieldNotes(), func() {
 				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
-				ui.TextArea(&ed.notes).Lines(2, 4)
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -75,13 +75,13 @@ func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui
 				ui.Field(locales.AdbPairPort(), func() {
 					ui.Row().Children(func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.adbPairPort in a *ui.Signal and pass it
-						ui.TextInput(&ed.adbPairPort).Placeholder(locales.AdbPairHint())
+						textInput(&ed.adbPairPort).Placeholder(locales.AdbPairHint())
 					})
 				})
 				ui.Field(locales.AdbPairCode(), func() {
 					ui.Row().Children(func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.adbPairCode in a *ui.Signal and pass it
-						ui.TextInput(&ed.adbPairCode).Placeholder("123456").Style(s.Width(120))
+						textInput(&ed.adbPairCode).Placeholder("123456").Style(s.Width(120))
 					})
 				})
 				ui.Field("", func() {
@@ -90,6 +90,8 @@ func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui
 							Disabled(ed.adbPairing || strings.TrimSpace(ed.adbPairPort) == "" ||
 								strings.TrimSpace(ed.adbPairCode) == "")
 						pair.OnClick(func() {
+							defer touch()
+
 							a.adbPair(ed)
 						})
 						if ed.adbPairing {

@@ -111,7 +111,7 @@ type dbTableColumns struct {
 	cols    []dbColumn
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // dbQuery is a query tab: the SQL being typed, its result, and the last
 // execution's state.
 type dbQuery struct {
@@ -148,8 +148,8 @@ type dbQuery struct {
 	explainRows    [][]string
 	explainFailed  string
 
-	list        ui.ListState
-	explainList ui.ListState
+	list        ListState
+	explainList ListState
 
 	cancel context.CancelFunc
 }
@@ -780,8 +780,8 @@ func (a *App) dbRunQuery(s *Session, q *dbQuery, query string, total int) {
 			} else {
 				q.lastQuery = query
 				q.columns, q.types, q.rows = columns, types, rows
-				// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-				q.list = ui.ListState{}
+				// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+				q.list = ListState{}
 				q.message = fmt.Sprintf(locales.DatabaseResult(), len(rows), elapsed.Round(time.Millisecond))
 				if msg != "" {
 					q.message = msg
@@ -847,8 +847,8 @@ func (a *App) dbExplain(s *Session) {
 				q.explainFailed, q.explainColumns, q.explainRows = err.Error(), nil, nil
 			} else {
 				q.explainColumns, q.explainTypes, q.explainRows = columns, types, rows
-				// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-				q.explainList = ui.ListState{}
+				// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+				q.explainList = ListState{}
 			}
 			a.redraw()
 		})

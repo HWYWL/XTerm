@@ -458,5 +458,3 @@ func TestProcessesNotLinux(t *testing.T) {
 		t.Errorf("texts %q", tt.Texts())
 	}
 }
-
-

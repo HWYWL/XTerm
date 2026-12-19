@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -88,13 +89,15 @@ func (a *App) readProcChain(d *procDetailDialog) {
 }
 
 // procDetailDialogs draws the details dialog while it is open.
-func (a *App) procDetailDialogs(c *ui.Context) {
+func (a *App) procDetailDialogs() {
 	d := a.processes.detail
 	if d == nil {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() { a.procDetailDialogView(c, d, &open) })
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() { a.procDetailDialogView(d, &open) })
 	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
 		if a.processes.detail == d {
 			a.closeProcDialog()
@@ -104,103 +107,113 @@ func (a *App) procDetailDialogs(c *ui.Context) {
 
 // procDetailDialogView is the dialog: the process's numbers, its command
 // line, its paths, and the buttons that act on it.
-func (a *App) procDetailDialogView(c *ui.Context, d *procDetailDialog, open *bool) {
+func (a *App) procDetailDialogView(d *procDetailDialog, open *bool) {
+	c := ui.Current()
 	p, t := d.p, d.tab
 	connected := d.s.status == statusConnected
-	ui.Column(c).Width(560).MaxWidth(680).Children(func() {
-		ui.Row(c).Padding(12, 16).Gap(10).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Box(c).Size(3, 18).Radius(2).Background(theme.Accent).Shrink(0)
-			ui.Text(c, locales.ProcDialogTitle()).FontSize(15).Bold().Shrink(0)
-			widgets.Muted(c, p.Name+" · PID "+strconv.Itoa(p.PID)).SingleLine().Shrink(1).MinWidth(0)
-			ui.Spacer(c)
-			if ui.Button(c, locales.Close()).Clicked() {
+	ui.Column().Style(style.Width(560), style.MaxWidth(680)).Children(func() {
+		ui.Row().Style(style.Padding(12, 16), style.Gap(10), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Box().Style(style.Width(3), style.Height(18), style.Radius(2), style.Background(theme.Accent), style.NoShrink(true))
+			ui.Text(locales.ProcDialogTitle()).Style(style.FontSize(15), style.FontWeight(style.Bold), style.NoShrink(true))
+			widgets.Muted(p.Name+" · PID "+strconv.Itoa(p.PID)).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.Close()).OnClick(func() {
 				*open = false
-			}
+			})
 		})
-		ui.Scroll(c).MaxHeight(520).Children(func() {
-			ui.Column(c).Padding(14, 16, 16, 16).Gap(14).Children(func() {
-				procDialogSection(c, locales.ProcDialogSection(), func() {
-					procDialogField(c, locales.ColPID(), strconv.Itoa(p.PID))
-					procDialogField(c, locales.ColProcUser(), orDash(t.d.User))
-					procDialogField(c, locales.ColProcCPU(), fmt.Sprintf("%.1f%%", p.CPU))
-					procDialogField(c, locales.ColProcMemory(), formatSize(int64(p.RSS)))
-					procDialogField(c, locales.ProcDialogState(), procStateText(t.d.State))
+		ui.ScrollView().Style(style.MaxHeight(520)).Children(func() {
+			ui.Column().Style(style.Padding(14, 16, 16, 16), style.Gap(14)).Children(func() {
+				procDialogSection(locales.ProcDialogSection(), func() {
+					procDialogField(locales.ColPID(), strconv.Itoa(p.PID))
+					procDialogField(locales.ColProcUser(), orDash(t.d.User))
+					procDialogField(locales.ColProcCPU(), fmt.Sprintf("%.1f%%", p.CPU))
+					procDialogField(locales.ColProcMemory(), formatSize(int64(p.RSS)))
+					procDialogField(locales.ProcDialogState(), procStateText(t.d.State))
 				})
-				procDialogSection(c, locales.ProcDialogChain(), func() {
+				procDialogSection(locales.ProcDialogChain(), func() {
+					// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					switch {
 					case d.chainLoading:
-						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-							ui.Spinner(c).Label(locales.ProcChainReading())
-							widgets.Muted(c, locales.ProcChainReading())
+						ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+							ui.Spinner().Label(locales.ProcChainReading())
+							widgets.Muted(locales.ProcChainReading())
 						})
 					case d.chainErr != nil:
-						ui.Text(c, describeProcError(d.chainErr)).TextColor(theme.Danger).FontSize(12).Wrap()
+						ui.Text(describeProcError(d.chainErr)).Style(style.TextColor(theme.Danger), style.FontSize(12))
 					case !d.chain.Found:
-						ui.Text(c, procChainReason(d.chain.Reason)).FontSize(12).TextColor(theme.TextMuted).Wrap()
+						ui.Text(procChainReason(d.chain.Reason)).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
 					default:
-						ui.Column(c).Gap(5).Children(func() {
+						ui.Column().Style(style.Gap(5)).Children(func() {
 							for i, n := range d.chain.Nodes {
-								procChainNode(c, n, i)
+								procChainNode(n, i)
 							}
 						})
 						if len(d.chain.Warnings) > 0 {
-							ui.Column(c).Gap(3).Children(func() {
+							ui.Column().Style(style.Gap(3)).Children(func() {
 								for _, w := range d.chain.Warnings {
-									procChainWarning(c, w)
+									procChainWarning(w)
 								}
 							})
 						}
 					}
 				})
-				procDialogSection(c, locales.ProcDialogCommand(), func() {
-					ui.Text(c, orDash(p.Args)).Selectable().FontSize(12.5).Wrap()
+				procDialogSection(locales.ProcDialogCommand(), func() {
+					ui.Text(orDash(p.Args)).Selectable().Style(style.FontSize(12.5))
 				})
-				procDialogSection(c, locales.ProcDialogPaths(), func() {
-					procDialogFieldDenied(c, locales.ColProcPath(), orDash(t.d.Path), t.d.PathDenied)
-					procDialogFieldDenied(c, locales.ProcCwd(), orDash(t.d.Cwd), t.d.CwdDenied)
+				procDialogSection(locales.ProcDialogPaths(), func() {
+					procDialogFieldDenied(locales.ColProcPath(), orDash(t.d.Path), t.d.PathDenied)
+					procDialogFieldDenied(locales.ProcCwd(), orDash(t.d.Cwd), t.d.CwdDenied)
 				})
-				procDialogSection(c, locales.ProcDialogActions(), func() {
-					ui.Row(c).Gap(8).Wrap().Children(func() {
-						if ui.Button(c, locales.ProcCopyCommand()).Clicked() {
+				procDialogSection(locales.ProcDialogActions(), func() {
+					ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+						// TODO(mygo 1.0): this handler changes d.msg, d.fail, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+						ui.Button(locales.ProcCopyCommand()).OnClick(func() {
 							c.WriteClipboard(p.Args)
 							d.msg, d.fail = locales.ProcDialogCopied(), false
-						}
-						if ui.Button(c, locales.ProcDialogLowerPriority()).Disabled(!connected || d.busy).Clicked() {
+						})
+						ui.Button(locales.ProcDialogLowerPriority()).Disabled(!connected || d.busy).OnClick(func() {
 							a.reniceProcess(d)
-						}
-						if ui.Button(c, locales.ProcKill()).Disabled(!connected).Clicked() {
+						})
+						// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+						if ui.Button(locales.ProcKill()).Disabled(!connected).Clicked() {
 							a.closeProcDialog()
 							a.askSignal(d.s, p, "TERM", true)
 							return
 						}
-						if ui.Button(c, "SIGKILL · "+locales.SigKILLShort()).Clicked() {
+						// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+						if ui.Button("SIGKILL · " + locales.SigKILLShort()).Clicked() {
 							a.closeProcDialog()
 							a.askSignal(d.s, p, "KILL", false)
 							return
 						}
 					})
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if d.busy {
-						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-							ui.Spinner(c).Label(locales.ReadingServerInfo())
-							widgets.Muted(c, locales.ReadingServerInfo())
+						ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+							ui.Spinner().Label(locales.ReadingServerInfo())
+							widgets.Muted(locales.ReadingServerInfo())
 						})
 					}
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if d.msg != "" {
 						color := theme.TextMuted
 						if d.fail {
 							color = theme.Danger
 						}
-						ui.Text(c, d.msg).FontSize(12).TextColor(color).Wrap()
+						ui.Text(d.msg).Style(style.FontSize(12), style.TextColor(color))
 					}
+					// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					switch {
 					case t.loading && t.d.PID == 0:
-						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-							ui.Spinner(c).Label(locales.ReadingServerInfo())
-							widgets.Muted(c, locales.ReadingServerInfo())
+						ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+							ui.Spinner().Label(locales.ReadingServerInfo())
+							widgets.Muted(locales.ReadingServerInfo())
 						})
 					case t.err != nil && t.d.PID == 0:
-						ui.Text(c, procDetailsError(t)).TextColor(theme.Danger).FontSize(12).Wrap()
+						ui.Text(procDetailsError(t)).Style(style.TextColor(theme.Danger), style.FontSize(12))
 					}
 				})
 			})
@@ -209,28 +222,27 @@ func (a *App) procDetailDialogView(c *ui.Context, d *procDetailDialog, open *boo
 }
 
 // procDialogSection is a titled card of the dialog.
-func procDialogSection(c *ui.Context, title string, body func()) {
-	ui.Column(c).FillWidth().Gap(6).Children(func() {
-		widgets.Muted(c, title).FontSize(11.5)
-		ui.Column(c).FillWidth().Gap(6).Padding(10, 12).Radius(8).
-			Background(colors.sidebar).Border(1, colors.line).Children(body)
+func procDialogSection(title string, body func()) {
+	ui.Column().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+		widgets.Muted(title).Style(style.FontSize(11.5))
+		ui.Column().Style(style.Width(style.Fill), style.Gap(6), style.Padding(10, 12), style.Radius(8), style.Background(colors.sidebar), style.BorderWidth(1), style.BorderColor(colors.line)).Children(body)
 	})
 }
 
 // procDialogField is a label and a value on a line.
-func procDialogField(c *ui.Context, label, value string) {
-	procDialogFieldDenied(c, label, value, false)
+func procDialogField(label, value string) {
+	procDialogFieldDenied(label, value, false)
 }
 
 // procDialogFieldDenied is procDialogField, saying when the value needs
 // root to be read.
-func procDialogFieldDenied(c *ui.Context, label, value string, denied bool) {
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		widgets.Muted(c, label).Width(96).Shrink(0).FontSize(12)
-		ui.Row(c).Gap(8).Grow(1).MinWidth(0).Wrap().Children(func() {
-			ui.Text(c, value).FontSize(12.5).Selectable()
+func procDialogFieldDenied(label, value string, denied bool) {
+	ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+		widgets.Muted(label).Style(style.Width(96), style.NoShrink(true), style.FontSize(12))
+		ui.Row().Style(style.Gap(8), style.Grow(1), style.MinWidth(0), style.Wrap(true)).Children(func() {
+			ui.Text(value).Style(style.FontSize(12.5)).Selectable()
 			if denied {
-				widgets.Muted(c, locales.ProcNeedsRoot()).FontSize(11)
+				widgets.Muted(locales.ProcNeedsRoot()).Style(style.FontSize(11))
 			}
 		})
 	})
@@ -256,20 +268,20 @@ func procStateText(state byte) string {
 // procChainNode is a process on the causal chain: its PID, where it came
 // from, who runs it and how long it has run, and its command, indented by
 // its depth under the root.
-func procChainNode(c *ui.Context, n monitor.CausalityNode, depth int) {
+func procChainNode(n monitor.CausalityNode, depth int) {
 	marker, color := "·", theme.TextMuted
 	if n.IsTarget {
 		marker, color = "▸", theme.Accent
 	}
-	ui.Column(c).Gap(1).PaddingStart(float32(depth) * 10).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, marker).FontSize(11).TextColor(color).Shrink(0)
-			ui.Text(c, strconv.Itoa(n.PID)).FontSize(12).Bold().TextColor(color).Shrink(0)
-			widgets.Muted(c, procChainKind(n.Kind)).FontSize(11).Shrink(0)
-			ui.Spacer(c)
-			ui.Text(c, procChainFacts(n)).FontSize(11).TextColor(theme.TextMuted).Shrink(1).SingleLine()
+	ui.Column().Style(style.Gap(1), style.PaddingStart(float32(depth)*10)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(marker).Style(style.FontSize(11), style.TextColor(color), style.NoShrink(true))
+			ui.Text(strconv.Itoa(n.PID)).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(color), style.NoShrink(true))
+			widgets.Muted(procChainKind(n.Kind)).Style(style.FontSize(11), style.NoShrink(true))
+			ui.Spacer()
+			ui.Text(procChainFacts(n)).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.Shrink(1), style.SingleLine(true))
 		})
-		ui.Text(c, orDash(n.Command)).FontSize(12).PaddingStart(20).SingleLine()
+		ui.Text(orDash(n.Command)).Style(style.FontSize(12), style.PaddingStart(20), style.SingleLine(true))
 	})
 }
 
@@ -294,7 +306,7 @@ func procChainRSS(rss uint64) string {
 
 // procChainWarning is what the chain says of the target, in the color of
 // how much it matters.
-func procChainWarning(c *ui.Context, w monitor.CausalityWarning) {
+func procChainWarning(w monitor.CausalityWarning) {
 	color := theme.TextMuted
 	switch w.Level {
 	case "danger":
@@ -302,9 +314,9 @@ func procChainWarning(c *ui.Context, w monitor.CausalityWarning) {
 	case "warn":
 		color = theme.Warning
 	}
-	ui.Row(c).Gap(8).Children(func() {
-		ui.Text(c, "·").FontSize(11).TextColor(color).Shrink(0)
-		ui.Text(c, procChainWarningText(w)).FontSize(11.5).TextColor(color).Grow(1).MinWidth(0).Wrap()
+	ui.Row().Style(style.Gap(8)).Children(func() {
+		ui.Text("·").Style(style.FontSize(11), style.TextColor(color), style.NoShrink(true))
+		ui.Text(procChainWarningText(w)).Style(style.FontSize(11.5), style.TextColor(color), style.Grow(1), style.MinWidth(0))
 	})
 }
 

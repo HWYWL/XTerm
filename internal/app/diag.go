@@ -13,6 +13,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -60,13 +61,15 @@ func (a *App) openDiag(s *Session) {
 }
 
 // diagDialogs draws the diagnostics window while it is open.
-func (a *App) diagDialogs(c *ui.Context) {
+func (a *App) diagDialogs() {
 	d := a.diag
 	if d == nil {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() { a.diagView(c, d, &open) })
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() { a.diagView(d, &open) })
 	if !open || d.s.status != statusConnected {
 		a.diag = nil
 	}
@@ -304,26 +307,27 @@ func diagLatencyText(d time.Duration, busy bool) string {
 }
 
 // diagView is the window: the session, the checks, and their results.
-func (a *App) diagView(c *ui.Context, d *diagDialog, open *bool) {
+func (a *App) diagView(d *diagDialog, open *bool) {
+	c := ui.Current()
 	h := d.s.Host
-	ui.Column(c).Width(600).MaxHeight(680).Children(func() {
-		ui.Row(c).Padding(12, 16).Gap(10).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Box(c).Size(3, 18).Radius(2).Background(theme.Accent).Shrink(0)
-			ui.Text(c, locales.DiagTitle()).FontSize(15).Bold()
-			widgets.Muted(c, d.s.name).SingleLine().Shrink(1).MinWidth(0)
-			ui.Spacer(c)
-			if ui.Button(c, locales.Close()).Clicked() {
+	ui.Column().Style(style.Width(600), style.MaxHeight(680)).Children(func() {
+		ui.Row().Style(style.Padding(12, 16), style.Gap(10), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Box().Style(style.Width(3), style.Height(18), style.Radius(2), style.Background(theme.Accent), style.NoShrink(true))
+			ui.Text(locales.DiagTitle()).Style(style.FontSize(15), style.FontWeight(style.Bold))
+			widgets.Muted(d.s.name).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.Close()).OnClick(func() {
 				*open = false
-			}
+			})
 		})
-		ui.Scroll(c).MaxHeight(580).Children(func() {
-			ui.Column(c).Padding(14, 16, 16, 16).Gap(14).Children(func() {
-				procDialogSection(c, locales.DiagSession(), func() {
-					procDialogField(c, locales.DiagProtocol(), "SSH")
-					procDialogField(c, locales.DiagAddress(), net.JoinHostPort(h.Addr, strconv.Itoa(h.Port)))
-					procDialogField(c, locales.DiagUser(), orDash(h.User))
-					procDialogField(c, locales.DiagStatus(), d.s.statusText())
+		ui.ScrollView().Style(style.MaxHeight(580)).Children(func() {
+			ui.Column().Style(style.Padding(14, 16, 16, 16), style.Gap(14)).Children(func() {
+				procDialogSection(locales.DiagSession(), func() {
+					procDialogField(locales.DiagProtocol(), "SSH")
+					procDialogField(locales.DiagAddress(), net.JoinHostPort(h.Addr, strconv.Itoa(h.Port)))
+					procDialogField(locales.DiagUser(), orDash(h.User))
+					procDialogField(locales.DiagStatus(), d.s.statusText())
 				})
 
 				d.mu.Lock()
@@ -332,84 +336,84 @@ func (a *App) diagView(c *ui.Context, d *diagDialog, open *bool) {
 				dns, dnsBusy, hops, hopBusy := d.dns, d.dnsBusy, d.hops, d.hopBusy
 				d.mu.Unlock()
 
-				diagSection(c, locales.DiagLatency(), locales.DiagLatencyMeasure(), latBusy, func() { a.diagLatency() }, func() {
-					ui.Text(c, diagLatencyText(lat, latBusy)).FontSize(12.5).Bold()
-					widgets.Muted(c, locales.DiagLatencyNote()).FontSize(11.5)
+				diagSection(locales.DiagLatency(), locales.DiagLatencyMeasure(), latBusy, func() { a.diagLatency() }, func() {
+					ui.Text(diagLatencyText(lat, latBusy)).Style(style.FontSize(12.5), style.FontWeight(style.Bold))
+					widgets.Muted(locales.DiagLatencyNote()).Style(style.FontSize(11.5))
 				})
 
-				diagSection(c, locales.DiagPorts(), locales.DiagPortsCheck(), portBusy, func() { a.diagCheckPorts() }, func() {
+				diagSection(locales.DiagPorts(), locales.DiagPortsCheck(), portBusy, func() { a.diagCheckPorts() }, func() {
 					ok := 0
+					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for _, p := range ports {
 						if p.ok {
 							ok++
 						}
-						ui.Row(c).Key(p.port).Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Row().Key(p.port).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 							mark, color := "×", theme.Danger
 							if p.ok {
 								mark, color = "✓", colors.rx
 							}
-							ui.Text(c, fmt.Sprintf("%s %d", mark, p.port)).FontSize(12).TextColor(color)
-							widgets.Muted(c, fmt.Sprintf("%d ms", p.ms)).FontSize(11.5)
+							ui.Textf("%s %d", mark, p.port).Style(style.FontSize(12), style.TextColor(color))
+							widgets.Muted(fmt.Sprintf("%d ms", p.ms)).Style(style.FontSize(11.5))
 							if p.note != "" {
-								widgets.Muted(c, p.note).FontSize(11.5)
+								widgets.Muted(p.note).Style(style.FontSize(11.5))
 							}
 						})
 					}
 					if len(ports) == 0 {
-						widgets.Muted(c, locales.DiagPortsNone()).FontSize(12)
+						widgets.Muted(locales.DiagPortsNone()).Style(style.FontSize(12))
 					} else {
-						widgets.Muted(c, locales.DiagPortsSummary(strconv.Itoa(ok), strconv.Itoa(len(ports)))).FontSize(12)
+						widgets.Muted(locales.DiagPortsSummary(strconv.Itoa(ok), strconv.Itoa(len(ports)))).Style(style.FontSize(12))
 					}
 				})
 
-				diagSection(c, locales.DiagDNS(), locales.DiagDNSRun(), dnsBusy, func() { a.diagDNS() }, func() {
-					diagResult(c, dnsBusy, dns)
+				diagSection(locales.DiagDNS(), locales.DiagDNSRun(), dnsBusy, func() { a.diagDNS() }, func() {
+					diagResult(dnsBusy, dns)
 				})
-				diagSection(c, locales.DiagHops(), locales.DiagHopsRun(), hopBusy, func() { a.diagHops() }, func() {
-					diagResult(c, hopBusy, hops)
+				diagSection(locales.DiagHops(), locales.DiagHopsRun(), hopBusy, func() { a.diagHops() }, func() {
+					diagResult(hopBusy, hops)
 				})
 			})
 		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(10, 16, 12, 16).
-			BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Children(func() {
-			if ui.Button(c, locales.DiagAll()).Clicked() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10, 16, 12, 16), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Button(locales.DiagAll()).OnClick(func() {
 				a.diagAll()
-			}
-			widgets.Muted(c, locales.DiagAllNote()).FontSize(11.5).Shrink(1).MinWidth(0)
-			ui.Spacer(c)
-			if ui.Button(c, locales.DiagCopy()).Clicked() {
+			})
+			widgets.Muted(locales.DiagAllNote()).Style(style.FontSize(11.5), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			ui.Button(locales.DiagCopy()).OnClick(func() {
 				c.WriteClipboard(d.diagText())
 				a.notify(locales.DiagCopied())
-			}
+			})
 		})
 	})
 }
 
 // diagSection is a check's card: its title, its button, and its result.
-func diagSection(c *ui.Context, title, action string, busy bool, run func(), body func()) {
-	procDialogSection(c, title, func() {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Spacer(c)
-			if ui.Button(c, action).Disabled(busy).Clicked() {
+func diagSection(title, action string, busy bool, run func(), body func()) {
+	procDialogSection(title, func() {
+		ui.Row().Style(style.Align(style.Center)).Children(func() {
+			ui.Spacer()
+			ui.Button(action).Disabled(busy).OnClick(func() {
 				run()
-			}
+			})
 		})
-		ui.Column(c).Gap(4).Children(body)
+		ui.Column().Style(style.Gap(4)).Children(body)
 	})
 }
 
 // diagResult is a check's text, with a spinner while it runs.
-func diagResult(c *ui.Context, busy bool, text string) {
+func diagResult(busy bool, text string) {
 	if busy {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Spinner(c).Label(locales.ReadingServerInfo())
-			widgets.Muted(c, locales.DiagRunning())
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Spinner().Label(locales.ReadingServerInfo())
+			widgets.Muted(locales.DiagRunning())
 		})
 		return
 	}
 	if text == "" {
-		widgets.Muted(c, locales.DiagLatencyUnmeasured()).FontSize(12)
+		widgets.Muted(locales.DiagLatencyUnmeasured()).Style(style.FontSize(12))
 		return
 	}
-	ui.Text(c, text).Selectable().FontSize(11.5).Wrap()
+	ui.Text(text).Selectable().Style(style.FontSize(11.5))
 }

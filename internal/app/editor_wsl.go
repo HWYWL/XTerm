@@ -9,18 +9,20 @@ import (
 	"finallyshell/internal/wsl"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // wslPage is the editor's page of a WSL host: the distribution on this
 // computer, its account and folder, and a command before its shell.
-func (a *App) wslPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldWSLNamePlaceholder()))
+func (a *App) wslPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.name).Placeholder(locales.FieldWSLNamePlaceholder()))
 			})
-			ui.Field(c, locales.FieldWSLDistro(), func() {
+			ui.Field(locales.FieldWSLDistro(), func() {
 				options := []string{locales.WslDefaultDistro()}
 				found := ed.wslDistro == ""
 				for _, d := range ed.wslDistros {
@@ -36,40 +38,50 @@ func (a *App) wslPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 				if choice == "" {
 					choice = options[0]
 				}
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					if ui.Select(c, &choice, options).Width(220).Changed() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
+					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+					if ui.Select(&choice, options).Style(s.Width(220)).Changed() {
 						if choice == locales.WslDefaultDistro() {
 							ed.wslDistro = ""
 						} else {
 							ed.wslDistro = choice
 						}
 					}
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if ed.wslLoading {
-						ui.Row(c).Gap(6).Height(28).Children(func() {
-							ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
-							ui.Text(c, locales.WslScanning()).FontSize(12).TextColor(theme.TextMuted)
+						ui.Row().Style(s.Gap(6), s.Height(28)).Children(func() {
+							ui.Spinner().Style(s.FontSize(14), s.TextColor(theme.TextMuted))
+							ui.Text(locales.WslScanning()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 						})
-					} else if ui.Button(c, locales.WslRefresh()).Clicked() {
+					} else if ui.Button(locales.WslRefresh()).Clicked() {
 						a.loadWSLDistros(ed)
 					}
 				})
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if !wsl.Supported() {
-					ui.Text(c, locales.WslNotInstalled()).FontSize(12).TextColor(theme.TextMuted)
+					ui.Text(locales.WslNotInstalled()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 				} else if len(ed.wslDistros) == 0 {
-					ui.Text(c, locales.WslNoneFound()).FontSize(12).TextColor(theme.TextMuted)
+					ui.Text(locales.WslNoneFound()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 				}
 			}).Description(locales.WslHint())
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &ed.wslUser).Placeholder(locales.FieldWSLUserPlaceholder()))
+			ui.Field(locales.FieldUser(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.wslUser in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.wslUser).Placeholder(locales.FieldWSLUserPlaceholder()))
 			}).Description(locales.WslUserHint()).Error(errs[fieldWSLUser])
-			ui.Field(c, locales.FieldWSLDirectory(), func() {
-				input(ui.TextInput(c, &ed.wslDir).Placeholder("/home/me"))
+			ui.Field(locales.FieldWSLDirectory(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.wslDir in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.wslDir).Placeholder("/home/me"))
 			}).Description(locales.WslDirectoryHint()).Error(errs[fieldWSLDir])
-			ui.Field(c, locales.FieldWSLCommand(), func() {
-				input(ui.TextInput(c, &ed.wslCommand).Placeholder(locales.FieldWSLCommandPlaceholder()))
+			ui.Field(locales.FieldWSLCommand(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.wslCommand in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.wslCommand).Placeholder(locales.FieldWSLCommandPlaceholder()))
 			}).Description(locales.WslCommandHint())
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
+				ui.TextArea(&ed.notes).Lines(2, 4)
 			})
 		})
 	})

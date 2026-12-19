@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -22,94 +23,107 @@ var highlightColors = []string{
 // highlightPage is the Text highlighting page of the terminal's options:
 // the presets with their switches, then the user's rules, which the editor
 // below adds and changes.
-func (a *App) highlightPage(c *ui.Context) {
-	widgets.Muted(c, locales.HighlightIntro()).FontSize(12)
-	ui.Text(c, locales.HighlightUnavailable()).FontSize(12).TextColor(theme.Warning).Wrap()
+func (a *App) highlightPage() {
+	widgets.Muted(locales.HighlightIntro()).Style(s.FontSize(12))
+	ui.Text(locales.HighlightUnavailable()).Style(s.FontSize(12), s.TextColor(theme.Warning))
 
-	ui.Text(c, locales.HighlightPresets()).Bold()
+	ui.Text(locales.HighlightPresets()).Style(s.FontWeight(s.Bold))
 	for i := range a.highlight {
 		if a.highlight[i].Builtin {
-			a.highlightCard(c, i)
+			a.highlightCard(i)
 		}
 	}
 
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.HighlightCustom()).Bold().Grow(1)
-		if ui.Button(c, locales.HighlightAdd()).Clicked() {
+	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Text(locales.HighlightCustom()).Style(s.FontWeight(s.Bold), s.Grow(1))
+		ui.Button(locales.HighlightAdd()).OnClick(func() {
 			a.startHighlightRule("")
-		}
+		})
 	})
 	custom := 0
 	for i := range a.highlight {
 		if !a.highlight[i].Builtin {
 			custom++
-			a.highlightCard(c, i)
+			a.highlightCard(i)
 		}
 	}
 	if custom == 0 {
-		widgets.Muted(c, locales.HighlightNoCustom()).FontSize(12)
+		widgets.Muted(locales.HighlightNoCustom()).Style(s.FontSize(12))
 	}
 	if a.hlOpen {
-		a.highlightEditor(c)
+		a.highlightEditor()
 	}
 }
 
 // highlightCard is a rule: its color, its name over its pattern, and its
 // switch; a custom one has the way into the editor.
-func (a *App) highlightCard(c *ui.Context, i int) {
+func (a *App) highlightCard(i int) {
 	r := &a.highlight[i]
-	ui.Row(c).Key(r.ID).Gap(8).AlignItems(ui.Center).Padding(5, 8).Radius(6).
-		Border(1, theme.Border).Children(func() {
-		ui.Box(c).Size(8, 8).Radius(4).Background(highlightColor(r.Color)).Shrink(0)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, highlightName(*r)).FontSize(12).SingleLine()
-			ui.Text(c, r.Pattern).FontSize(11).TextColor(theme.TextMuted).SingleLine().Ellipsis("…")
+	ui.Row().Key(r.ID).Style(s.Gap(8), s.Align(s.Center), s.Padding(5, 8), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
+		// TODO(mygo 1.0): .Background(highlightColor(r.Color)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(highlightColor(r.Color)), s.NoShrink(true))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(highlightName(*r)).Style(s.FontSize(12), s.SingleLine(true))
+			ui.Text(r.Pattern).Style(s.FontSize(11), s.TextColor(theme.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !r.Builtin {
-			if ui.Button(c, locales.Edit()).Shrink(0).Clicked() {
+			ui.Button(locales.Edit()).Style(s.NoShrink(true)).OnClick(func() {
 				a.startHighlightRule(r.ID)
-			}
+			})
 		}
 		on := r.Enabled
-		ui.Switch(c, &on).Shrink(0).Label(highlightName(*r)).Disabled(true)
+		// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
+		// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
+		ui.Switch(&on).Style(s.NoShrink(true)).Label(highlightName(*r)).Disabled(true)
 	})
 }
 
 // highlightEditor is the form of a custom rule, open below the list while a
 // rule is being added or changed.
-func (a *App) highlightEditor(c *ui.Context) {
+func (a *App) highlightEditor() {
 	d := &a.hlDraft
 	invalid := highlightExpr(*d) == nil
-	ui.Column(c).Gap(8).Padding(10).Radius(8).Border(1, theme.Border).Children(func() {
-		ui.Text(c, a.highlightEditorTitle()).Bold()
-		ui.TextInput(c, &d.Name).Label(locales.HighlightName()).Width(320)
-		ui.TextInput(c, &d.Pattern).Label(locales.HighlightPattern())
-		ui.Checkbox(c, &d.IgnoreCase, locales.HighlightIgnoreCase())
-		ui.Text(c, locales.HighlightColor()).FontSize(12)
-		ui.Row(c).Gap(6).Children(func() {
+	ui.Column().Style(s.Gap(8), s.Padding(10), s.Radius(8), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
+		ui.Text(a.highlightEditorTitle()).Style(s.FontWeight(s.Bold))
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.Name in a *ui.Signal and pass it
+		ui.TextInput(&d.Name).Label(locales.HighlightName()).Style(s.Width(320))
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.Pattern in a *ui.Signal and pass it
+		ui.TextInput(&d.Pattern).Label(locales.HighlightPattern())
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.IgnoreCase in a *ui.Signal and pass it
+		ui.Checkbox(&d.IgnoreCase, locales.HighlightIgnoreCase())
+		ui.Text(locales.HighlightColor()).Style(s.FontSize(12))
+		ui.Row().Style(s.Gap(6)).Children(func() {
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, col := range highlightColors {
-				sw := ui.Box(c).Size(18, 18).Radius(4).Background(highlightColor(col)).
-					Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(col)
+				// TODO(mygo 1.0): .Background(highlightColor(col)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				sw := ui.Box().Style(s.Width(18), s.Height(18), s.Radius(4), s.Background(highlightColor(col)), s.Cursor(s.CursorPointer)).Role(ui.RoleButton).Label(col)
 				if d.Color == col {
+					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 					sw.Border(2, theme.Text)
 				}
-				if sw.Clicked() {
+				// TODO(mygo 1.0): this handler changes d.Color, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				sw.OnClick(func() {
 					d.Color = col
-				}
+				})
 			}
 		})
 		if invalid {
-			widgets.Muted(c, locales.HighlightInvalid()).FontSize(12)
+			widgets.Muted(locales.HighlightInvalid()).Style(s.FontSize(12))
 		}
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if !a.hlNew && ui.Button(c, locales.Delete()).Clicked() {
+		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if !a.hlNew && ui.Button(locales.Delete()).Clicked() {
 				a.deleteHighlightRule(d.ID)
 				return
 			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			// TODO(mygo 1.0): this handler changes a.hlOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.hlOpen = false
-			}
-			save := ui.PrimaryButton(c, locales.Save()).Disabled(invalid)
+			})
+			save := ui.PrimaryButton(locales.Save()).Disabled(invalid)
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if !invalid && save.Clicked() {
 				a.saveHighlightDraft()
 			}

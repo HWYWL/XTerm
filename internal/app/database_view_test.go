@@ -795,8 +795,8 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	}
 	sql := q.code.Buffer.String()
 	if i := strings.Index(sql, "xxl_conf_env"); i >= 0 {
-		q.code.ShowHover(i, i+len("xxl_conf_env"), "", func(c *ui.Context) {
-			a.dbTableCard(c, s, "xxl_conf_env")
+		q.code.ShowHover(i, i+len("xxl_conf_env"), "", func() {
+			a.dbTableCard(s, "xxl_conf_env")
 		})
 		tt.Frame()
 		saveShot(t, tt, "database-table-hover.png")

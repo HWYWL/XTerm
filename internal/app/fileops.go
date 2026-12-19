@@ -13,6 +13,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -290,52 +291,59 @@ func fileDialogWidth(win int) float32 {
 }
 
 // fileDialogView draws the file dialog, as a modal of the main window.
-func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
+func (a *App) fileDialogView(d *fileDialog) {
 	win, _ := a.plat.WindowSize(WindowMain)
-	ui.Column(c).Width(fileDialogWidth(win)).Gap(12).Children(func() {
-		ui.Text(c, d.title()).FontSize(16).Bold()
+	// TODO(mygo 1.0): .Width(fileDialogWidth(win)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Width(fileDialogWidth(win)), style.Gap(12)).Children(func() {
+		ui.Text(d.title()).Style(style.FontSize(16), style.FontWeight(style.Bold))
 		submit := false
 		empty := false
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.op == opDelete {
 			body := locales.DeleteFilesBody(len(d.names))
 			if d.dirs {
 				body = locales.DeleteFoldersBody(len(d.names))
 			}
-			ui.Text(c, body)
+			ui.Text(body)
 		} else {
 			before := d.name
-			in := ui.TextInput(c, &d.name).Label(locales.FolderName()).AutoFocus()
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
+			in := ui.TextInput(&d.name).Label(locales.FolderName()).AutoFocus()
 			if d.selectStem {
 				d.selectStem = false
 				in.SetTextSelection(0, stemLength(d.name, d.isDir))
 			}
+			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 			submit = in.Submitted()
 			if d.name != before {
 				d.err = nil
 			}
 			empty = strings.TrimSpace(d.name) == ""
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != nil {
-			ui.Text(c, fileOpErrorText(d.err)).TextColor(theme.Danger).MaxLines(3)
+			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.busy {
-				ui.Spinner(c)
+				ui.Spinner()
 				if d.op == opDelete {
-					widgets.Muted(c, locales.DeletingFiles())
+					widgets.Muted(locales.DeletingFiles())
 				}
 			}
-			ui.Spacer(c)
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			ui.Spacer()
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.closeFileDialog(d)
-			}
+			})
 			ok := locales.Ok()
 			if d.op == opDelete {
 				ok = locales.Delete()
 			}
-			if ui.PrimaryButton(c, ok).Disabled(d.busy || empty).Clicked() {
+			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.PrimaryButton(ok).Disabled(d.busy || empty).OnClick(func() {
 				submit = true
-			}
+			})
 		})
 		if submit && !empty && !d.motion.goingOut() && a.fileDlg == d {
 			a.runFileDialog(d)
@@ -345,41 +353,43 @@ func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
 
 // treeMenu is the context menu of the folder dir in the folder tree: it
 // acts on dir, not on the current folder, and doesn't open it.
-func (a *App) treeMenu(c *ui.Context, m *ui.Menu, s *Session, dir string) {
+func (a *App) treeMenu(m *ui.Menu, s *Session, dir string) {
+	c := ui.Current()
 	f := &s.files
-	if m.Item(locales.OpenFolder()).Chosen() {
+	m.Item(locales.OpenFolder()).OnClick(func() {
 		a.openDir(s, dir)
-	}
+	})
 	m.Separator()
 	a.uploadMenuItems(m, s, dir)
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if dir != "/" && m.Item(locales.DownloadAsArchive()).Chosen() {
 		a.downloadDirArchive(s, dir)
 	}
 	m.Separator()
-	if m.Item(locales.NewFolder()).Chosen() {
+	m.Item(locales.NewFolder()).OnClick(func() {
 		a.askNew(s, dir, opMkdir)
-	}
-	if m.Item(locales.NewFile()).Chosen() {
+	})
+	m.Item(locales.NewFile()).OnClick(func() {
 		a.askNew(s, dir, opCreate)
-	}
+	})
 	if dir != "/" {
 		m.Separator()
-		if m.Item(locales.Rename()).Chosen() {
+		m.Item(locales.Rename()).OnClick(func() {
 			a.askRename(s, dir, true)
-		}
-		if m.Item(locales.Delete()).Chosen() {
+		})
+		m.Item(locales.Delete()).OnClick(func() {
 			a.askDelete(s, path.Dir(dir), []string{path.Base(dir)}, true)
-		}
+		})
 	}
 	m.Separator()
-	if m.Item(locales.Refresh()).Chosen() {
+	m.Item(locales.Refresh()).OnClick(func() {
 		if dir == f.cwd {
 			a.openDir(s, dir)
 		} else {
 			a.loadSubdirs(s, dir)
 		}
-	}
-	if m.Item(locales.CopyPath()).Chosen() {
+	})
+	m.Item(locales.CopyPath()).OnClick(func() {
 		c.WriteClipboard(dir)
-	}
+	})
 }

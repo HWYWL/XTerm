@@ -14,6 +14,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -186,10 +187,10 @@ func proxyKinds() ([]config.ProxyKind, []string) {
 
 // proxyPage is the editor's Proxy page. input marks a text input whose
 // Enter is OK.
-func (a *App) proxyPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+func (a *App) proxyPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
 	pf := &ed.proxy
-	ui.Form(c, func() {
-		ui.Field(c, locales.FieldProxyType(), func() {
+	ui.Form(func() {
+		ui.Field(locales.FieldProxyType(), func() {
 			kinds, labels := proxyKinds()
 			chosen := labels[0]
 			for i, k := range kinds {
@@ -197,7 +198,10 @@ func (a *App) proxyPage(c *ui.Context, ed *connEditor, errs map[editorField]stri
 					chosen = labels[i]
 				}
 			}
-			if ui.Select(c, &chosen, labels).Width(220).Changed() {
+			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if ui.Select(&chosen, labels).Style(s.Width(220)).Changed() {
 				for i, l := range labels {
 					if l == chosen {
 						pf.setKind(kinds[i])
@@ -205,26 +209,30 @@ func (a *App) proxyPage(c *ui.Context, ed *connEditor, errs map[editorField]stri
 				}
 			}
 		}).Description(proxyKindHint(pf.kind))
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch pf.kind {
 		case config.ProxySOCKS5, config.ProxyHTTP:
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &pf.addr).Placeholder(locales.FieldHostPlaceholder()))
+			ui.Field(locales.FieldHost(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pf.addr in a *ui.Signal and pass it
+				input(ui.TextInput(&pf.addr).Placeholder(locales.FieldHostPlaceholder()))
 			}).Error(errs[fieldProxyAddr])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &pf.port).Width(90))
+			ui.Field(locales.FieldPort(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pf.port in a *ui.Signal and pass it
+				input(ui.TextInput(&pf.port).Style(s.Width(90)))
 			}).Error(errs[fieldProxyPort])
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &pf.user).Placeholder(locales.ProxyUserPlaceholder()))
+			ui.Field(locales.FieldUser(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pf.user in a *ui.Signal and pass it
+				input(ui.TextInput(&pf.user).Placeholder(locales.ProxyUserPlaceholder()))
 			})
 			if strings.TrimSpace(pf.user) != "" {
-				a.passwordField(c, ed, "proxy-password", locales.FieldPassword(), &pf.password, input).
+				a.passwordField(ed, "proxy-password", locales.FieldPassword(), &pf.password, input).
 					Description(a.rememberNote(ed.remember))
 			}
 		case config.ProxyJump:
 			choices := jumpChoices(pf.hosts, ed.id)
 			if len(choices) == 0 {
-				ui.Field(c, locales.FieldJumpHost(), func() {
-					widgets.Muted(c, locales.NoJumpHosts())
+				ui.Field(locales.FieldJumpHost(), func() {
+					widgets.Muted(locales.NoJumpHosts())
 				}).Error(errs[fieldJumpHost])
 				break
 			}
@@ -236,8 +244,10 @@ func (a *App) proxyPage(c *ui.Context, ed *connEditor, errs map[editorField]stri
 					chosen = ch.label
 				}
 			}
-			ui.Field(c, locales.FieldJumpHost(), func() {
-				if ui.Select(c, &chosen, labels).Width(320).Changed() {
+			ui.Field(locales.FieldJumpHost(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				if ui.Select(&chosen, labels).Style(s.Width(320)).Changed() {
 					for _, ch := range choices {
 						if ch.label == chosen {
 							pf.jump = ch.id
@@ -252,14 +262,14 @@ func (a *App) proxyPage(c *ui.Context, ed *connEditor, errs map[editorField]stri
 // jumpPage is the editor's Jump host page: another saved host to connect
 // through, as OpenSSH's ProxyJump. It is the Proxy page's jump kind alone,
 // so that the host is chosen without the other kinds there.
-func (a *App) jumpPage(c *ui.Context, ed *connEditor, errs map[editorField]string) {
+func (a *App) jumpPage(ed *connEditor, errs map[editorField]string) {
 	pf := &ed.proxy
-	widgets.Muted(c, locales.JumpHostIntro()).FontSize(12)
-	ui.Form(c, func() {
-		ui.Field(c, locales.FieldJumpHost(), func() {
+	widgets.Muted(locales.JumpHostIntro()).Style(s.FontSize(12))
+	ui.Form(func() {
+		ui.Field(locales.FieldJumpHost(), func() {
 			choices := jumpChoices(pf.hosts, ed.id)
 			if len(choices) == 0 {
-				widgets.Muted(c, locales.NoJumpHosts())
+				widgets.Muted(locales.NoJumpHosts())
 				return
 			}
 			none := locales.JumpHostNone()
@@ -272,7 +282,10 @@ func (a *App) jumpPage(c *ui.Context, ed *connEditor, errs map[editorField]strin
 					chosen = ch.label
 				}
 			}
-			if ui.Select(c, &chosen, labels).Width(320).Changed() {
+			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if ui.Select(&chosen, labels).Style(s.Width(320)).Changed() {
 				id := ""
 				for _, ch := range choices {
 					if ch.label == chosen {
@@ -284,7 +297,7 @@ func (a *App) jumpPage(c *ui.Context, ed *connEditor, errs map[editorField]strin
 		}).Error(errs[fieldJumpHost]).Description(locales.JumpHostNote())
 	})
 	if pf.kind == config.ProxySOCKS5 || pf.kind == config.ProxyHTTP {
-		widgets.Muted(c, locales.JumpHostProxySet()).FontSize(12)
+		widgets.Muted(locales.JumpHostProxySet()).Style(s.FontSize(12))
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,32 +13,37 @@ import (
 // know yet what closing means: quit, or keep running in the tray, with a
 // box that remembers the answer for the next time. Escape, or a click
 // outside it, cancels, and the window stays open.
-func (a *App) closeAskView(c *ui.Context) {
+func (a *App) closeAskView() {
 	if !a.closeAsk {
 		return
 	}
 	open := true
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(400).Gap(12).Children(func() {
-			ui.Text(c, locales.CloseAskTitle()).FontSize(16).Bold()
-			ui.Text(c, locales.CloseAskBody())
-			ui.Checkbox(c, &a.closeAskRemember, locales.CloseAskRemember())
-			widgets.Muted(c, locales.CloseAskNote()).FontSize(12)
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				if ui.Button(c, locales.Cancel()).Clicked() {
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		ui.Column().Style(s.Width(400), s.Gap(12)).Children(func() {
+			ui.Text(locales.CloseAskTitle()).Style(s.FontSize(16), s.FontWeight(s.Bold))
+			ui.Text(locales.CloseAskBody())
+			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep a.closeAskRemember in a *ui.Signal and pass it
+			ui.Checkbox(&a.closeAskRemember, locales.CloseAskRemember())
+			widgets.Muted(locales.CloseAskNote()).Style(s.FontSize(12))
+			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				ui.Button(locales.Cancel()).OnClick(func() {
 					open = false
-				}
+				})
 				// A system without a tray has nowhere to keep the app.
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if a.plat.HasTray() {
-					if ui.Button(c, locales.CloseAskTray()).Clicked() {
+					ui.Button(locales.CloseAskTray()).OnClick(func() {
 						open = false
 						a.closeChosen(config.CloseTray)
-					}
+					})
 				}
-				if ui.PrimaryButton(c, locales.CloseAskQuit()).Clicked() {
+				ui.PrimaryButton(locales.CloseAskQuit()).OnClick(func() {
 					open = false
 					a.closeChosen(config.CloseQuit)
-				}
+				})
 			})
 		})
 	})

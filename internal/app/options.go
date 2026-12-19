@@ -6,6 +6,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -46,7 +47,7 @@ type optionPage struct {
 	title  func() string
 	// view builds the page below its title; nil shows that it is still to
 	// come.
-	view func(a *App, c *ui.Context)
+	view func(a *App)
 }
 
 // optionPages are the options window's pages, in the order of its tree,
@@ -129,80 +130,95 @@ func (a *App) openOptions() { a.openWindow(optionsWindow, a.optionsView) }
 
 // optionsView is the options window: the pages, and Done below them.
 // The options apply as they change, so there is nothing to confirm.
-func (a *App) optionsView(c *ui.Context) {
+func (a *App) optionsView() {
 	pages := make([]widgets.NavPage, len(optionPages))
 	for i, p := range optionPages {
-		pages[i] = widgets.NavPage{ID: p.id, Parent: p.parent, Title: p.title, View: func(c *ui.Context) {
+		pages[i] = widgets.NavPage{ID: p.id, Parent: p.parent, Title: p.title, View: func() {
 			if p.view == nil {
-				widgets.Muted(c, locales.OptionsComingLater())
+				widgets.Muted(locales.OptionsComingLater())
 				return
 			}
-			p.view(a, c)
+			p.view(a)
 		}}
 	}
-	ui.Column(c).Fill().Children(func() {
-		widgets.NavPages(c, &a.optionsNav, pages).Grow(1).MinHeight(0)
-		ui.Row(c).Padding(10, 14).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
-			if ui.PrimaryButton(c, locales.Done()).Clicked() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		widgets.NavPages(&a.optionsNav, pages).Style(s.Grow(1), s.MinHeight(0))
+		ui.Row().Style(s.Padding(10, 14), s.Justify(s.End), s.BorderColor(theme.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.PrimaryButton(locales.Done()).OnClick(func() {
 				a.closeWindow(WindowOptions)
-			}
+			})
 		})
 	})
 }
 
 // generalPage is the General page: the language, the appearance, how
 // tabs open, and what closing the window does.
-func (a *App) generalPage(c *ui.Context) {
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Text(c, locales.SettingsLanguage()).Bold()
+func (a *App) generalPage() {
+	ui.Column().Style(s.Gap(8)).Children(func() {
+		ui.Text(locales.SettingsLanguage()).Style(s.FontWeight(s.Bold))
 		chosen := a.settings.Language
-		ui.RadioGroup(c, func() {
-			ui.Radio(c, &chosen, "", locales.FollowSystem())
+		ui.RadioGroup(func() {
+			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+			ui.Radio(&chosen, "", locales.FollowSystem())
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, tag := range a.plat.Languages() {
-				ui.Radio(c, &chosen, tag, i18n.Autonym(tag))
+				// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+				ui.Radio(&chosen, tag, i18n.Autonym(tag))
 			}
-		}).Row().Gap(16).Label(locales.SettingsLanguage())
+		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.SettingsLanguage())
 		if chosen != a.settings.Language {
 			a.setLanguage(chosen)
 		}
 	})
-	a.appearanceRow(c)
+	a.appearanceRow()
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsTabsAndWindow()).Bold()
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsTabsAndWindow()).Style(s.FontWeight(s.Bold))
 		autoSelect := !a.settings.NoAutoSelectTab
-		if ui.Checkbox(c, &autoSelect, locales.OptionAutoSelectTab()).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep autoSelect in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&autoSelect, locales.OptionAutoSelectTab()).Changed() {
 			a.changeSettings(func() { a.settings.NoAutoSelectTab = !autoSelect })
 		}
 		// What closing the window does, as the tray's menu sets it too.
 		closeNow := a.CloseAction()
-		ui.RadioGroup(c, func() {
-			ui.Radio(c, &closeNow, config.CloseAsk, locales.OptionCloseAsk())
-			ui.Radio(c, &closeNow, config.CloseTray, locales.OptionCloseTray())
-			ui.Radio(c, &closeNow, config.CloseQuit, locales.OptionCloseQuit())
-		}).Row().Gap(16).Label(locales.OptionCloseAction())
+		ui.RadioGroup(func() {
+			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep closeNow in a *ui.Signal and pass it
+			ui.Radio(&closeNow, config.CloseAsk, locales.OptionCloseAsk())
+			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep closeNow in a *ui.Signal and pass it
+			ui.Radio(&closeNow, config.CloseTray, locales.OptionCloseTray())
+			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep closeNow in a *ui.Signal and pass it
+			ui.Radio(&closeNow, config.CloseQuit, locales.OptionCloseQuit())
+		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.OptionCloseAction())
 		if closeNow != a.CloseAction() {
 			a.changeSettings(func() { a.settings.CloseAction = closeNow })
 		}
 		confirm := !a.settings.NoConfirmClose
-		if ui.Checkbox(c, &confirm, locales.OptionConfirmClose()).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep confirm in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&confirm, locales.OptionConfirmClose()).Changed() {
 			a.changeSettings(func() { a.settings.NoConfirmClose = !confirm })
 		}
-		widgets.Muted(c, locales.OptionConfirmCloseNote()).FontSize(12).PaddingStart(18)
+		widgets.Muted(locales.OptionConfirmCloseNote()).Style(s.FontSize(12), s.PaddingStart(18))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsConnections()).Bold()
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.OptionKeepAliveBefore())
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsConnections()).Style(s.FontWeight(s.Bold))
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Text(locales.OptionKeepAliveBefore())
 			secs := float64(a.settings.KeepAliveInterval())
-			if ui.NumberInput(c, &secs, 0, config.MaxKeepAliveSeconds, 1).Width(110).Label(locales.OptionKeepAliveLabel()).Changed() {
+			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep secs in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if ui.NumberInput(&secs, 0, config.MaxKeepAliveSeconds, 1).Style(s.Width(110)).Label(locales.OptionKeepAliveLabel()).Changed() {
 				a.changeSettings(func() { a.settings.SetKeepAliveInterval(int(secs)) })
 			}
-			ui.Text(c, locales.OptionKeepAliveAfter())
+			ui.Text(locales.OptionKeepAliveAfter())
 		})
-		widgets.Muted(c, locales.OptionKeepAliveNote()).FontSize(12)
-		a.agentOption(c)
+		widgets.Muted(locales.OptionKeepAliveNote()).Style(s.FontSize(12))
+		a.agentOption()
 	})
 }
 

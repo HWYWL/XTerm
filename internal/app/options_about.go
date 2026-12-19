@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/icons"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -29,74 +30,73 @@ var aboutLogo = ui.MustParseSVG(logoData)
 
 // aboutPage is Options › About: what the app is, its build, its projects
 // and its updates.
-func (a *App) aboutPage(c *ui.Context) {
+func (a *App) aboutPage() {
 	st := a.plat.Updates()
-	ui.Column(c).Gap(14).Children(func() {
+	ui.Column().Style(style.Gap(14)).Children(func() {
 		// The product card.
-		ui.Column(c).Padding(16).Radius(10).Background(theme.Surface).Border(1, theme.Border).Gap(8).Children(func() {
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Image(c, aboutLogo).Size(48, 48).Shrink(0)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, locales.AppTitle()).Bold().FontSize(19)
-					ui.Text(c, locales.AboutIntro()).FontSize(12).TextColor(theme.TextMuted).Wrap()
+		ui.Column().Style(style.Padding(16), style.Radius(10), style.Background(theme.Surface), style.BorderWidth(1), style.BorderColor(theme.Border), style.Gap(8)).Children(func() {
+			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+				ui.Image(aboutLogo).Style(style.Width(48), style.Height(48), style.NoShrink(true))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Text(locales.AppTitle()).Style(style.FontWeight(style.Bold), style.FontSize(19))
+					ui.Text(locales.AboutIntro()).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
 				})
 			})
 		})
 
-		aboutSection(c, locales.AboutVersionInfo())
-		ui.Column(c).Padding(10).Radius(10).Background(theme.Surface).Border(1, theme.Border).Gap(8).Children(func() {
-			ui.Row(c).Gap(8).Children(func() {
-				aboutInfo(c, "circle-arrow-down", locales.AboutVersion(), versionLabel(st.Version))
-				aboutInfo(c, "laptop", locales.AboutPlatform(), platformLabel())
+		aboutSection(locales.AboutVersionInfo())
+		ui.Column().Style(style.Padding(10), style.Radius(10), style.Background(theme.Surface), style.BorderWidth(1), style.BorderColor(theme.Border), style.Gap(8)).Children(func() {
+			ui.Row().Style(style.Gap(8)).Children(func() {
+				aboutInfo("circle-arrow-down", locales.AboutVersion(), versionLabel(st.Version))
+				aboutInfo("laptop", locales.AboutPlatform(), platformLabel())
 			})
-			ui.Row(c).Gap(8).Children(func() {
-				aboutInfo(c, "pencil", locales.AboutBuild(), buildLabel())
-				aboutInfo(c, "terminal", locales.AboutRuntime(), runtime.Version())
+			ui.Row().Style(style.Gap(8)).Children(func() {
+				aboutInfo("pencil", locales.AboutBuild(), buildLabel())
+				aboutInfo("terminal", locales.AboutRuntime(), runtime.Version())
 			})
 		})
 
-		aboutSection(c, locales.AboutProjects())
-		ui.Row(c).Gap(8).AlignItems(ui.Stretch).Children(func() {
-			a.aboutProject(c, "terminal", locales.AboutSource(), "HWYWL/XTerm", projectURL)
-			a.aboutProject(c, "app-window", locales.AboutUpstream(), "TooonyChen/finallyshell", upstreamURL)
+		aboutSection(locales.AboutProjects())
+		ui.Row().Style(style.Gap(8), style.Align(style.Stretch)).Children(func() {
+			a.aboutProject("terminal", locales.AboutSource(), "HWYWL/XTerm", projectURL)
+			a.aboutProject("app-window", locales.AboutUpstream(), "TooonyChen/finallyshell", upstreamURL)
 		})
 	})
-	a.updatesSection(c)
+	a.updatesSection()
 }
 
 // aboutInfo is one cell of the version card: its icon and label over its
 // value.
-func aboutSection(c *ui.Context, title string) {
-	ui.Text(c, title).Bold().FontSize(12).Padding(4, 0, 0, 0)
+func aboutSection(title string) {
+	ui.Text(title).Style(style.FontWeight(style.Bold), style.FontSize(12), style.Padding(4, 0, 0, 0))
 }
 
-func aboutInfo(c *ui.Context, icon, label, value string) {
-	ui.Column(c).Grow(1).MinWidth(0).Gap(3).Padding(14).Radius(8).
-		Background(theme.Background.Alpha(0.35)).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Get(icon)).FontSize(13).TextColor(theme.TextMuted)
-			ui.Text(c, label).FontSize(11).TextColor(theme.TextMuted)
+func aboutInfo(icon, label, value string) {
+	// TODO(mygo 1.0): .Background(theme.Background.Alpha(0.35)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3), style.Padding(14), style.Radius(8), style.Background(theme.Background.Alpha(0.35))).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Get(icon)).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
+			ui.Text(label).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
 		})
-		ui.Text(c, value).FontSize(12).SingleLine().Ellipsis("…")
+		ui.Text(value).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"))
 	})
 }
 
 // aboutProject is a project card: its logo and name, and the link to its
 // source.
-func (a *App) aboutProject(c *ui.Context, icon, label, name, url string) {
-	ui.Column(c).Grow(1).MinWidth(0).Gap(8).Padding(14).Radius(9).
-		Background(theme.Surface).Border(1, theme.Border).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(26, 26).Radius(6).Background(theme.Surface).Center().Children(func() {
-				ui.Icon(c, icons.Get(icon)).FontSize(16)
+func (a *App) aboutProject(icon, label, name, url string) {
+	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(8), style.Padding(14), style.Radius(9), style.Background(theme.Surface), style.BorderWidth(1), style.BorderColor(theme.Border)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(26), style.Height(26), style.Radius(6), style.Background(theme.Surface), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Icon(icons.Get(icon)).Style(style.FontSize(16))
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, label).FontSize(12).Bold().SingleLine()
-				ui.Text(c, name).FontSize(10.5).TextColor(theme.TextMuted).SingleLine().Ellipsis("…")
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+				ui.Text(label).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true))
+				ui.Text(name).Style(style.FontSize(10.5), style.TextColor(theme.TextMuted), style.SingleLine(true), style.Ellipsis("…"))
 			})
-			ui.Icon(c, icons.Get("external-link")).FontSize(12).TextColor(theme.TextMuted)
+			ui.Icon(icons.Get("external-link")).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
 		})
-		ui.Link(c, shortURL(url), url).FontSize(10.5).SingleLine().Ellipsis("…")
+		ui.Link(shortURL(url), url).Style(style.FontSize(10.5), style.SingleLine(true), style.Ellipsis("…"))
 	})
 }
 

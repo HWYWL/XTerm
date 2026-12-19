@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -435,59 +436,68 @@ func (a *App) dbAskDrop(s *Session, obj dbObject) {
 }
 
 // dbViewMenu is a view's context menu.
-func (a *App) dbViewMenu(c *ui.Context, m *ui.Menu, s *Session, name string) {
-	if m.Item(locales.DatabaseEditDefinition()).Chosen() {
+func (a *App) dbViewMenu(m *ui.Menu, s *Session, name string) {
+	c := ui.Current()
+	m.Item(locales.DatabaseEditDefinition()).OnClick(func() {
 		a.dbOpenView(s, name)
-	}
-	if m.Item(locales.DatabaseQueryData()).Chosen() {
+	})
+	m.Item(locales.DatabaseQueryData()).OnClick(func() {
 		a.dbOpenTable(s, name)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.DatabaseCopyName()).Chosen() {
+	m.Item(locales.DatabaseCopyName()).OnClick(func() {
 		c.WriteClipboard(name)
-	}
-	if m.Item(locales.Rename()).Chosen() {
+	})
+	m.Item(locales.Rename()).OnClick(func() {
 		a.dbAskRename(s, dbObject{kind: dbObjectView, name: name})
-	}
-	if m.Item(locales.Delete()).Chosen() {
+	})
+	m.Item(locales.Delete()).OnClick(func() {
 		a.dbAskDrop(s, dbObject{kind: dbObjectView, name: name})
-	}
+	})
 }
 
 // dbRoutineMenu is a procedure's or function's context menu.
-func (a *App) dbRoutineMenu(c *ui.Context, m *ui.Menu, s *Session, name string) {
-	if m.Item(locales.DatabaseEditDefinition()).Chosen() {
+func (a *App) dbRoutineMenu(m *ui.Menu, s *Session, name string) {
+	c := ui.Current()
+	m.Item(locales.DatabaseEditDefinition()).OnClick(func() {
 		a.dbOpenRoutine(s, name)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.DatabaseCopyName()).Chosen() {
+	m.Item(locales.DatabaseCopyName()).OnClick(func() {
 		c.WriteClipboard(name)
-	}
+	})
 	obj := dbObject{kind: routineKindOf(&s.dbState, name), name: name}
-	if m.Item(locales.Rename()).Chosen() {
+	m.Item(locales.Rename()).OnClick(func() {
 		a.dbAskRename(s, obj)
-	}
-	if m.Item(locales.Delete()).Chosen() {
+	})
+	m.Item(locales.Delete()).OnClick(func() {
 		a.dbAskDrop(s, obj)
-	}
+	})
 }
 
 // databaseDialogs draws the object prompts over the window.
-func (a *App) databaseDialogs(c *ui.Context) {
+func (a *App) databaseDialogs() {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if p := a.dbPrompt; p != nil {
 		open := true
-		ui.Modal(c, &open, func() {
-			ui.Column(c).Width(360).Gap(12).Children(func() {
-				ui.Text(c, p.title).FontSize(15).Bold()
+		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+		ui.Modal(&open, func() {
+			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
+				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				name := strings.TrimSpace(p.value)
-				submit := ui.TextInput(c, &p.value).Label(p.label).AutoFocus().Submitted()
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					if ui.Button(c, locales.Cancel()).Clicked() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+				submit := ui.TextInput(&p.value).Label(p.label).AutoFocus().Submitted()
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					ui.Button(locales.Cancel()).OnClick(func() {
 						open = false
-					}
-					if ui.PrimaryButton(c, locales.Ok()).Disabled(name == "").Clicked() {
+					})
+					// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					ui.PrimaryButton(locales.Ok()).Disabled(name == "").OnClick(func() {
 						submit = true
-					}
+					})
 				})
 				if submit && name != "" {
 					open = false
@@ -499,20 +509,22 @@ func (a *App) databaseDialogs(c *ui.Context) {
 			a.dbPrompt = nil
 		}
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if q := a.dbQuestion; q != nil {
 		open := true
-		ui.Modal(c, &open, func() {
-			ui.Column(c).Width(400).Gap(12).Children(func() {
-				ui.Text(c, q.title).FontSize(15).Bold()
-				ui.Text(c, q.body).Wrap()
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					if ui.Button(c, locales.Cancel()).Clicked() {
+		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+		ui.Modal(&open, func() {
+			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
+				ui.Text(q.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
+				ui.Text(q.body)
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					ui.Button(locales.Cancel()).OnClick(func() {
 						open = false
-					}
-					if ui.PrimaryButton(c, locales.Ok()).Clicked() {
+					})
+					ui.PrimaryButton(locales.Ok()).OnClick(func() {
 						open = false
 						q.yes()
-					}
+					})
 				})
 			})
 		})

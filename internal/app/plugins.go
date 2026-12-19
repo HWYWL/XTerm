@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/icons"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -394,72 +395,77 @@ func (a *App) openPlugins() {
 }
 
 // pluginsView is the window: the note, the categories and the tiles.
-func (a *App) pluginsView(c *ui.Context) {
-	ui.Column(c).Fill().Padding(12, 14, 12, 14).Gap(10).Children(func() {
-		ui.Text(c, locales.PluginsNote()).FontSize(11).TextColor(theme.TextMuted).MaxLines(2)
-		a.pluginChips(c)
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() { a.pluginTiles(c) })
+func (a *App) pluginsView() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 14, 12, 14), style.Gap(10)).Children(func() {
+		ui.Text(locales.PluginsNote()).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.MaxLines(2))
+		a.pluginChips()
+		ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.pluginTiles() })
 	})
 }
 
 // pluginChips are the categories: all of them, then each that has plugins.
-func (a *App) pluginChips(c *ui.Context) {
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		a.pluginChip(c, pluginCatAll, locales.PluginsAll(), len(pluginList))
+func (a *App) pluginChips() {
+	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		a.pluginChip(pluginCatAll, locales.PluginsAll(), len(pluginList))
 		for _, cat := range pluginCategoriesInUse() {
-			a.pluginChip(c, cat.id, cat.name(), pluginCategoryCount(cat.id))
+			a.pluginChip(cat.id, cat.name(), pluginCategoryCount(cat.id))
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 	})
 }
 
 // pluginChip is one category, the chosen one as the primary button.
-func (a *App) pluginChip(c *ui.Context, id, name string, n int) {
+func (a *App) pluginChip(id, name string, n int) {
 	label := name + " " + strconv.Itoa(n)
 	var chip ui.Element
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.pluginCat == id {
-		chip = ui.PrimaryButton(c, label)
+		chip = ui.PrimaryButton(label)
 	} else {
-		chip = ui.Button(c, label)
+		chip = ui.Button(label)
 	}
-	if chip.Clicked() {
+	// TODO(mygo 1.0): this handler changes a.pluginCat, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	chip.OnClick(func() {
 		a.pluginCat = id
-	}
+	})
 }
 
 // pluginTile is one plugin: its icon, name and description over the status,
 // the pin and the switch.
-func (a *App) pluginTile(c *ui.Context, p pluginDef) {
+func (a *App) pluginTile(p pluginDef) {
 	on := a.plugins.isOn(p.id)
-	tile := ui.Column(c).Basis(0).Grow(1).Shrink(1).MinWidth(0).Height(108).
-		Padding(10, 12, 8, 12).Radius(8).Border(1, theme.Border)
+	tile := ui.Column().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(108), style.Padding(10, 12, 8, 12), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border))
 	if on {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		tile.Border(1, theme.Accent.Alpha(0.5))
 	}
 	tile.Children(func() {
 		canOpen := on && p.kind == pluginOpen
-		head := ui.Row(c).Gap(8).AlignItems(ui.Start).Grow(1).MinHeight(0)
+		head := ui.Row().Style(style.Gap(8), style.Align(style.Start), style.Grow(1), style.MinHeight(0))
 		if canOpen {
-			head.Cursor(ui.CursorPointer)
+			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+			head.Cursor(style.CursorPointer)
 		}
 		head.Children(func() {
 			color := theme.TextMuted
 			if on {
 				color = theme.Accent
 			}
-			ui.Icon(c, icons.Get(p.icon)).FontSize(20).TextColor(color).Shrink(0)
-			ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-				name := ui.Text(c, p.name()).FontSize(12).SingleLine().MinWidth(0)
+			ui.Icon(icons.Get(p.icon)).Style(style.FontSize(20), style.TextColor(color), style.NoShrink(true))
+			ui.Column().Style(style.Gap(2), style.Grow(1), style.MinWidth(0)).Children(func() {
+				name := ui.Text(p.name()).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0))
 				if on {
+					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
 					name.FontWeight(600)
 				}
-				ui.Text(c, p.desc()).FontSize(10).TextColor(theme.TextMuted).MaxLines(2).Ellipsis("…")
+				ui.Text(p.desc()).Style(style.FontSize(10), style.TextColor(theme.TextMuted), style.MaxLines(2), style.Ellipsis("…"))
 			})
 		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if canOpen && head.Clicked() {
 			a.openPlugin(p.id)
 		}
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			// The switch's own state is read back below: the widget writes
 			// to it as the user clicks it.
 			status := locales.PluginsDisabled()
@@ -469,22 +475,25 @@ func (a *App) pluginTile(c *ui.Context, p pluginDef) {
 					status = locales.PluginsOpen()
 				}
 			}
-			if ui.Button(c, status).FontSize(10).Disabled(!canOpen).Clicked() {
+			ui.Button(status).Style(style.FontSize(10)).Disabled(!canOpen).OnClick(func() {
 				a.openPlugin(p.id)
-			}
-			ui.Spacer(c)
+			})
+			ui.Spacer()
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if on && pluginCanPin(p.id) {
 				pinned := a.plugins.isPinned(p.id)
 				label := locales.PluginsPin()
 				if pinned {
 					label = locales.PluginsPinned()
 				}
-				if ui.Button(c, label).FontSize(10).Clicked() {
+				ui.Button(label).Style(style.FontSize(10)).OnClick(func() {
 					a.pinPlugin(p.id, !pinned)
-				}
+				})
 			}
 			switched := on
-			ui.Switch(c, &switched).Label(p.name()).Shrink(0)
+			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep switched in a *ui.Signal and pass it
+			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: ui.Switch(on, "Label")
+			ui.Switch(&switched).Label(p.name()).Style(style.NoShrink(true))
 			if switched != on {
 				a.setPlugin(p.id, switched)
 			}
@@ -494,16 +503,17 @@ func (a *App) pluginTile(c *ui.Context, p pluginDef) {
 
 // pluginTiles are the tiles of the category shown, pluginCols to a row, with
 // empty ones after them so that the tiles keep their width.
-func (a *App) pluginTiles(c *ui.Context) {
+func (a *App) pluginTiles() {
 	list := pluginsInCategory(a.pluginCat)
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for i := 0; i < len(list); i += pluginCols {
 		row := list[i:min(i+pluginCols, len(list))]
-		ui.Row(c).Gap(8).Padding(0, 0, 8, 0).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(0, 0, 8, 0)).Children(func() {
 			for _, p := range row {
-				a.pluginTile(c, p)
+				a.pluginTile(p)
 			}
 			for j := len(row); j < pluginCols; j++ {
-				ui.Box(c).Basis(0).Grow(1).Shrink(1).MinWidth(0)
+				ui.Box().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			}
 		})
 	}

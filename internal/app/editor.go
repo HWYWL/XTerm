@@ -16,6 +16,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -625,10 +626,10 @@ var termTypes = []string{"xterm-256color", "xterm", "xterm-color", "vt100", "vt2
 // protocolRow is the row of protocols at the top of the editor: SSH and
 // Redis, either of which it configures, chosen; and the others, which are
 // not supported yet, muted and saying so.
-func (a *App) protocolRow(c *ui.Context, ed *connEditor) {
-	ui.Row(c).Padding(10, 14).Justify(ui.Center).Children(func() {
-		ui.Row(c).Padding(3).Radius(14).Gap(2).AlignItems(ui.Center).
-			Background(theme.Surface).Border(1, theme.Border).Children(func() {
+func (a *App) protocolRow(ed *connEditor) {
+	ui.Row().Style(style.Padding(10, 14), style.Justify(style.Center)).Children(func() {
+		ui.Row().Style(style.Padding(3), style.Radius(14), style.Gap(2), style.Align(style.Center), style.Background(theme.Surface), style.BorderWidth(1), style.BorderColor(theme.Border)).Children(func() {
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, p := range editorProtocols {
 				active := p.id == ed.protocol
 				supported := p.id == editorSSH || p.id == editorSFTP || p.id == editorRedis || p.id == editorObject ||
@@ -637,25 +638,32 @@ func (a *App) protocolRow(c *ui.Context, ed *connEditor) {
 				if ed.id != "" && p.id != ed.protocol {
 					supported = false
 				}
-				pill := ui.Row(c).Height(26).Padding(0, 10).Radius(11).
-					AlignItems(ui.Center).Justify(ui.Center)
+				pill := ui.Row().Style(style.Height(26), style.Padding(0, 10), style.Radius(11), style.Align(style.Center), style.Justify(style.Center))
 				if active {
+					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					pill.Background(theme.Background).Border(1, theme.Border)
 				}
 				pill.Children(func() {
-					text := ui.Text(c, protocolTabName(p)).FontSize(12).SingleLine()
+					text := ui.Text(protocolTabName(p)).Style(style.FontSize(12), style.SingleLine(true))
 					if active {
+						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						text.TextColor(theme.Text).FontWeight(600)
 					} else if supported {
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						text.TextColor(theme.TextMuted)
 					} else {
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						text.TextColor(theme.TextMuted.Alpha(0.6))
 					}
 				})
 				if !supported {
 					pill.Tooltip(locales.ProtocolUnsupported())
 				}
-				if supported && pill.Cursor(ui.CursorPointer).Clicked() {
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+				if supported && pill.Cursor(style.CursorPointer).Clicked() {
 					a.chooseProtocol(ed, p.id)
 				}
 			}
@@ -768,15 +776,18 @@ func (a *App) chooseProtocol(ed *connEditor, id string) {
 // editorView is the connection editor's window: the pages on the left,
 // OK and Cancel below. Enter is OK, but in the notes, where it breaks
 // the line, and Escape is Cancel.
-func (a *App) editorView(c *ui.Context) {
+func (a *App) editorView() {
+	c := ui.Current()
 	ed := a.editor
 	if ed == nil {
 		return
 	}
 	// Enter where no field takes it, and Enter in a text input, which
 	// takes it as submitting.
+	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 	submit := c.Shortcut(0, ui.KeyEnter)
 	input := func(e ui.Element) ui.Element {
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		submit = e.Submitted() || submit
 		return e
 	}
@@ -791,32 +802,32 @@ func (a *App) editorView(c *ui.Context) {
 	if ed.nav.Page == "" {
 		ed.nav.Page = protocolPage(ed.protocol)
 	}
-	main := widgets.NavPage{ID: editorSSH, Hidden: true, Title: locales.EditorPageSSH, View: func(c *ui.Context) { a.sshPage(c, ed, errs, input) }}
+	main := widgets.NavPage{ID: editorSSH, Hidden: true, Title: locales.EditorPageSSH, View: func() { a.sshPage(ed, errs, input) }}
 	switch ed.protocol {
 	case editorRedis:
-		main = widgets.NavPage{ID: editorRedis, Hidden: true, Title: locales.EditorPageRedis, View: func(c *ui.Context) { a.redisPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorRedis, Hidden: true, Title: locales.EditorPageRedis, View: func() { a.redisPage(ed, errs, input) }}
 	case editorObject:
-		main = widgets.NavPage{ID: editorObject, Hidden: true, Title: locales.EditorPageObject, View: func(c *ui.Context) { a.objectPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorObject, Hidden: true, Title: locales.EditorPageObject, View: func() { a.objectPage(ed, errs, input) }}
 	case editorSerial:
-		main = widgets.NavPage{ID: editorSerial, Hidden: true, Title: locales.EditorPageSerial, View: func(c *ui.Context) { a.serialPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorSerial, Hidden: true, Title: locales.EditorPageSerial, View: func() { a.serialPage(ed, errs, input) }}
 	case editorDatabase:
-		main = widgets.NavPage{ID: editorDatabase, Hidden: true, Title: locales.EditorPageDatabase, View: func(c *ui.Context) { a.databasePage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorDatabase, Hidden: true, Title: locales.EditorPageDatabase, View: func() { a.databasePage(ed, errs, input) }}
 	case editorTelnet:
-		main = widgets.NavPage{ID: editorTelnet, Hidden: true, Title: locales.EditorPageTelnet, View: func(c *ui.Context) { a.telnetPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorTelnet, Hidden: true, Title: locales.EditorPageTelnet, View: func() { a.telnetPage(ed, errs, input) }}
 	case editorADB:
-		main = widgets.NavPage{ID: editorADB, Hidden: true, Title: locales.EditorPageADB, View: func(c *ui.Context) { a.adbPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorADB, Hidden: true, Title: locales.EditorPageADB, View: func() { a.adbPage(ed, errs, input) }}
 	case editorRDP:
-		main = widgets.NavPage{ID: editorRDP, Hidden: true, Title: locales.EditorPageRDP, View: func(c *ui.Context) { a.rdpPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorRDP, Hidden: true, Title: locales.EditorPageRDP, View: func() { a.rdpPage(ed, errs, input) }}
 	case editorVNC:
-		main = widgets.NavPage{ID: editorVNC, Hidden: true, Title: locales.EditorPageVNC, View: func(c *ui.Context) { a.vncPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorVNC, Hidden: true, Title: locales.EditorPageVNC, View: func() { a.vncPage(ed, errs, input) }}
 	case editorWSL:
-		main = widgets.NavPage{ID: editorWSL, Hidden: true, Title: locales.EditorPageWSL, View: func(c *ui.Context) { a.wslPage(c, ed, errs, input) }}
+		main = widgets.NavPage{ID: editorWSL, Hidden: true, Title: locales.EditorPageWSL, View: func() { a.wslPage(ed, errs, input) }}
 	}
 	pages := []widgets.NavPage{main}
 	if ed.protocol == editorSFTP {
 		pages = append(pages,
-			widgets.NavPage{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
-			widgets.NavPage{ID: editorJump, Title: locales.EditorPageJumpHost, View: func(c *ui.Context) { a.jumpPage(c, ed, errs) }},
+			widgets.NavPage{ID: editorProxy, Title: locales.EditorPageProxy, View: func() { a.proxyPage(ed, errs, input) }},
+			widgets.NavPage{ID: editorJump, Title: locales.EditorPageJumpHost, View: func() { a.jumpPage(ed, errs) }},
 		)
 	}
 	// A serial port and a Telnet server have no shell of their own to
@@ -828,28 +839,31 @@ func (a *App) editorView(c *ui.Context) {
 		ed.protocol != editorTelnet && ed.protocol != editorADB &&
 		ed.protocol != editorRDP && ed.protocol != editorVNC && ed.protocol != editorWSL {
 		pages = append(pages,
-			widgets.NavPage{ID: editorTerminal, Title: locales.EditorPageTerminal, View: func(c *ui.Context) { a.terminalPage(c, ed, errs, input) }},
-			widgets.NavPage{ID: editorProxy, Title: locales.EditorPageProxy, View: func(c *ui.Context) { a.proxyPage(c, ed, errs, input) }},
-			widgets.NavPage{ID: editorTunnels, Title: locales.EditorPageTunnels, View: func(c *ui.Context) { a.tunnelsPage(c, ed) }},
-			widgets.NavPage{ID: editorJump, Title: locales.EditorPageJumpHost, View: func(c *ui.Context) { a.jumpPage(c, ed, errs) }},
+			widgets.NavPage{ID: editorTerminal, Title: locales.EditorPageTerminal, View: func() { a.terminalPage(ed, errs, input) }},
+			widgets.NavPage{ID: editorProxy, Title: locales.EditorPageProxy, View: func() { a.proxyPage(ed, errs, input) }},
+			widgets.NavPage{ID: editorTunnels, Title: locales.EditorPageTunnels, View: func() { a.tunnelsPage(ed) }},
+			widgets.NavPage{ID: editorJump, Title: locales.EditorPageJumpHost, View: func() { a.jumpPage(ed, errs) }},
 		)
 	}
-	ui.Column(c).Fill().Children(func() {
-		a.protocolRow(c, ed)
-		widgets.NavPages(c, &ed.nav, pages).Grow(1).MinHeight(0)
-		ui.Row(c).Gap(8).Padding(10, 16).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.protocolRow(ed)
+		widgets.NavPages(&ed.nav, pages).Style(style.Grow(1), style.MinHeight(0))
+		ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.Align(style.Center), style.BorderColor(theme.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if ed.saveErr != nil {
-				ui.Text(c, ed.saveErr()).TextColor(theme.Danger).Grow(1).MinWidth(0)
+				ui.Text(ed.saveErr()).Style(style.TextColor(theme.Danger), style.Grow(1), style.MinWidth(0))
 			} else {
-				ui.Spacer(c)
+				ui.Spacer()
 			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			// TODO(mygo 1.0): this handler changes a.focusBack, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.focusBack = true
 				a.closeWindow(WindowEditor)
-			}
-			if ui.PrimaryButton(c, locales.Ok()).Clicked() {
+			})
+			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.PrimaryButton(locales.Ok()).OnClick(func() {
 				submit = true
-			}
+			})
 		})
 	})
 	if submit && a.editor == ed {
@@ -860,11 +874,11 @@ func (a *App) editorView(c *ui.Context) {
 // passwordField is a field of a password, with an eye that shows and hides
 // what it holds. key names the field in the editor, so that each password
 // has its own eye.
-func (a *App) passwordField(c *ui.Context, ed *connEditor, key, label string, value *string, input func(ui.Element) ui.Element) ui.Element {
+func (a *App) passwordField(ed *connEditor, key, label string, value *string, input func(ui.Element) ui.Element) ui.Element {
 	show := ed.show[key]
-	return ui.Field(c, label, func() {
-		ui.Row(c).Grow(1).Gap(6).AlignItems(ui.Center).Children(func() {
-			field := ui.TextInput(c, value).Grow(1).MinWidth(0)
+	return ui.Field(label, func() {
+		ui.Row().Style(style.Grow(1), style.Gap(6), style.Align(style.Center)).Children(func() {
+			field := ui.TextInput(value).Style(style.Grow(1), style.MinWidth(0))
 			if !show {
 				field.Password()
 			}
@@ -873,12 +887,13 @@ func (a *App) passwordField(c *ui.Context, ed *connEditor, key, label string, va
 				field.AutoFocus()
 				ed.focusPassword = ""
 			}
-			eye := ui.Box(c).Size(26, 26).Center().Radius(4).Shrink(0).
-				Label(locales.ShowPassword()).Tooltip(locales.ShowPassword()).Cursor(ui.CursorPointer)
+			eye := ui.Box().Style(style.Width(26), style.Height(26), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.ShowPassword()).Tooltip(locales.ShowPassword())
 			if show {
 				eye.Label(locales.HidePassword()).Tooltip(locales.HidePassword())
 			}
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if eye.Hovered() {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				eye.Background(theme.Text.Alpha(0.07))
 			}
 			eye.Children(func() {
@@ -886,16 +901,17 @@ func (a *App) passwordField(c *ui.Context, ed *connEditor, key, label string, va
 				if show {
 					name = "eye-off"
 				}
-				ui.Icon(c, icons.Get(name)).FontSize(15).TextColor(theme.TextMuted)
+				ui.Icon(icons.Get(name)).Style(style.FontSize(15), style.TextColor(theme.TextMuted))
 			})
-			if eye.Clicked() {
+			// TODO(mygo 1.0): this handler changes ed.show, ed.show[key], ed.focusPassword, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			eye.OnClick(func() {
 				if ed.show == nil {
 					ed.show = map[string]bool{}
 				}
 				ed.show[key] = !show
 				ed.focusPassword = key
 				a.redraw()
-			}
+			})
 		})
 	})
 }
@@ -903,63 +919,76 @@ func (a *App) passwordField(c *ui.Context, ed *connEditor, key, label string, va
 // sshPage is the editor's first page: the address, how to log in, and
 // whether to monitor the server. input marks a text input whose Enter is
 // OK.
-func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+func (a *App) sshPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+			ui.Field(locales.FieldHost(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
 			}).Error(errs[fieldAddr])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &ed.port).Width(90))
+			ui.Field(locales.FieldPort(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.port).Style(style.Width(90)))
 			}).Error(errs[fieldPort])
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
+				ui.TextArea(&ed.notes).Lines(2, 4)
 			})
 		})
-		ui.Fieldset(c, locales.SectionAuth(), func() {
-			ui.Field(c, locales.FieldAuth(), func() {
+		ui.Fieldset(locales.SectionAuth(), func() {
+			ui.Field(locales.FieldAuth(), func() {
 				kinds := []config.AuthKind{config.AuthPassword, config.AuthKey, config.AuthAgent}
 				names := []string{locales.AuthPassword(), locales.AuthKey(), locales.AuthAgent()}
 				chosen := names[max(slices.Index(kinds, ed.auth), 0)]
-				if ui.Select(c, &chosen, names).Width(160).Changed() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.Select(&chosen, names).Style(style.Width(160)).Changed() {
 					ed.auth = kinds[slices.Index(names, chosen)]
 				}
 			})
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &ed.user))
+			ui.Field(locales.FieldUser(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.user in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.user))
 			}).Error(errs[fieldUser])
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch ed.auth {
 			case config.AuthAgent:
-				a.agentField(c, ed)
+				a.agentField(ed)
 			case config.AuthKey:
-				ui.Field(c, locales.FieldKeyFile(), func() {
-					ui.Row(c).Gap(8).Children(func() {
-						input(ui.TextInput(c, &ed.keyPath).Placeholder("~/.ssh/id_ed25519").Grow(1).MinWidth(0))
-						if ui.Button(c, locales.Browse()).Clicked() {
+				ui.Field(locales.FieldKeyFile(), func() {
+					ui.Row().Style(style.Gap(8)).Children(func() {
+						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.keyPath in a *ui.Signal and pass it
+						input(ui.TextInput(&ed.keyPath).Placeholder("~/.ssh/id_ed25519").Style(style.Grow(1), style.MinWidth(0)))
+						ui.Button(locales.Browse()).OnClick(func() {
 							a.browseKey()
-						}
+						})
 					})
 				}).Error(errs[fieldKeyPath])
-				a.passwordField(c, ed, "passphrase", locales.FieldPassphrase(), &ed.passphrase, func(e ui.Element) ui.Element {
+				a.passwordField(ed, "passphrase", locales.FieldPassphrase(), &ed.passphrase, func(e ui.Element) ui.Element {
 					return input(e.Placeholder(locales.PassphrasePlaceholder()))
 				})
 			default:
-				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
+				a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
 			}
 			if ed.auth != config.AuthAgent {
-				a.rememberField(c, &ed.remember, ed.auth == config.AuthKey)
+				a.rememberField(&ed.remember, ed.auth == config.AuthKey)
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ed.protocol != editorSFTP {
-			ui.Fieldset(c, locales.SectionAdvanced(), func() {
-				ui.Field(c, "", func() {
-					ui.Checkbox(c, &ed.monitor, locales.MonitorChannel())
+			ui.Fieldset(locales.SectionAdvanced(), func() {
+				ui.Field("", func() {
+					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.monitor in a *ui.Signal and pass it
+					ui.Checkbox(&ed.monitor, locales.MonitorChannel())
 				}).Description(locales.MonitorChannelHint())
-				ui.Field(c, "", func() {
-					ui.Checkbox(c, &ed.forwardAgent, locales.FieldForwardAgent())
+				ui.Field("", func() {
+					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.forwardAgent in a *ui.Signal and pass it
+					ui.Checkbox(&ed.forwardAgent, locales.FieldForwardAgent())
 				}).Description(locales.FieldForwardAgentHint())
 			})
 		}
@@ -968,38 +997,39 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 
 // agentField is the SSH agent's line of the editor, for a host that logs
 // in with one: the address is the options', and Check lists its keys.
-func (a *App) agentField(c *ui.Context, ed *connEditor) {
-	ui.Field(c, locales.FieldAgent(), func() {
-		ui.Column(c).Gap(8).Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.AgentUsesOptions())
-				if ui.Button(c, locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(ed.agentCheck.running).Clicked() {
+func (a *App) agentField(ed *connEditor) {
+	ui.Field(locales.FieldAgent(), func() {
+		ui.Column().Style(style.Gap(8)).Children(func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+				ui.Text(locales.AgentUsesOptions())
+				ui.Button(locales.AgentCheck()).Label(locales.AgentCheckLabel()).Disabled(ed.agentCheck.running).OnClick(func() {
 					a.checkAgent(&ed.agentCheck)
-				}
+				})
 			})
-			agentCheckView(c, &ed.agentCheck)
+			agentCheckView(&ed.agentCheck)
 		})
 	}).Description(locales.AgentEditorNote())
 }
 
 // terminalPage is the editor's page of the terminal's options.
-func (a *App) terminalPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Field(c, locales.FieldTermType(), func() {
-			input(ui.Autocomplete(c, &ed.termType, termTypes).Placeholder(config.DefaultTermType).Width(240))
+func (a *App) terminalPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Field(locales.FieldTermType(), func() {
+			// TODO(mygo 1.0): ui.Autocomplete takes a signal in 1.0, not a pointer: keep ed.termType in a *ui.Signal and pass it
+			input(ui.Autocomplete(&ed.termType, termTypes).Placeholder(config.DefaultTermType).Style(style.Width(240)))
 		}).Error(errs[fieldTermType])
-		ui.Field(c, locales.FieldEncoding(), func() {
+		ui.Field(locales.FieldEncoding(), func() {
 			def := a.settings.TermEncodingName()
-			choiceSelect(c, locales.FieldEncoding(), &ed.encoding, encodingChoices, &def)
+			choiceSelect(locales.FieldEncoding(), &ed.encoding, encodingChoices, &def)
 		}).Description(locales.EncodingHint())
-		ui.Field(c, locales.FieldBackspace(), func() {
+		ui.Field(locales.FieldBackspace(), func() {
 			def := a.settings.TermBackspaceKey()
-			choiceSelect(c, locales.FieldBackspace(), &ed.backspace, backspaceChoices, &def)
+			choiceSelect(locales.FieldBackspace(), &ed.backspace, backspaceChoices, &def)
 		})
-		ui.Field(c, locales.FieldDelete(), func() {
+		ui.Field(locales.FieldDelete(), func() {
 			def := a.settings.TermDeleteKey()
-			choiceSelect(c, locales.FieldDelete(), &ed.delete, deleteChoices, &def)
+			choiceSelect(locales.FieldDelete(), &ed.delete, deleteChoices, &def)
 		})
 	})
-	widgets.Muted(c, locales.TerminalNextConnect()).FontSize(12)
+	widgets.Muted(locales.TerminalNextConnect()).Style(style.FontSize(12))
 }

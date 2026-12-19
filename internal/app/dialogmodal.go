@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,11 +26,11 @@ const (
 
 // dialogGlass is the fill and the stroke of a dialog in t: a sheet of
 // light over the window, in the night and in the day.
-func dialogGlass(t *ui.Theme) (from, to, stroke ui.Color) {
+func dialogGlass(t *ui.Theme) (from, to, stroke s.Color) {
 	if t.Dark {
-		return ui.RGBA(20, 26, 44, 0.72), ui.RGBA(16, 20, 34, 0.62), ui.RGBA(255, 255, 255, 0.115)
+		return s.RGBA(20, 26, 44, 0.72), s.RGBA(16, 20, 34, 0.62), s.RGBA(255, 255, 255, 0.115)
 	}
-	return ui.RGBA(255, 255, 255, 0.92), ui.RGBA(255, 255, 255, 0.80), ui.RGBA(255, 255, 255, 0.95)
+	return s.RGBA(255, 255, 255, 0.92), s.RGBA(255, 255, 255, 0.80), s.RGBA(255, 255, 255, 0.95)
 }
 
 // dialogMotion is how a dialog comes in, and goes out.
@@ -76,24 +77,38 @@ func clamp01(v float32) float32 { return max(0, min(v, 1)) }
 // the frame it closes. The backdrop and the panel here are the same, with
 // the glass look and the motion m gives: *open is cleared by Escape and by
 // a click outside the panel, as before.
-func (a *App) dialogModal(c *ui.Context, m *dialogMotion, open *bool, fn func()) {
+func (a *App) dialogModal(m *dialogMotion, open *bool, fn func()) {
+	c := ui.Current()
 	now := time.Now()
 	p := m.fade(now)
 	if p < 1 {
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate() // the next frame shows it further in, or out
 	}
 	winW, winH := a.plat.WindowSize(WindowMain)
 	t := theme
 	from, to, stroke := dialogGlass(t)
-	ui.DialogBase(c, open, func(back, panel ui.Element) {
+	ui.DialogBase(open, func(back, panel ui.Element) {
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
+		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxHeight is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color, Inset: true}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Gradient is an attribute now: put ui.GradientFill(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		panel.Padding(t.Space(6)).Gap(t.Space(3)).Radius(dialogRadius).
 			Gradient(from, to, 180).
 			Border(1, stroke).
-			Shadow(0, 20, 50, -18, ui.RGBA(0, 0, 0, 0.72)).
-			InsetShadow(0, 1, 0, 0, ui.RGBA(255, 255, 255, 0.16)).
+			Shadow(0, 20, 50, -18, s.RGBA(0, 0, 0, 0.72)).
+			InsetShadow(0, 1, 0, 0, s.RGBA(255, 255, 255, 0.16)).
 			Material(glass.Blur{Radius: dialogBlur}).
 			MaxWidth(float32(winW)-t.Space(10)).MaxHeight(float32(winH)-t.Space(10)).
-			Opacity(p).
+			Style(ui.LiveOpacity(p)).
 			TransformOrigin(0.5, 0.5).
 			Translate(0, (1-p)*dialogRise).
 			Scale(0.98+0.02*p, 0.98+0.02*p).

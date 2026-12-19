@@ -21,6 +21,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -643,7 +644,7 @@ func (s *Session) end() {
 	}
 }
 
-func (s *Session) statusColor(t *ui.Theme) ui.Color {
+func (s *Session) statusColor(t *ui.Theme) style.Color {
 	switch s.status {
 	case statusConnected:
 		return t.Success

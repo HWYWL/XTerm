@@ -6,6 +6,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -40,7 +41,7 @@ var deleteChoices = []choice[config.DeleteKey]{
 // the first choice is "Default: <def>", which stands for the zero value:
 // a host's choice to follow the settings. A value not among the choices,
 // as a newer version may have written, shows the first.
-func choiceSelect[K ~string](c *ui.Context, name string, value *K, choices []choice[K], def *K) bool {
+func choiceSelect[K ~string](name string, value *K, choices []choice[K], def *K) bool {
 	labels := make([]string, 0, len(choices)+1)
 	values := make([]K, 0, len(choices)+1)
 	if def != nil {
@@ -61,7 +62,10 @@ func choiceSelect[K ~string](c *ui.Context, name string, value *K, choices []cho
 			chosen = labels[i]
 		}
 	}
-	if !ui.Select(c, &chosen, labels).Width(240).Label(name).Changed() {
+	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	if !ui.Select(&chosen, labels).Style(s.Width(240)).Label(name).Changed() {
 		return false
 	}
 	for i, l := range labels {
@@ -76,29 +80,29 @@ func choiceSelect[K ~string](c *ui.Context, name string, value *K, choices []cho
 // of the hosts whose own choice is "Default", and what Backspace and
 // Delete send to them; the coding agents' icons on session tabs, and the
 // program of local terminals.
-func (a *App) terminalDefaultsPage(c *ui.Context) {
-	ui.Form(c, func() {
-		ui.Field(c, locales.FieldEncoding(), func() {
+func (a *App) terminalDefaultsPage() {
+	ui.Form(func() {
+		ui.Field(locales.FieldEncoding(), func() {
 			e := a.settings.TermEncodingName()
-			if choiceSelect(c, locales.FieldEncoding(), &e, encodingChoices, nil) {
+			if choiceSelect(locales.FieldEncoding(), &e, encodingChoices, nil) {
 				if e == config.EncodingUTF8 {
 					e = "" // the default, written as nothing
 				}
 				a.changeSettings(func() { a.settings.TermEncoding = e })
 			}
 		}).Description(locales.EncodingHint())
-		ui.Field(c, locales.FieldBackspace(), func() {
+		ui.Field(locales.FieldBackspace(), func() {
 			bs := a.settings.TermBackspaceKey()
-			if choiceSelect(c, locales.FieldBackspace(), &bs, backspaceChoices, nil) {
+			if choiceSelect(locales.FieldBackspace(), &bs, backspaceChoices, nil) {
 				if bs == config.BackspaceDEL {
 					bs = ""
 				}
 				a.changeSettings(func() { a.settings.TermBackspace = bs })
 			}
 		})
-		ui.Field(c, locales.FieldDelete(), func() {
+		ui.Field(locales.FieldDelete(), func() {
 			del := a.settings.TermDeleteKey()
-			if choiceSelect(c, locales.FieldDelete(), &del, deleteChoices, nil) {
+			if choiceSelect(locales.FieldDelete(), &del, deleteChoices, nil) {
 				if del == config.DeleteVT220 {
 					del = ""
 				}
@@ -108,12 +112,12 @@ func (a *App) terminalDefaultsPage(c *ui.Context) {
 	})
 	defaults := a.settings.TermEncodingName() == config.EncodingUTF8 &&
 		a.settings.TermBackspaceKey() == config.BackspaceDEL && a.settings.TermDeleteKey() == config.DeleteVT220
-	a.lookFooter(c, locales.KeySequencesNote(), func() {
+	a.lookFooter(locales.KeySequencesNote(), func() {
 		a.settings.TermEncoding, a.settings.TermBackspace, a.settings.TermDelete = "", "", ""
 	}, defaults)
-	a.terminalEffectsOption(c)
-	a.agentIconsOption(c)
-	a.localShellOption(c)
+	a.terminalEffectsOption()
+	a.agentIconsOption()
+	a.localShellOption()
 }
 
 // eraseChar is the character Backspace sends with bs, which the server's

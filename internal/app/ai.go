@@ -60,6 +60,7 @@ type aiState struct {
 	newModel string
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // aiChat is one session's conversation with the assistant: the turns, the
 // request that answers the last of them, and what it waits for.
 type aiChat struct {

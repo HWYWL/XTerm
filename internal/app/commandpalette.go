@@ -6,6 +6,7 @@ import (
 
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,8 +24,10 @@ type commandAction struct {
 
 // commandPaletteShortcut opens it: Cmd+Shift+P on macOS, Ctrl+Shift+P
 // elsewhere, as editors do.
-func commandPaletteShortcut(c *ui.Context) bool {
+func commandPaletteShortcut() bool {
+	c := ui.Current()
 	if runtime.GOOS == "darwin" {
+		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
 		return c.Shortcut(ui.Super|ui.Shift, ui.KeyP)
 	}
 	return c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyP)
@@ -62,7 +65,7 @@ func (a *App) commandActions() []commandAction {
 }
 
 // commandPalette draws the launcher over the window while it is open.
-func (a *App) commandPaletteView(c *ui.Context) {
+func (a *App) commandPaletteView() {
 	if !a.cmd.open {
 		return
 	}
@@ -74,38 +77,40 @@ func (a *App) commandPaletteView(c *ui.Context) {
 			shown = append(shown, action)
 		}
 	}
-	ui.Row(c).Key("command-palette").Absolute().Top(54).Left(0).Right(0).Justify(ui.Center).ZIndex(100).
+	ui.Row().Key("command-palette").Style(style.Position(style.Absolute), style.Top(54), style.Left(0), style.Right(0), style.Justify(style.Center), style.ZIndex(100)).
 		Children(func() {
-			ui.Column(c).Width(560).MaxWidthPercent(92).Padding(10).Gap(8).Radius(10).
-				Background(theme.Background).Border(1, theme.Border).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.28)).
+			ui.Column().Style(style.Width(560), style.MaxWidth(style.Percent(92)), style.Padding(10), style.Gap(8), style.Radius(10), style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Border), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)})).
 				Children(func() {
-					field := ui.TextInput(c, &a.cmd.query).Label(locales.CommandPalette()).Placeholder(locales.CommandSearch()).AutoFocus()
-					if field.Submitted() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.cmd.query in a *ui.Signal and pass it
+					field := ui.TextInput(&a.cmd.query).Placeholder(locales.CommandSearch()).Label(locales.CommandPalette()).AutoFocus()
+					// TODO(mygo 1.0): this handler changes a.cmd.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					field.OnSubmit(func() {
 						if len(shown) > 0 {
 							a.cmd.open = false
 							shown[0].run()
 						}
-					}
+					})
 					if len(shown) == 0 {
-						ui.Text(c, locales.CommandNoMatch()).FontSize(12).TextColor(theme.TextMuted).Padding(8, 4)
+						ui.Text(locales.CommandNoMatch()).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.Padding(8, 4))
 						return
 					}
 					for i, action := range shown {
 						if i >= 8 {
 							break
 						}
-						row := ui.Row(c).Height(28).Padding(0, 8).Radius(6).Gap(8).AlignItems(ui.Center).
-							Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(action.label)
+						row := ui.Row().Style(style.Height(28), style.Padding(0, 8), style.Radius(6), style.Gap(8), style.Align(style.Center), style.Cursor(style.CursorPointer)).Role(ui.RoleButton).Label(action.label)
+						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						if row.Hovered() {
+							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 							row.Background(theme.SurfaceHover)
 						}
 						row.Children(func() {
-							ui.Text(c, action.label).FontSize(12).SingleLine()
+							ui.Text(action.label).Style(style.FontSize(12), style.SingleLine(true))
 						})
-						if row.Clicked() {
+						row.OnClick(func() {
 							a.cmd.open = false
 							action.run()
-						}
+						})
 					}
 				})
 		})

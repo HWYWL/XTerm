@@ -16,6 +16,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -40,8 +41,11 @@ type adbSock struct {
 }
 
 // key identifies a socket across a refresh.
-func (s adbSock) key() string { return s.Proto + "|" + s.Local + "|" + s.Remote + "|" + strconv.Itoa(s.PID) }
+func (s adbSock) key() string {
+	return s.Proto + "|" + s.Local + "|" + s.Remote + "|" + strconv.Itoa(s.PID)
+}
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // adbNetState is a session's network tab for a device.
 type adbNetState struct {
 	list       []adbSock
@@ -68,7 +72,7 @@ func adbSockColumns() []ui.TableColumn {
 		{ID: "local", Title: locales.AdbNetLocal(), MinWidth: 160, Sortable: true},
 		{ID: "remote", Title: locales.AdbNetRemote(), MinWidth: 160, Sortable: true},
 		{ID: "state", Title: locales.ColNetState(), Width: 84, Sortable: true},
-		{ID: "pid", Title: locales.ColPID(), Width: 64, Align: ui.End, Sortable: true},
+		{ID: "pid", Title: locales.ColPID(), Width: 64, Align: style.End, Sortable: true},
 		{ID: "program", Title: locales.AdbNetProgram(), MinWidth: 110, Sortable: true},
 	}
 }
@@ -124,7 +128,8 @@ func compareADBSocks(by string, x, y adbSock) int {
 }
 
 // adbNetworkTab is the page: the search, the count, and the sockets.
-func (a *App) adbNetworkTab(c *ui.Context) {
+func (a *App) adbNetworkTab() {
+	c := ui.Current()
 	s := a.connSession()
 	if s == nil || !s.isADB() {
 		return
@@ -134,7 +139,7 @@ func (a *App) adbNetworkTab(c *ui.Context) {
 		st.inited, st.row = true, -1
 	}
 	if a.adbConn(s) == nil {
-		widgets.Muted(c, locales.AdbInstallNoDevice()).FontSize(12)
+		widgets.Muted(locales.AdbInstallNoDevice()).Style(style.FontSize(12))
 		return
 	}
 	st.seen = true
@@ -145,64 +150,70 @@ func (a *App) adbNetworkTab(c *ui.Context) {
 		st.row = slices.IndexFunc(view, func(x adbSock) bool { return x.key() == st.key })
 	}
 
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Padding(4, 8).Gap(8).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.SearchField(c, &st.filter).Placeholder(locales.NetFilter()).
-				Label(locales.NetFilter()).Width(300).Shrink(1).MinWidth(120)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.filter in a *ui.Signal and pass it
+			ui.SearchField(&st.filter).Placeholder(locales.NetFilter()).
+				Label(locales.NetFilter()).Style(style.Width(300), style.Shrink(1), style.MinWidth(120))
 			listen := st.listenOnly
-			if ui.Checkbox(c, &listen, locales.AdbNetListenOnly()).FontSize(11).Changed() {
+			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep listen in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if ui.Checkbox(&listen, locales.AdbNetListenOnly()).Style(style.FontSize(11)).Changed() {
 				st.listenOnly = listen
 			}
-			if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 				select {
 				case st.wake <- struct{}{}:
 				default:
 				}
-			}
+			})
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case st.loading && !st.loaded:
-				ui.Spinner(c)
-				widgets.Muted(c, locales.AdbNetReading()).FontSize(11)
+				ui.Spinner()
+				widgets.Muted(locales.AdbNetReading()).Style(style.FontSize(11))
 			case st.err != "":
-				ui.Text(c, st.err).TextColor(theme.Danger).FontSize(11).
-					Shrink(1).MinWidth(0).Wrap()
+				ui.Text(st.err).Style(style.TextColor(theme.Danger), style.FontSize(11), style.Shrink(1), style.MinWidth(0))
 			default:
-				widgets.Muted(c, fmt.Sprintf(locales.AdbNetCount(), len(view))).FontSize(11)
+				widgets.Muted(fmt.Sprintf(locales.AdbNetCount(), len(view))).Style(style.FontSize(11))
 			}
-			ui.Spacer(c)
+			ui.Spacer()
 		})
 		st.table.Selected = &st.row
 		st.table.Sort = &st.sort
 		st.table.KeepOffset = true
 		st.table.Key = func(i int) any { return view[i].key() }
 		st.table.Label = func(i int) string { return view[i].Local }
-		t := ui.Table(c, &st.table, adbSockColumns(), len(view), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		t := ui.Table(&st.table, adbSockColumns(), len(view), func(row, col int) {
 			x := view[row]
 			switch col {
 			case 0:
-				ui.Text(c, x.Proto)
+				ui.Text(x.Proto)
 			case 1:
-				ui.Text(c, x.Local).SingleLine()
+				ui.Text(x.Local).Style(style.SingleLine(true))
 			case 2:
-				ui.Text(c, x.Remote).SingleLine()
+				ui.Text(x.Remote).Style(style.SingleLine(true))
 			case 3:
-				ui.Text(c, x.State)
+				ui.Text(x.State)
 			case 4:
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if x.PID != 0 {
-					ui.Text(c, strconv.Itoa(x.PID))
+					ui.Text(strconv.Itoa(x.PID))
 				}
 			case 5:
-				ui.Text(c, x.Program).SingleLine()
+				ui.Text(x.Program).Style(style.SingleLine(true))
 			}
-		}).Grow(1)
+		}).Style(style.Grow(1))
 		if st.row >= 0 && st.row < len(view) {
 			st.key = view[st.row].key()
 			x := view[st.row]
 			t.ContextMenu(func(m *ui.Menu) {
-				if m.Item(locales.AdbNetCopyLocal()).Chosen() {
+				m.Item(locales.AdbNetCopyLocal()).OnClick(func() {
 					c.WriteClipboard(x.Local)
-				}
+				})
+				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 				if x.Remote != "" && m.Item(locales.AdbNetCopyRemote()).Chosen() {
 					c.WriteClipboard(x.Remote)
 				}
@@ -211,7 +222,7 @@ func (a *App) adbNetworkTab(c *ui.Context) {
 			st.key = ""
 		}
 		if len(view) == 0 && !st.loading && st.err == "" {
-			widgets.Muted(c, locales.AdbNetNone()).Padding(12, 14)
+			widgets.Muted(locales.AdbNetNone()).Style(style.Padding(12, 14))
 		}
 	})
 }
@@ -354,4 +365,3 @@ func parseNetstatProc(f string) (int, string, bool) {
 	}
 	return 0, f, true
 }
-

@@ -17,6 +17,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -93,11 +94,11 @@ func (c *lookConn) ResizePixels(cols, rows, cellW, cellH int) error {
 }
 
 // told is the background and the height of a cell the view told.
-func (c *lookConn) told() (ui.Color, int) {
+func (c *lookConn) told() (style.Color, int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.theme == nil {
-		return ui.Color{}, c.cellH
+		return style.Color{}, c.cellH
 	}
 	return c.theme.Background, c.cellH
 }
@@ -649,10 +650,10 @@ func TestTerminalBackgroundFollowsAppearance(t *testing.T) {
 	if light == dark {
 		t.Fatalf("terminal background %v in both appearances", light)
 	}
-	if want := mustTheme(t, "Sequoia Retro Light").Background; ui.RGBA(light.R, light.G, light.B, 255) != want {
+	if want := mustTheme(t, "Sequoia Retro Light").Background; style.RGBA(light.R, light.G, light.B, 255) != want {
 		t.Errorf("light terminal background %v, want %v", light, want)
 	}
-	if want := mustTheme(t, "Sequoia Retro Dark").Background; ui.RGBA(dark.R, dark.G, dark.B, 255) != want {
+	if want := mustTheme(t, "Sequoia Retro Dark").Background; style.RGBA(dark.R, dark.G, dark.B, 255) != want {
 		t.Errorf("dark terminal background %v, want %v", dark, want)
 	}
 }

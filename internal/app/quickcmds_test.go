@@ -525,9 +525,10 @@ func menuShots(t *testing.T, a *App, p *fakePlatform, s *Session) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
 		demoQuick(a, lang != "en")
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
-			a.View(c)
+			a.View()
 		}, 1280, 820)
 		tt.SetLocale(lang)
 		p.tt = tt

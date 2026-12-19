@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"path"
 	"strings"
 
@@ -9,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -44,7 +44,7 @@ func objectKind(e objectstore.Entry) string {
 func objectColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "name", Title: locales.ColName(), MinWidth: 180},
-		{ID: "size", Title: locales.ColSize(), Width: 90, Align: ui.End},
+		{ID: "size", Title: locales.ColSize(), Width: 90, Align: style.End},
 		{ID: "type", Title: locales.ColType(), Width: 90},
 		{ID: "modified", Title: locales.ColModified(), Width: 140},
 	}
@@ -52,37 +52,39 @@ func objectColumns() []ui.TableColumn {
 
 // objectArea is the tab of an object storage session: the storage's files
 // instead of a terminal, as the file panel shows a server's.
-func (a *App) objectArea(c *ui.Context) {
+func (a *App) objectArea() {
 	s := a.connSession()
 	if s == nil || !s.isObject() {
 		return
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.status != statusConnected || s.object == nil {
-		ui.Column(c).Fill().Center().Gap(8).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(8)).Children(func() {
 			if s.status == statusConnecting {
-				ui.Spinner(c).Label(locales.ObjectLoading())
+				ui.Spinner().Label(locales.ObjectLoading())
 			}
-			widgets.Muted(c, s.statusText())
+			widgets.Muted(s.statusText())
 			if s.err != nil {
-				ui.Text(c, describeError(s.err)).TextColor(theme.Danger).Wrap().Width(520)
+				ui.Text(describeError(s.err)).Style(style.TextColor(theme.Danger), style.Width(520))
 			}
 		})
 		return
 	}
 	f := &s.objects
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
-		a.objectHeader(c, s)
-		a.objectToolbar(c, s)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+		a.objectHeader(s)
+		a.objectToolbar(s)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.err != nil {
-			ui.Text(c, describeError(f.err)).TextColor(theme.Danger).Padding(4, 12).Wrap()
+			ui.Text(describeError(f.err)).Style(style.TextColor(theme.Danger), style.Padding(4, 12))
 		}
-		a.objectTable(c, s)
-		a.objectTransferTray(c, s)
+		a.objectTable(s)
+		a.objectTransferTray(s)
 	})
 }
 
 // objectHeader is the row of the storage's name and where it is.
-func (a *App) objectHeader(c *ui.Context, s *Session) {
+func (a *App) objectHeader(s *Session) {
 	h := s.Host
 	where := s.object.Kind()
 	if h.Object != nil && h.Object.Bucket != "" {
@@ -91,112 +93,129 @@ func (a *App) objectHeader(c *ui.Context, s *Session) {
 	if h.Object != nil && h.Object.Provider == "local" {
 		where = s.object.Kind() + " · " + h.Object.LocalPath
 	}
-	ui.Row(c).Padding(8, 12).Gap(8).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		a.hostIcon(c, s.Host, 14, theme.Accent)
-		ui.Text(c, h.Name).FontSize(13).Bold().SingleLine()
-		widgets.Muted(c, where).FontSize(11.5).SingleLine().Shrink(1).MinWidth(0)
-		ui.Spacer(c)
+	ui.Row().Style(style.Padding(8, 12), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		a.hostIcon(s.Host, 14, theme.Accent)
+		ui.Text(h.Name).Style(style.FontSize(13), style.FontWeight(style.Bold), style.SingleLine(true))
+		widgets.Muted(where).Style(style.FontSize(11.5), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+		ui.Spacer()
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f := &s.objects; f.busy != "" {
-			ui.Spinner(c)
-			widgets.Muted(c, f.busy).FontSize(11.5).SingleLine()
+			ui.Spinner()
+			widgets.Muted(f.busy).Style(style.FontSize(11.5), style.SingleLine(true))
 		}
 	})
 }
 
 // objectToolbar is the row above the table: the folder, the ways through
 // it, and what is done with what is chosen.
-func (a *App) objectToolbar(c *ui.Context, s *Session) {
+func (a *App) objectToolbar(s *Session) {
 	f := &s.objects
-	ui.Row(c).Padding(4, 8).Gap(4).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		if ui.TextInput(c, &f.pathEdit).Grow(1).Submitted() {
+	ui.Row().Style(style.Padding(4, 8), style.Gap(4), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.pathEdit in a *ui.Signal and pass it
+		ui.TextInput(&f.pathEdit).OnSubmit(func() {
 			a.objectOpen(s, f.pathEdit)
-		}
-		if widgets.IconButton(c, "arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
+		}).Style(style.Grow(1))
+
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if widgets.IconButton("arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
 			a.objectOpen(s, objectUp(f.cwd))
 		}
-		if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 			a.objectOpen(s, f.cwd)
-		}
-		if widgets.IconButton(c, "house", locales.HomeFolder()).Clicked() && s.object != nil {
+		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if widgets.IconButton("house", locales.HomeFolder()).Clicked() && s.object != nil {
 			a.objectOpen(s, s.object.Home())
 		}
-		ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
-		if widgets.IconButton(c, "upload", locales.UploadFiles()).Clicked() {
+		ui.Box().Style(style.Width(1), style.Height(16), style.Background(colors.line), style.Margin(0, 4))
+		widgets.IconButton("upload", locales.UploadFiles()).OnClick(func() {
 			a.objectUpload(s, f.cwd)
-		}
+		})
 		names := f.chosenKeys()
-		dl := widgets.IconButton(c, "download", locales.Download())
+		dl := widgets.IconButton("download", locales.Download())
 		if len(names) != 1 {
-			dl.Opacity(0.4)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			dl.Style(ui.LiveOpacity(0.4))
 		}
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if dl.Clicked() && len(names) == 1 {
 			if e, ok := f.entry(names); ok && !e.Dir {
 				a.objectDownload(s, e)
 			}
 		}
-		if widgets.IconButton(c, "folder-plus", locales.NewFolder()).Clicked() {
+		widgets.IconButton("folder-plus", locales.NewFolder()).OnClick(func() {
 			a.askObjectFolder(s, f.cwd)
-		}
-		del := widgets.IconButton(c, "trash-2", locales.Delete())
+		})
+		del := widgets.IconButton("trash-2", locales.Delete())
 		if len(names) == 0 {
-			del.Opacity(0.4)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			del.Style(ui.LiveOpacity(0.4))
 		}
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if del.Clicked() && len(names) > 0 {
 			a.askObjectDelete(s)
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.loading {
-			ui.Spinner(c)
+			ui.Spinner()
 		}
 	})
 }
 
 // objectTable is the folder's entries, as the file panel's table is.
-func (a *App) objectTable(c *ui.Context, s *Session) {
+func (a *App) objectTable(s *Session) {
+	c := ui.Current()
 	f := &s.objects
 	entries := f.entries
 	f.table.Selection = &f.chosen
 	f.table.Selected = &f.row
 	f.table.Key = func(i int) any { return entries[i].Key }
 	f.table.Label = func(i int) string { return entries[i].Name }
-	zone := ui.Column(c).Fill()
+	zone := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
+	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
 	if files := zone.DroppedFiles(); len(files) > 0 {
 		a.objectUploadPaths(s, f.cwd, files)
 	}
+	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
 	if zone.FileDragOver() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		zone.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
 	}
 	zone.Children(func() {
 		if len(entries) == 0 && !f.loading {
-			widgets.Muted(c, locales.ObjectEmpty()).Padding(12, 14)
+			widgets.Muted(locales.ObjectEmpty()).Style(style.Padding(12, 14))
 		}
-		t := ui.Table(c, &f.table, objectColumns(), len(entries), func(row, col int) {
+		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+		t := ui.Table(&f.table, objectColumns(), len(entries), func(row, col int) {
 			e := entries[row]
 			switch col {
 			case 0:
 				// The icons are the file panel's: the folder's, and the one
 				// the icon theme gives the name's type.
-				ui.Row(c).Gap(6).Children(func() {
-					a.fileIcon(c, e.Name, e.Dir, false, false)
+				ui.Row().Style(style.Gap(6)).Children(func() {
+					a.fileIcon(e.Name, e.Dir, false, false)
 					name := e.Name
 					if e.Dir {
 						name += "/"
 					}
-					ui.Text(c, name).SingleLine()
+					ui.Text(name).Style(style.SingleLine(true))
 				})
 			case 1:
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if !e.Dir {
-					ui.Text(c, formatSize(e.Size))
+					ui.Text(formatSize(e.Size))
 				}
 			case 2:
-				ui.Text(c, objectKind(e)).SingleLine()
+				ui.Text(objectKind(e)).Style(style.SingleLine(true))
 			case 3:
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if !e.ModTime.IsZero() {
-					ui.Text(c, e.ModTime.Local().Format("2006/01/02 15:04")).SingleLine()
+					ui.Text(e.ModTime.Local().Format("2006/01/02 15:04")).Style(style.SingleLine(true))
 				}
 			}
-		}).Grow(1)
+		}).Style(style.Grow(1))
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		if t.Submitted() && f.row >= 0 && f.row < len(entries) {
 			e := entries[f.row]
 			if e.Dir {
@@ -205,33 +224,35 @@ func (a *App) objectTable(c *ui.Context, s *Session) {
 				a.objectDownload(s, e)
 			}
 		}
-		del := f.table.Shortcut(c, 0, ui.KeyDelete)
-		del = f.table.Shortcut(c, ui.Cmd, ui.KeyBackspace) || del
+		del := f.table.Shortcut(0, ui.KeyDelete)
+		del = f.table.Shortcut(ui.Cmd, ui.KeyBackspace) || del
 		if del && f.chosen.Len() > 0 {
 			a.askObjectDelete(s)
 		}
 		t.ContextMenu(func(m *ui.Menu) {
 			names := f.chosenKeys()
 			if e, ok := f.entry(names); ok {
+				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 				if e.Dir {
-					if m.Item(locales.OpenFolder()).Chosen() {
+					m.Item(locales.OpenFolder()).OnClick(func() {
 						a.objectOpen(s, e.Key)
-					}
+					})
 				} else if m.Item(locales.Download()).Chosen() {
 					a.objectDownload(s, e)
 				}
 				m.Separator()
 			}
-			if m.Item(locales.NewFolder()).Chosen() {
+			m.Item(locales.NewFolder()).OnClick(func() {
 				a.askObjectFolder(s, f.cwd)
-			}
-			if m.Item(locales.UploadFiles()).Chosen() {
+			})
+			m.Item(locales.UploadFiles()).OnClick(func() {
 				a.objectUpload(s, f.cwd)
-			}
+			})
 			m.Separator()
-			if m.Item(locales.Refresh()).Chosen() {
+			m.Item(locales.Refresh()).OnClick(func() {
 				a.objectOpen(s, f.cwd)
-			}
+			})
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if len(names) == 1 && m.Item(locales.CopyPath()).Chosen() {
 				c.WriteClipboard("/" + names[0])
 			}
@@ -267,22 +288,27 @@ func (a *App) askObjectFolder(s *Session, dir string) {
 }
 
 // objectDialogs draws the panel's dialogs, and does what they were asked.
-func (a *App) objectDialogs(c *ui.Context) {
+func (a *App) objectDialogs() {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if p := a.objectPrompt; p != nil {
 		open := p.open
-		ui.Modal(c, &open, func() {
-			ui.Column(c).Width(360).Gap(12).Children(func() {
-				ui.Text(c, p.title).FontSize(15).Bold()
-				if ui.TextInput(c, &p.value).Submitted() {
+		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+		ui.Modal(&open, func() {
+			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
+				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
+				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
+				ui.TextInput(&p.value).OnSubmit(func() {
 					open = false
-				}
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					if ui.Button(c, locales.Cancel()).Clicked() {
+				})
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					ui.Button(locales.Cancel()).OnClick(func() {
 						open = false
-					}
-					if ui.Button(c, locales.Ok()).Clicked() {
+					})
+					ui.Button(locales.Ok()).OnClick(func() {
 						open = false
-					}
+					})
 				})
 			})
 		})
@@ -295,20 +321,22 @@ func (a *App) objectDialogs(c *ui.Context) {
 			p.open = open
 		}
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d := a.objectDeleteAsk; d != nil {
 		open := d.open
-		ui.Modal(c, &open, func() {
-			ui.Column(c).Width(400).Gap(12).Children(func() {
-				ui.Text(c, locales.Delete()).FontSize(15).Bold()
-				ui.Text(c, fmt.Sprintf(locales.ObjectDeleteAsk(), len(d.entries))).Wrap()
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					if ui.Button(c, locales.Cancel()).Clicked() {
+		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+		ui.Modal(&open, func() {
+			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
+				ui.Text(locales.Delete()).Style(style.FontSize(15), style.FontWeight(style.Bold))
+				ui.Textf(locales.ObjectDeleteAsk(), len(d.entries))
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					ui.Button(locales.Cancel()).OnClick(func() {
 						open = false
-					}
-					if ui.Button(c, locales.Delete()).Clicked() {
+					})
+					ui.Button(locales.Delete()).OnClick(func() {
 						open = false
 						a.objectDelete(d.s, d.entries)
-					}
+					})
 				})
 			})
 		})

@@ -179,8 +179,8 @@ func (a *App) readAppInfo(ctx context.Context, conn *adb.Conn, app adbApp) (*app
 // of older releases serve as plain pictures, not adaptive icon XML.
 func appInfoConfig(country bool) *androidbinary.ResTableConfig {
 	c := &androidbinary.ResTableConfig{
-		Language: [2]uint8{'z', 'h'},
-		Density:  640,
+		Language:   [2]uint8{'z', 'h'},
+		Density:    640,
 		SDKVersion: 25,
 	}
 	if country {
@@ -341,4 +341,3 @@ func (i *appInfo) setImage(img image.Image) {
 	}
 	i.Icon = ui.NewBitmap(img)
 }
-

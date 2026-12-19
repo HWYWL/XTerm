@@ -14,6 +14,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -62,8 +63,9 @@ func (a *App) installADBTools() {
 
 // adbToolsRow is the offer of platform-tools: a button while they are not
 // there, how far their download has come, and what went wrong.
-func (a *App) adbToolsRow(c *ui.Context) {
+func (a *App) adbToolsRow() {
 	st := &a.adbtools
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case st.busy:
 		text := locales.AdbToolsUnpacking()
@@ -76,25 +78,24 @@ func (a *App) adbToolsRow(c *ui.Context) {
 			text = fmt.Sprintf("%.0f%% · %s / %s", frac*100,
 				formatBytes(float64(st.done)), formatBytes(float64(st.total)))
 		}
-		widgets.UsageBar(c, "", frac, text, theme.Accent)
+		widgets.UsageBar("", frac, text, theme.Accent)
 	case st.err != "":
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.AdbToolsFailed(st.err)).FontSize(11).
-				TextColor(theme.Danger).Grow(1).MinWidth(0).Wrap()
-			if ui.Button(c, locales.AdbToolsRetry()).Shrink(0).Clicked() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.AdbToolsFailed(st.err)).Style(style.FontSize(11), style.TextColor(theme.Danger), style.Grow(1), style.MinWidth(0))
+			ui.Button(locales.AdbToolsRetry()).Style(style.NoShrink(true)).OnClick(func() {
 				a.installADBTools()
-			}
+			})
 		})
 	case st.path != "":
-		ui.Row(c).Children(func() {
-			widgets.Muted(c, locales.AdbToolsReady()).FontSize(11).Wrap()
+		ui.Row().Children(func() {
+			widgets.Muted(locales.AdbToolsReady()).Style(style.FontSize(11), style.Wrap(true))
 		})
 	default:
-		ui.Row(c).Children(func() {
-			if ui.Button(c, locales.AdbToolsDownload()).
-				Tooltip(locales.AdbToolsHint()).Clicked() {
+		ui.Row().Children(func() {
+			ui.Button(locales.AdbToolsDownload()).
+				Tooltip(locales.AdbToolsHint()).OnClick(func() {
 				a.installADBTools()
-			}
+			})
 		})
 	}
 }

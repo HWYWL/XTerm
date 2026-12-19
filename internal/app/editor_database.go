@@ -7,12 +7,13 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // databasePage is the editor's page of a database server: its engine,
 // address, login and the database to open.
-func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+func (a *App) databasePage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
 	kinds := []string{
 		locales.DatabaseKindMySQL(), locales.DatabaseKindTiDB(), locales.DatabaseKindOceanBase(),
 		locales.DatabaseKindPostgres(),
@@ -32,13 +33,17 @@ func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]s
 		at = 0
 	}
 	chosen := kinds[at]
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
-			ui.Field(c, locales.FieldDatabaseKind(), func() {
-				if ui.Select(c, &chosen, kinds).Width(220).Changed() {
+			ui.Field(locales.FieldDatabaseKind(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.Select(&chosen, kinds).Style(style.Width(220)).Changed() {
 					old := ed.dbKind
 					ed.dbKind = values[indexOfString(kinds, chosen)]
 					if old != ed.dbKind && !sameDatabaseFamily(old, ed.dbKind) && isDefaultPort(ed.port,
@@ -47,31 +52,38 @@ func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]s
 					}
 				}
 			}).Description(locales.DatabaseKindHint())
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &ed.addr).Placeholder("db.example.com").AutoFocus())
+			ui.Field(locales.FieldHost(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.addr).Placeholder("db.example.com").AutoFocus())
 			}).Description(locales.DatabaseHostHint()).Error(errs[fieldAddr])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &ed.port).Width(100))
+			ui.Field(locales.FieldPort(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.port).Style(style.Width(100)))
 			}).Error(errs[fieldPort])
-			ui.Field(c, locales.FieldDatabase(), func() {
-				input(ui.TextInput(c, &ed.dbName).Placeholder("app"))
+			ui.Field(locales.FieldDatabase(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.dbName in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.dbName).Placeholder("app"))
 			}).Description(locales.DatabaseNameHint())
-			ui.Field(c, locales.FieldDatabaseParams(), func() {
-				input(ui.TextInput(c, &ed.dbParams).Placeholder("authSource=admin&tls=true"))
+			ui.Field(locales.FieldDatabaseParams(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.dbParams in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.dbParams).Placeholder("authSource=admin&tls=true"))
 			}).Description(locales.DatabaseParamsHint())
 		})
-		ui.Fieldset(c, locales.SectionAuth(), func() {
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &ed.user).Placeholder("root"))
+		ui.Fieldset(locales.SectionAuth(), func() {
+			ui.Field(locales.FieldUser(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.user in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.user).Placeholder("root"))
 			}).Error(errs[fieldUser])
-			a.passwordField(c, ed, "database", locales.FieldPassword(), &ed.password, input)
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &ed.remember, locales.RememberPassword())
+			a.passwordField(ed, "database", locales.FieldPassword(), &ed.password, input)
+			ui.Field("", func() {
+				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.remember in a *ui.Signal and pass it
+				ui.Checkbox(&ed.remember, locales.RememberPassword())
 			})
 		})
-		ui.Fieldset(c, locales.SectionAdvanced(), func() {
-			ui.Field(c, locales.FieldNotes(), func() {
-				input(ui.TextArea(c, &ed.notes).Lines(2, 4))
+		ui.Fieldset(locales.SectionAdvanced(), func() {
+			ui.Field(locales.FieldNotes(), func() {
+				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
+				input(ui.TextArea(&ed.notes).Lines(2, 4))
 			})
 		})
 	})

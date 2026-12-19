@@ -4,6 +4,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -75,10 +76,10 @@ func (a *App) openBottomTab(tab int) {
 
 // collapsedMainArea is the main area while the bottom panel is collapsed:
 // the terminal over the panel's row of tabs.
-func (a *App) collapsedMainArea(c *ui.Context) {
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() { a.terminalArea(c) })
-		a.panelTabRow(c, a.bottomTabs(), &a.bottomTab, true)
+func (a *App) collapsedMainArea() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() { a.terminalArea() })
+		a.panelTabRow(a.bottomTabs(), &a.bottomTab, true)
 	})
 }
 
@@ -88,12 +89,14 @@ func (a *App) collapsedMainArea(c *ui.Context) {
 // on one opens the panel on it. Under the terminal it has the button
 // that collapses and opens the panel, and the context menu
 // (bottomPanelMenu); a panel row's has neither.
-func (a *App) panelTabRow(c *ui.Context, tabs []bottomTab, tab *int, collapsed bool) {
+func (a *App) panelTabRow(tabs []bottomTab, tab *int, collapsed bool) {
 	underTerminal := !a.current().isPanelTab()
-	row := ui.Row(c).PaddingX(6).AlignItems(ui.Center).BorderColor(colors.line)
+	row := ui.Row().Style(style.Padding(0, 6, 0, 6), style.Align(style.Center), style.BorderColor(colors.line))
 	if collapsed {
+		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 		row.BorderWidth(1, 0, 0, 0)
 	} else {
+		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 		row.BorderWidth(0, 0, 1, 0)
 	}
 	if underTerminal {
@@ -107,18 +110,19 @@ func (a *App) panelTabRow(c *ui.Context, tabs []bottomTab, tab *int, collapsed b
 		// The tabs scroll sideways where they do not fit, as in the
 		// right column, so that the buttons stay in view; the wheel
 		// scrolls them too (tabsWheel).
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Scrollbars(false).
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
 			TrackScroll(&a.panelTabsScroll).HandleInput(a.tabsWheel).Children(func() {
 			if collapsed {
-				a.collapsedTabs(c, labels, tab)
+				a.collapsedTabs(labels, tab)
 			} else {
-				ui.Tabs(c, tab, labels...)
+				ui.Tabs(tab, labels...)
 			}
 		})
 		if underTerminal {
-			a.bottomPanelButton(c)
+			a.bottomPanelButton()
 		}
-		a.panelCornerButton(c, *tab)
+		a.panelCornerButton(*tab)
 	})
 }
 
@@ -126,22 +130,29 @@ func (a *App) panelTabRow(c *ui.Context, tabs []bottomTab, tab *int, collapsed b
 // look with none chosen, as no page shows, and a click on one, the tab
 // of *tab's included, which ui.Tabs would not report, opens the panel on
 // it.
-func (a *App) collapsedTabs(c *ui.Context, labels []string, tab *int) {
+func (a *App) collapsedTabs(labels []string, tab *int) {
+	c := ui.Current()
 	t := c.Theme()
 	chosen := *tab
-	tabs := ui.TabsBase(c, &chosen, len(labels))
+	// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+	tabs := ui.TabsBase(&chosen)
+	// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
 	tabs.List.Gap(t.Space(1)).Children(func() {
 		for i, label := range labels {
-			el := tabs.Tab(i).Padding(t.Space(2), t.Space(3)).FocusRing(false).TextColor(t.TextMuted)
+			// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+			el := tabs.Tab().Padding(t.Space(2), t.Space(3)).FocusRing(false).TextColor(style.Palette.TextMuted)
 			if el.Hovered() {
-				el.TextColor(t.Text)
+				el.TextColor(style.Palette.Text)
 			}
-			el.Children(func() { ui.Text(c, label).SingleLine() })
+			el.Children(func() { ui.Text(label).Style(style.SingleLine(true)) })
 			if el.Clicked() {
 				chosen = i
 			}
 		}
 	})
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if chosen != *tab || tabs.List.Changed() {
 		*tab = chosen
 		a.setBottomPanelHidden(false)
@@ -151,7 +162,7 @@ func (a *App) collapsedTabs(c *ui.Context, labels []string, tab *int) {
 // bottomPanelButton is the button that collapses the bottom panel, a
 // chevron down, or opens it, a chevron up; alone on the right, where it
 // hides beside the terminal, the chevrons point right and left.
-func (a *App) bottomPanelButton(c *ui.Context) {
+func (a *App) bottomPanelButton() {
 	hide, show := "chevron-down", "chevron-up"
 	if a.panelOnRight() && !a.monitorOnRight() {
 		hide, show = "chevron-right", "chevron-left"
@@ -160,9 +171,9 @@ func (a *App) bottomPanelButton(c *ui.Context) {
 	if a.bottomHidden {
 		icon, label = show, locales.ShowPanel()
 	}
-	if widgets.IconButton(c, icon, label).Clicked() {
+	widgets.IconButton(icon, label).OnClick(func() {
 		a.toggleBottomPanel()
-	}
+	})
 }
 
 // bottomPanelMenu is the context menu of the bottom panel's row of tabs
@@ -172,13 +183,13 @@ func (a *App) bottomPanelMenu(m *ui.Menu) {
 	if a.bottomHidden {
 		label = locales.ShowPanel()
 	}
-	if m.Item(label).Chosen() {
+	m.Item(label).OnClick(func() {
 		a.toggleBottomPanel()
-	}
+	})
 	m.Separator()
-	if m.Item(a.movePanelLabel()).Chosen() {
+	m.Item(a.movePanelLabel()).OnClick(func() {
 		a.setPanelOnRight(!a.panelOnRight())
-	}
+	})
 }
 
 // tabsWheel has the vertical wheel, or a vertical swipe of a touchpad,
@@ -187,6 +198,7 @@ func (a *App) bottomPanelMenu(m *ui.Menu) {
 // to the container as it would without it.
 func (a *App) tabsWheel(ev ui.InputEvent) bool {
 	s := &a.panelTabsScroll
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind != ui.InputScroll || ev.DX != 0 || ev.DY == 0 || s.MaxX <= 0 || ev.Mods&ui.Ctrl != 0 {
 		return false
 	}

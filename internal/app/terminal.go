@@ -3,15 +3,16 @@ package app
 import (
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // terminalArea shows the active session's terminal, its panes, or what
 // keeps it from showing.
-func (a *App) terminalArea(c *ui.Context) {
+func (a *App) terminalArea() {
 	s := a.current()
 	if s == nil || s.isNewTab() {
-		a.startPage(c, s)
+		a.startPage(s)
 		return
 	}
 	colors := a.termColors()
@@ -24,40 +25,44 @@ func (a *App) terminalArea(c *ui.Context) {
 	if theme.Dark {
 		bg.A = 176
 	}
-	area := card(c, bg, func() {
+	area := card(bg, func() {
 		if s.status != statusConnected {
-			a.statusBanner(c, s)
+			a.statusBanner(s)
 		}
 		if s.isDesktop() {
-			a.desktopView(c, s)
+			a.desktopView(s)
 			return
 		}
 		if s.term() != nil {
-			a.paneArea(c, s)
+			a.paneArea(s)
 			if s.isRaw() {
-				a.rawBar(c, s)
+				a.rawBar(s)
 			}
 			if a.commandBarOn() && !s.isRedis() && !s.isRaw() {
-				a.commandBar(c, s)
+				a.commandBar(s)
 			}
 			return
 		}
 		connecting := s.status == statusConnecting
-		msg := ui.Column(c.Key(connecting)).Grow(1).Center().Gap(12)
+		msg := ui.Column().Key(connecting).Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12))
 		if !connecting {
 			// For the key that connects again.
 			msg.Focusable().FocusRing(false).AutoFocus()
 		}
 		msg.Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if s.status == statusConnecting {
-				ui.Spinner(c).TextColor(termText).FontSize(22)
-				ui.Text(c, locales.ConnectingTo(s.target())).TextColor(termText)
+				// TODO(mygo 1.0): .TextColor(termText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Spinner().Style(style.TextColor(termText), style.FontSize(22))
+				// TODO(mygo 1.0): .TextColor(termText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(locales.ConnectingTo(s.target())).Style(style.TextColor(termText))
 			} else {
-				ui.Text(c, s.statusText()).TextColor(termText).FontSize(15)
+				// TODO(mygo 1.0): .TextColor(termText) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(s.statusText()).Style(style.TextColor(termText), style.FontSize(15))
 			}
 		})
 		if a.commandBarOn() && !s.isRedis() && !s.isRaw() {
-			a.commandBar(c, s) // disabled, until the shell is there
+			a.commandBar(s) // disabled, until the shell is there
 		}
 	})
 	area.Key(s.ID)
@@ -66,36 +71,43 @@ func (a *App) terminalArea(c *ui.Context) {
 
 // statusBanner is the bar over the terminal of a session that is not
 // connected, with what went wrong and a button to connect again.
-func (a *App) statusBanner(c *ui.Context, s *Session) {
+func (a *App) statusBanner(s *Session) {
 	if s.status == statusConnecting && s.term() == nil {
 		return
 	}
-	bg := ui.Hex("#7f1d1d")
+	bg := style.Hex("#7f1d1d")
 	if s.status == statusConnecting {
-		bg = ui.Hex("#713f12")
+		bg = style.Hex("#713f12")
 	}
-	ui.Column(c).Background(bg).Children(func() {
-		ui.Row(c).Padding(6, 10).Gap(10).Children(func() {
+	ui.Column().Style(style.Background(bg)).Children(func() {
+		ui.Row().Style(style.Padding(6, 10), style.Gap(10)).Children(func() {
 			msg := s.statusText()
 			if s.err != nil {
 				msg = describeError(s.err)
 			}
-			ui.Text(c, msg).TextColor(ui.Hex("#fef2f2")).Grow(1).MinWidth(0)
-			if s.status != statusConnecting && isAgentError(s.err) && ui.Button(c, locales.AgentSettings()).Clicked() {
+			ui.Text(msg).Style(style.TextColor(style.Hex("#fef2f2")), style.Grow(1), style.MinWidth(0))
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if s.status != statusConnecting && isAgentError(s.err) && ui.Button(locales.AgentSettings()).Clicked() {
 				a.openAgentSettings()
 			}
-			if s.status != statusConnecting && ui.Button(c, locales.Reconnect()).Clicked() {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if s.status != statusConnecting && ui.Button(locales.Reconnect()).Clicked() {
 				a.reconnect(s)
 			}
-			if s.status != statusConnecting && s.isDesktop() && ui.Button(c, locales.EditConnection()).Clicked() {
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if s.status != statusConnecting && s.isDesktop() && ui.Button(locales.EditConnection()).Clicked() {
 				a.editConnection(s.Host)
 			}
 		})
 		// A device on a cable has no ADB server yet: platform-tools is a
 		// download away, and the bar says how it is coming.
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.adbNeedsTools() {
-			ui.Row(c).Padding(0, 10, 6, 10).Children(func() {
-				a.adbToolsRow(c)
+			ui.Row().Style(style.Padding(0, 10, 6, 10)).Children(func() {
+				a.adbToolsRow()
 			})
 		}
 	})

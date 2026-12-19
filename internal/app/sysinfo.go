@@ -13,6 +13,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
@@ -104,14 +105,15 @@ func (a *App) closeSysInfo() {
 
 // sysInfoButton is the button at the end of the IP's line: it opens the
 // dialog, and closes it. It is disabled while s is nil or not connected.
-func (a *App) sysInfoButton(c *ui.Context, s *Session) {
+func (a *App) sysInfoButton(s *Session) {
 	p := &a.sysInfo
 	// Another session shown, or this one closed: the dialog was its.
 	if p.open && (s == nil || p.s != s) {
 		a.closeSysInfo()
 	}
 	enabled := s != nil && s.status == statusConnected
-	b := ui.Button(c, locales.SystemInfo()).FontSize(12).Padding(2, 6).Disabled(!enabled)
+	b := ui.Button(locales.SystemInfo()).Style(style.FontSize(12), style.Padding(2, 6)).Disabled(!enabled)
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 	if b.Clicked() && enabled {
 		if p.open {
 			a.closeSysInfo()
@@ -124,7 +126,8 @@ func (a *App) sysInfoButton(c *ui.Context, s *Session) {
 // sysInfoDialog draws the system info dialog while it is open, as a modal of
 // the window: dialogs calls it. Escape, the Close button, or a press outside
 // it closes it, as with the others.
-func (a *App) sysInfoDialog(c *ui.Context) {
+func (a *App) sysInfoDialog() {
+	c := ui.Current()
 	p := &a.sysInfo
 	if !p.open {
 		return
@@ -132,41 +135,50 @@ func (a *App) sysInfoDialog(c *ui.Context) {
 	open := true
 	// As tall as the window allows, the cards scrolling inside, as
 	// QuickTerm's panel.
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, h := c.Size()
-	ui.Modal(c, &open, func() {
-		ui.Column(c).Width(min(w-96, 720)).Height(min(h-120, 640)).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(0, 0, 10, 0).Children(func() {
-				ui.Text(c, locales.SystemInfo()).FontSize(16).Bold()
-				ui.Spacer(c)
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&open, func() {
+		// TODO(mygo 1.0): .Width(min(w-96, 720)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Height(min(h-120, 640)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(min(w-96, 720)), style.Height(min(h-120, 640))).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(0, 0, 10, 0)).Children(func() {
+				ui.Text(locales.SystemInfo()).Style(style.FontSize(16), style.FontWeight(style.Bold))
+				ui.Spacer()
 				ready := !p.off && !p.loading && p.err == nil && p.s != nil && p.s.status == statusConnected
-				cp := sysInfoBarButton(c, "copy", locales.Copy()).Disabled(!ready)
+				cp := sysInfoBarButton("copy", locales.Copy()).Disabled(!ready)
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if cp.Clicked() && ready {
-					a.copyToClipboard(c, sysInfoSummary(p.info))
+					a.copyToClipboard(sysInfoSummary(p.info))
 				}
-				if sysInfoBarButton(c, "x", locales.SysClose()).Clicked() {
+				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				sysInfoBarButton("x", locales.SysClose()).OnClick(func() {
 					open = false
-				}
+				})
 			})
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case p.off:
-				widgets.Muted(c, locales.SysInfoOff())
+				widgets.Muted(locales.SysInfoOff())
 			case p.loading:
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(6, 0).Children(func() {
-					ui.Spinner(c).Label(locales.ReadingServerInfo())
-					widgets.Muted(c, locales.ReadingServerInfo())
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(6, 0)).Children(func() {
+					ui.Spinner().Label(locales.ReadingServerInfo())
+					widgets.Muted(locales.ReadingServerInfo())
 				})
 			case p.err != nil:
-				ui.Column(c).Gap(8).Children(func() {
-					ui.Text(c, locales.SysInfoFailed(describeSysInfoError(p.err))).TextColor(theme.Danger).Selectable()
-					if p.s != nil && p.s.status == statusConnected && ui.Button(c, locales.Retry()).AlignSelf(ui.Start).Clicked() {
+				ui.Column().Style(style.Gap(8)).Children(func() {
+					ui.Text(locales.SysInfoFailed(describeSysInfoError(p.err))).Style(style.TextColor(theme.Danger)).Selectable()
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+					if p.s != nil && p.s.status == statusConnected && ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).Clicked() {
 						a.openSysInfo(p.s)
 					}
 				})
 			case p.s == nil || p.s.status != statusConnected:
-				widgets.Muted(c, locales.NotConnected())
+				widgets.Muted(locales.NotConnected())
 			default:
-				ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-					a.sysInfoCards(c)
+				ui.ScrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+					a.sysInfoCards()
 				})
 			}
 		})
@@ -178,37 +190,37 @@ func (a *App) sysInfoDialog(c *ui.Context) {
 
 // sysInfoCards is the dialog's body: the overview, then a card of each
 // table, as QuickTerm's.
-func (a *App) sysInfoCards(c *ui.Context) {
+func (a *App) sysInfoCards() {
 	info := a.sysInfo.info
-	ui.Column(c).Gap(10).Children(func() {
-		sysInfoOverview(c, info)
-		sysInfoCPU(c, info)
-		sysInfoGPU(c, info)
-		sysInfoUsage(c, info)
-		sysInfoMemSwap(c, info)
-		sysInfoNets(c, info)
-		sysInfoFS(c, info)
+	ui.Column().Style(style.Gap(10)).Children(func() {
+		sysInfoOverview(info)
+		sysInfoCPU(info)
+		sysInfoGPU(info)
+		sysInfoUsage(info)
+		sysInfoMemSwap(info)
+		sysInfoNets(info)
+		sysInfoFS(info)
 	})
 }
 
 // sysInfoBarButton is a button of the dialog's title bar: an icon and a
 // label in a box of the same size for each, so that Copy and Close line up.
-func sysInfoBarButton(c *ui.Context, iconName, label string) ui.Element {
-	b := ui.Button(c, "").FontSize(12).Height(26).MinWidth(78).Padding(0, 10).Label(label)
+func sysInfoBarButton(iconName, label string) ui.Element {
+	b := ui.Button("").Style(style.FontSize(12), style.Height(26), style.MinWidth(78), style.Padding(0, 10)).Label(label)
 	b.Children(func() {
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Get(iconName)).FontSize(12)
-			ui.Text(c, label).FontSize(12)
+		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Get(iconName)).Style(style.FontSize(12))
+			ui.Text(label).Style(style.FontSize(12))
 		})
 	})
 	return b
 }
 
 // sysInfoCard is a card of the dialog: its title over what fn builds.
-func sysInfoCard(c *ui.Context, title string, fn func()) {
-	ui.Column(c).Radius(6).Border(1, theme.Border).Clip().Children(func() {
-		ui.Row(c).Padding(7, 10, 7, 10).Background(colors.sidebar).Children(func() {
-			ui.Text(c, title).FontSize(11).Bold()
+func sysInfoCard(title string, fn func()) {
+	ui.Column().Style(style.Radius(6), style.BorderWidth(1), style.BorderColor(theme.Border), style.Overflow(style.Clip)).Children(func() {
+		ui.Row().Style(style.Padding(7, 10, 7, 10), style.Background(colors.sidebar)).Children(func() {
+			ui.Text(title).Style(style.FontSize(11), style.FontWeight(style.Bold))
 		})
 		fn()
 	})
@@ -216,20 +228,21 @@ func sysInfoCard(c *ui.Context, title string, fn func()) {
 
 // sysInfoTable draws a table of the dialog: head, then rows, each cell
 // weighted as weights says.
-func sysInfoTable(c *ui.Context, head []string, weights []float32, rows [][]string) {
+func sysInfoTable(head []string, weights []float32, rows [][]string) {
 	line := func(cells []string, header bool) {
-		ui.Row(c).Gap(8).Padding(5, 10, 5, 10).AlignItems(ui.Start).
-			BorderWidth(0, 0, 1, 0).BorderColor(colors.rowLine).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(5, 10, 5, 10), style.Align(style.Start), style.BorderColor(colors.rowLine), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			for i := range head {
 				cell := ""
 				if i < len(cells) {
 					cell = cells[i]
 				}
-				t := ui.Text(c, cell).FontSize(11).MinWidth(0).SingleLine().Ellipsis("…")
+				t := ui.Text(cell).Style(style.FontSize(11), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 				if w := weights[i]; w > 0 {
+					// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 					t = t.Grow(w)
 				}
 				if header {
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					t = t.TextColor(theme.TextMuted)
 				}
 			}
@@ -242,20 +255,20 @@ func sysInfoTable(c *ui.Context, head []string, weights []float32, rows [][]stri
 }
 
 // sysInfoEmpty says a card has nothing to show, as QuickTerm does.
-func sysInfoEmpty(c *ui.Context) {
-	widgets.Muted(c, locales.SysNoData()).FontSize(11).Padding(7, 10)
+func sysInfoEmpty() {
+	widgets.Muted(locales.SysNoData()).Style(style.FontSize(11), style.Padding(7, 10))
 }
 
 // sysInfoPair is a labelled value of the overview: the label in muted, the
 // value beside it.
-func sysInfoPair(c *ui.Context, k, v string) {
-	ui.Row(c).Gap(6).Grow(1).MinWidth(0).AlignItems(ui.Start).Children(func() {
-		widgets.Muted(c, k).Width(92).Shrink(0)
-		ui.Text(c, v).FontSize(11).Grow(1).MinWidth(0).Ellipsis("…")
+func sysInfoPair(k, v string) {
+	ui.Row().Style(style.Gap(6), style.Grow(1), style.MinWidth(0), style.Align(style.Start)).Children(func() {
+		widgets.Muted(k).Style(style.Width(92), style.NoShrink(true))
+		ui.Text(v).Style(style.FontSize(11), style.Grow(1), style.MinWidth(0), style.Ellipsis("…"))
 	})
 }
 
-func sysInfoOverview(c *ui.Context, info monitor.SysInfo) {
+func sysInfoOverview(info monitor.SysInfo) {
 	or := func(s string) string {
 		if s == "" {
 			return "-"
@@ -272,20 +285,20 @@ func sysInfoOverview(c *ui.Context, info monitor.SysInfo) {
 		{locales.SysLoad(), or(info.Load), locales.SysArch(), or(info.Arch)},
 		{locales.SysUptime(), or(up), "", ""},
 	}
-	sysInfoCard(c, locales.SysOverview(), func() {
+	sysInfoCard(locales.SysOverview(), func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, r := range rows {
-			ui.Row(c).Gap(16).Padding(5, 10, 5, 10).
-				BorderWidth(0, 0, 1, 0).BorderColor(colors.rowLine).Children(func() {
-				sysInfoPair(c, r[0], r[1])
+			ui.Row().Style(style.Gap(16), style.Padding(5, 10, 5, 10), style.BorderColor(colors.rowLine), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				sysInfoPair(r[0], r[1])
 				if r[2] != "" {
-					sysInfoPair(c, r[2], r[3])
+					sysInfoPair(r[2], r[3])
 				}
 			})
 		}
 	})
 }
 
-func sysInfoCPU(c *ui.Context, info monitor.SysInfo) {
+func sysInfoCPU(info monitor.SysInfo) {
 	or := func(s string) string {
 		if s == "" {
 			return "-"
@@ -293,8 +306,8 @@ func sysInfoCPU(c *ui.Context, info monitor.SysInfo) {
 		return s
 	}
 	cells := []string{or(info.CPUModel), or(num(info.CPUs)), or(info.CPUFreq), or(info.CPUCache), or(info.CPUBogo)}
-	sysInfoCard(c, locales.SysCPU(), func() {
-		sysInfoTable(c,
+	sysInfoCard(locales.SysCPU(), func() {
+		sysInfoTable(
 			[]string{locales.SysColName(), locales.SysColCores(), locales.SysColFreq(), locales.SysColCache(), locales.SysColBogo()},
 			[]float32{4, 1, 1.2, 1.2, 1.2},
 			[][]string{cells})
@@ -303,47 +316,47 @@ func sysInfoCPU(c *ui.Context, info monitor.SysInfo) {
 
 // sysInfoGPU is lspci's display controller: what it is, and what the app
 // does not read of it, as QuickTerm leaves them too.
-func sysInfoGPU(c *ui.Context, info monitor.SysInfo) {
-	sysInfoCard(c, locales.SysGpu(), func() {
+func sysInfoGPU(info monitor.SysInfo) {
+	sysInfoCard(locales.SysGpu(), func() {
 		if info.GPU == "" {
-			sysInfoEmpty(c)
+			sysInfoEmpty()
 			return
 		}
-		sysInfoTable(c,
+		sysInfoTable(
 			[]string{locales.SysColName(), locales.SysColVendor(), locales.SysColDriver(), locales.SysColMemory()},
 			[]float32{4, 2, 2, 2},
 			[][]string{{info.GPU, "-", "-", "-"}})
 	})
 }
 
-func sysInfoUsage(c *ui.Context, info monitor.SysInfo) {
+func sysInfoUsage(info monitor.SysInfo) {
 	u := info.Usage
 	other := fmt.Sprintf("IO %.1f%% / IRQ %.1f%% / SoftIRQ %.1f%% / Steal %.1f%%", u.IOWait, u.IRQ, u.SoftIRQ, u.Steal)
-	sysInfoCard(c, locales.SysCpuUsage(), func() {
-		sysInfoTable(c,
+	sysInfoCard(locales.SysCpuUsage(), func() {
+		sysInfoTable(
 			[]string{locales.SysColUser(), locales.SysColSystem(), locales.SysColNice(), locales.SysColIdle(), locales.SysColOther()},
 			[]float32{1, 1, 1, 1, 3},
 			[][]string{{pct(u.User), pct(u.System), pct(u.Nice), pct(u.Idle), other}})
 	})
 }
 
-func sysInfoMemSwap(c *ui.Context, info monitor.SysInfo) {
+func sysInfoMemSwap(info monitor.SysInfo) {
 	memUsed, memPct := usedOf(info.Mem.Total, info.Mem.Available)
 	swapUsed, swapPct := usedOf(info.Swap.Total, info.Swap.Free)
 	memRow := []string{formatSize(int64(info.Mem.Total)), formatSize(int64(memUsed)), formatSize(int64(info.Mem.Free)), pct(memPct), formatSize(int64(info.Mem.CachedTotal()))}
 	swapRow := []string{formatSize(int64(info.Swap.Total)), formatSize(int64(swapUsed)), formatSize(int64(info.Swap.Free)), pct(swapPct)}
-	ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			sysInfoCard(c, locales.SysMemory(), func() {
-				sysInfoTable(c,
+	ui.Row().Style(style.Gap(10), style.Align(style.Start)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			sysInfoCard(locales.SysMemory(), func() {
+				sysInfoTable(
 					[]string{locales.SysColTotal(), locales.SysColUsed(), locales.SysColFree(), locales.SysColUsage(), locales.SysColCache()},
 					[]float32{1, 1, 1, 1, 1},
 					[][]string{memRow})
 			})
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			sysInfoCard(c, locales.Swap(), func() {
-				sysInfoTable(c,
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			sysInfoCard(locales.Swap(), func() {
+				sysInfoTable(
 					[]string{locales.SysColTotal(), locales.SysColUsed(), locales.SysColFree(), locales.SysColUsage()},
 					[]float32{1, 1, 1, 1},
 					[][]string{swapRow})
@@ -352,34 +365,34 @@ func sysInfoMemSwap(c *ui.Context, info monitor.SysInfo) {
 	})
 }
 
-func sysInfoNets(c *ui.Context, info monitor.SysInfo) {
-	sysInfoCard(c, locales.SysNetwork(), func() {
+func sysInfoNets(info monitor.SysInfo) {
+	sysInfoCard(locales.SysNetwork(), func() {
 		if len(info.Nets) == 0 {
-			sysInfoEmpty(c)
+			sysInfoEmpty()
 			return
 		}
 		var rows [][]string
 		for _, n := range info.Nets {
 			rows = append(rows, []string{n.Name, formatSize(int64(n.Tx)), formatSize(int64(n.Rx)), "-", "-"})
 		}
-		sysInfoTable(c,
+		sysInfoTable(
 			[]string{locales.SysColName(), locales.SysColSent(), locales.SysColRecv(), locales.SysColSentRate(), locales.SysColRecvRate()},
 			[]float32{1.5, 1, 1, 1, 1},
 			rows)
 	})
 }
 
-func sysInfoFS(c *ui.Context, info monitor.SysInfo) {
-	sysInfoCard(c, locales.SysFilesystems(), func() {
+func sysInfoFS(info monitor.SysInfo) {
+	sysInfoCard(locales.SysFilesystems(), func() {
 		if len(info.FS) == 0 {
-			sysInfoEmpty(c)
+			sysInfoEmpty()
 			return
 		}
 		var rows [][]string
 		for _, f := range info.FS {
 			rows = append(rows, []string{f.Name, formatSize(int64(f.Size)), formatSize(int64(f.Used)), formatSize(int64(f.Avail)), f.Mount})
 		}
-		sysInfoTable(c,
+		sysInfoTable(
 			[]string{locales.SysColName(), locales.SysColSize(), locales.SysColUsed(), locales.SysColAvail(), locales.SysColMount()},
 			[]float32{2, 1, 1, 1, 1.5},
 			rows)

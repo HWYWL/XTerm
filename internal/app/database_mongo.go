@@ -89,8 +89,8 @@ func (a *App) connectMongo(s *Session, secret string) {
 // mongoServerStatus is the part of MongoDB's serverStatus the monitor
 // reads.
 type mongoServerStatus struct {
-	Version string  `bson:"version"`
-	Uptime  float64 `bson:"uptime"`
+	Version     string  `bson:"version"`
+	Uptime      float64 `bson:"uptime"`
 	Connections struct {
 		Current   int `bson:"current"`
 		Available int `bson:"available"`
@@ -338,6 +338,7 @@ func (a *App) dbRunMongo(s *Session) {
 			} else {
 				q.lastQuery = text
 				q.columns, q.types, q.rows = columns, nil, rows
+				// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 				q.list = ui.ListState{}
 				q.message = fmt.Sprintf(locales.DatabaseResult(), len(rows), q.elapsed.Round(time.Millisecond))
 				if len(columns) > 0 {

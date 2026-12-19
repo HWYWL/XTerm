@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/serial"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -30,20 +31,23 @@ func serialParities() (names, values []string) {
 
 // serialPage is the editor's page of a device on a serial port: where the
 // port is, and how the line is set.
-func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+func (a *App) serialPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
+				input(ui.TextInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
 			})
-			ui.Field(c, locales.FieldSerialPort(), func() {
+			ui.Field(locales.FieldSerialPort(), func() {
 				// The ports this computer has, as a list; a port the list
 				// does not have is typed, from the last item. The refresh
 				// button asks the system again, for a device plugged in
 				// while the editor was open.
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if len(ed.serialPorts) == 0 || ed.serialPortCustom {
-						input(ui.TextInput(c, &ed.serialPort).Placeholder(locales.FieldSerialPortHint()).AutoFocus())
+						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.serialPort in a *ui.Signal and pass it
+						input(ui.TextInput(&ed.serialPort).Placeholder(locales.FieldSerialPortHint()).AutoFocus())
 					} else {
 						names := append(slices.Clone(ed.serialPorts), locales.FieldSerialPortCustom())
 						chosen := ed.serialPort
@@ -51,7 +55,9 @@ func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 							chosen = ed.serialPorts[0]
 							ed.serialPort = chosen
 						}
-						if ui.Select(c, &chosen, names).Width(220).Changed() {
+						// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+						if ui.Select(&chosen, names).Style(s.Width(220)).Changed() {
 							if chosen == locales.FieldSerialPortCustom() {
 								ed.serialPortCustom, ed.serialPort = true, ""
 							} else {
@@ -59,34 +65,43 @@ func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 							}
 						}
 					}
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if ed.serialRefreshing {
-						ui.Row(c).Gap(6).Height(28).Children(func() {
-							ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
-							ui.Text(c, locales.SerialScanning()).FontSize(12).TextColor(theme.TextMuted)
+						ui.Row().Style(s.Gap(6), s.Height(28)).Children(func() {
+							ui.Spinner().Style(s.FontSize(14), s.TextColor(theme.TextMuted))
+							ui.Text(locales.SerialScanning()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 						})
-					} else if ui.Button(c, locales.Refresh()).Clicked() {
+					} else if ui.Button(locales.Refresh()).Clicked() {
 						a.refreshSerialPorts(ed)
 					}
 				})
 			}).Error(errs[fieldSerialPort]).Description(serialPortHint(ed.serialPorts))
-			ui.Field(c, locales.FieldSerialBaud(), func() {
-				ui.Select(c, &ed.serialBaud, serialBauds).Width(140)
+			ui.Field(locales.FieldSerialBaud(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep ed.serialBaud in a *ui.Signal and pass it
+				ui.Select(&ed.serialBaud, serialBauds).Style(s.Width(140))
 			})
-			ui.Field(c, locales.FieldSerialDataBits(), func() {
-				ui.Select(c, &ed.serialDataBits, []string{"5", "6", "7", "8"}).Width(90)
+			ui.Field(locales.FieldSerialDataBits(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep ed.serialDataBits in a *ui.Signal and pass it
+				ui.Select(&ed.serialDataBits, []string{"5", "6", "7", "8"}).Style(s.Width(90))
 			})
-			ui.Field(c, locales.FieldSerialParity(), func() {
+			ui.Field(locales.FieldSerialParity(), func() {
 				names, values := serialParities()
 				chosen := names[slices.Index(values, ed.serialParity)]
-				if ui.Select(c, &chosen, names).Width(140).Changed() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.Select(&chosen, names).Style(s.Width(140)).Changed() {
 					ed.serialParity = values[slices.Index(names, chosen)]
 				}
 			})
-			ui.Field(c, locales.FieldSerialStopBits(), func() {
-				ui.Select(c, &ed.serialStopBits, []string{"1", "1.5", "2"}).Width(90)
+			ui.Field(locales.FieldSerialStopBits(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep ed.serialStopBits in a *ui.Signal and pass it
+				ui.Select(&ed.serialStopBits, []string{"1", "1.5", "2"}).Style(s.Width(90))
 			})
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
+				ui.TextArea(&ed.notes).Lines(2, 4)
 			})
 		})
 	})

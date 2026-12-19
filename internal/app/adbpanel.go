@@ -10,41 +10,46 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // adbPanel is the System page of an ADB tab: the link and its versions, the
 // traffic and its timing, the ADB packets and channels, the log stream, and
 // the device's own numbers when they are collected (adbmeter.go).
-func (a *App) adbPanel(c *ui.Context, s *Session) {
+func (a *App) adbPanel(s *Session) {
 	m := a.adbMeter(s)
 	v := m.view()
 	h := s.Host
 	link := adbLinkState(s, v)
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(6).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			a.hostIcon(c, h, 16, theme.Text)
-			ui.Text(c, h.Title()).FontSize(12).SingleLine().Shrink(1).MinWidth(0)
-			ui.Spacer(c)
-			widgets.StatusDot(c, telnetLinkColor(telnetLinkOfText(link)))
-			ui.Text(c, link).FontSize(11).TextColor(telnetLinkColor(telnetLinkOfText(link))).Shrink(0)
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			a.hostIcon(h, 16, theme.Text)
+			ui.Text(h.Title()).Style(style.FontSize(12), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			widgets.StatusDot(telnetLinkColor(telnetLinkOfText(link)))
+			// TODO(mygo 1.0): .TextColor(telnetLinkColor(telnetLinkOfText(link))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(link).Style(style.FontSize(11), style.TextColor(telnetLinkColor(telnetLinkOfText(link))), style.NoShrink(true))
 		})
-		widgets.Muted(c, h.Target()).FontSize(11).SingleLine()
+		widgets.Muted(h.Target()).Style(style.FontSize(11), style.SingleLine(true))
 
 		// The device's own numbers, collected every few seconds: what the
 		// phone is doing, before what the connection is.
-		section(c, locales.AdbMetricsTitle(), nil)
+		section(locales.AdbMetricsTitle(), nil)
 		metricsOn := v.Metrics
-		if ui.Checkbox(c, &metricsOn, locales.AdbMetricsOn()).FontSize(11).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep metricsOn in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&metricsOn, locales.AdbMetricsOn()).Style(style.FontSize(11)).Changed() {
 			m.setMetrics(metricsOn)
 		}
 		if v.Metrics {
-			adbDeviceRows(c, v)
+			adbDeviceRows(v)
 		}
 
 		// The link: the device, how it is reached, and the versions.
-		section(c, locales.TelnetLink(), nil)
-		serialRow(c, locales.TelnetState(), link, telnetLinkColor(telnetLinkOfText(link)))
+		section(locales.TelnetLink(), nil)
+		serialRow(locales.TelnetState(), link, telnetLinkColor(telnetLinkOfText(link)))
 		device := v.Serial
 		if device == "" {
 			device = "—" // a device on the network has no serial written on it
@@ -57,96 +62,99 @@ func (a *App) adbPanel(c *ui.Context, s *Session) {
 				mode = locales.AdbWired()
 			}
 		}
-		serialRow(c, locales.AdbSerial(), device, theme.Text)
-		serialRow(c, locales.AdbConnection(), mode, theme.Text)
+		serialRow(locales.AdbSerial(), device, theme.Text)
+		serialRow(locales.AdbConnection(), mode, theme.Text)
 		if v.State != "" {
-			serialRow(c, locales.AdbState(), v.State, adbStateColor(v.State))
+			serialRow(locales.AdbState(), v.State, adbStateColor(v.State))
 		}
 		version := v.ST.ClientVersion
 		if version == 0 {
 			version = adb.ClientVersion
 		}
-		serialRow(c, locales.AdbProtocol(), "client "+adbVersionText(version), theme.TextMuted)
-		serialRow(c, locales.TelnetReconnects(), strconv.Itoa(v.Reconnects), theme.Text)
+		serialRow(locales.AdbProtocol(), "client "+adbVersionText(version), theme.TextMuted)
+		serialRow(locales.TelnetReconnects(), strconv.Itoa(v.Reconnects), theme.Text)
 
 		// The traffic, as the serial and Telnet pages have it.
-		section(c, locales.SerialTraffic(), func() {
-			widgets.Muted(c, graphWindow()).FontSize(11)
+		section(locales.SerialTraffic(), func() {
+			widgets.Muted(graphWindow()).Style(style.FontSize(11))
 		})
-		ui.Row(c).Gap(10).Margin(2, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "↓ "+formatRate(v.RXRate)).TextColor(colors.rx).FontSize(12).Shrink(0)
-			ui.Text(c, "↑ "+formatRate(v.TXRate)).TextColor(colors.tx).FontSize(12).Shrink(0)
-			ui.Spacer(c)
+		ui.Row().Style(style.Gap(10), style.Margin(2, 0, 0, 0), style.Align(style.Center)).Children(func() {
+			ui.Text("↓ "+formatRate(v.RXRate)).Style(style.TextColor(colors.rx), style.FontSize(12), style.NoShrink(true))
+			ui.Text("↑ "+formatRate(v.TXRate)).Style(style.TextColor(colors.tx), style.FontSize(12), style.NoShrink(true))
+			ui.Spacer()
 			if peak := max(v.PeakRX, v.PeakTX); peak > 0 {
-				widgets.Muted(c, fmt.Sprintf(locales.NetPeak(), formatRate(peak))).FontSize(11)
+				widgets.Muted(fmt.Sprintf(locales.NetPeak(), formatRate(peak))).Style(style.FontSize(11))
 			}
 		})
-		widgets.Curve(c, monitor.HistoryLen, [][]float64{v.RXHist, v.TXHist},
-			[]ui.Color{rxChart, txChart}, 46)
-		serialPair(c,
+		widgets.Curve(monitor.HistoryLen, [][]float64{v.RXHist, v.TXHist},
+			[]style.Color{rxChart, txChart}, 46)
+		serialPair(
 			func() {
-				serialRow(c, "↓ "+locales.SerialTotal(), formatBytes(float64(v.RX)), colors.rx)
-				serialRow(c, "↑ "+locales.SerialTotal(), formatBytes(float64(v.TX)), colors.tx)
+				serialRow("↓ "+locales.SerialTotal(), formatBytes(float64(v.RX)), colors.rx)
+				serialRow("↑ "+locales.SerialTotal(), formatBytes(float64(v.TX)), colors.tx)
 			},
 			func() {
-				serialCount(c, locales.AdbTimeouts(), v.ST.Timeouts, true)
-				serialCount(c, locales.AdbIOErrs(), v.ST.ReadErrs+v.ST.WriteErrs, true)
-				serialRow(c, locales.AdbLastData(), adbAgo(v.LastFrame), theme.TextMuted)
+				serialCount(locales.AdbTimeouts(), v.ST.Timeouts, true)
+				serialCount(locales.AdbIOErrs(), v.ST.ReadErrs+v.ST.WriteErrs, true)
+				serialRow(locales.AdbLastData(), adbAgo(v.LastFrame), theme.TextMuted)
 			})
-		serialPair(c,
+		serialPair(
 			func() {
-				serialRow(c, locales.AdbMaxIdle(), adbSeconds(v.MaxGap), theme.TextMuted)
-				serialRow(c, locales.AdbGap(), adbSeconds(v.LastGap), theme.TextMuted)
+				serialRow(locales.AdbMaxIdle(), adbSeconds(v.MaxGap), theme.TextMuted)
+				serialRow(locales.AdbGap(), adbSeconds(v.LastGap), theme.TextMuted)
 			},
 			func() {
-				serialRow(c, locales.AdbPackets(), formatCount(float64(v.ST.Packets)), theme.Text)
+				serialRow(locales.AdbPackets(), formatCount(float64(v.ST.Packets)), theme.Text)
 			})
 
 		// The ADB packets the connection opened and closed, and its
 		// channels, which is where a leak shows.
-		section(c, locales.AdbPacketsTitle(), nil)
-		serialPair(c,
+		section(locales.AdbPacketsTitle(), nil)
+		serialPair(
 			func() {
-				serialCount(c, "CNXN", v.ST.CNXN, true)
-				serialCount(c, "OPEN", v.ST.OPEN, true)
-				serialCount(c, "OKAY", v.ST.OKAY, true)
+				serialCount("CNXN", v.ST.CNXN, true)
+				serialCount("OPEN", v.ST.OPEN, true)
+				serialCount("OKAY", v.ST.OKAY, true)
 			},
 			func() {
-				serialCount(c, "CLSE", v.ST.CLSE, true)
-				serialCount(c, "WRTE", v.ST.Packets, true)
-				serialCount(c, locales.AdbAbnormal(), v.ST.Failures+v.ST.Malformed, true)
+				serialCount("CLSE", v.ST.CLSE, true)
+				serialCount("WRTE", v.ST.Packets, true)
+				serialCount(locales.AdbAbnormal(), v.ST.Failures+v.ST.Malformed, true)
 			})
-		serialRow(c, locales.AdbActiveChannels(),
+		serialRow(locales.AdbActiveChannels(),
 			fmt.Sprintf(locales.AdbChannelCount(), v.ST.Active), adbChannelColor(v.ST))
-		serialRow(c, "shell · exec · logcat",
+		serialRow("shell · exec · logcat",
 			fmt.Sprintf("%d · %d · %d", v.ST.ActiveByChannel[0], v.ST.ActiveByChannel[1],
 				v.ST.ActiveByChannel[2]), theme.TextMuted)
-		serialRow(c, "sync · jdwp",
+		serialRow("sync · jdwp",
 			fmt.Sprintf("%d · %d", v.ST.ActiveByChannel[3], v.ST.ActiveByChannel[4]), theme.TextMuted)
 
 		// The log stream, which reads the device's log over a channel of
 		// its own while it is on.
-		section(c, locales.AdbLogTitle(), func() {
+		section(locales.AdbLogTitle(), func() {
 			if v.Logcat {
-				widgets.Muted(c, locales.AdbLogHint()).FontSize(10.5)
+				widgets.Muted(locales.AdbLogHint()).Style(style.FontSize(10.5))
 			}
 		})
 		logOn := v.Logcat
-		if ui.Checkbox(c, &logOn, locales.AdbLogOn()).FontSize(11).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep logOn in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&logOn, locales.AdbLogOn()).Style(style.FontSize(11)).Changed() {
 			m.setLogcat(s, logOn)
 		}
 		if v.Logcat {
-			serialPair(c,
+			serialPair(
 				func() {
-					serialRow(c, locales.AdbLogAlive(), adbYesNo(v.ST.Logcat.Alive), theme.TextMuted)
-					serialRow(c, locales.AdbLogLines(), formatCount(float64(v.ST.Logcat.Lines)), theme.Text)
+					serialRow(locales.AdbLogAlive(), adbYesNo(v.ST.Logcat.Alive), theme.TextMuted)
+					serialRow(locales.AdbLogLines(), formatCount(float64(v.ST.Logcat.Lines)), theme.Text)
 				},
 				func() {
-					serialRow(c, locales.AdbLogBytes(), formatBytes(float64(v.ST.Logcat.Bytes)), theme.Text)
-					serialCount(c, locales.AdbLogErrors(),
+					serialRow(locales.AdbLogBytes(), formatBytes(float64(v.ST.Logcat.Bytes)), theme.Text)
+					serialCount(locales.AdbLogErrors(),
 						v.ST.Logcat.E+v.ST.Logcat.F, true)
 				})
-			serialRow(c, "V · D · I · W · E · F",
+			serialRow("V · D · I · W · E · F",
 				fmt.Sprintf("%d · %d · %d · %d · %d · %d",
 					v.ST.Logcat.V, v.ST.Logcat.D, v.ST.Logcat.I,
 					v.ST.Logcat.W, v.ST.Logcat.E, v.ST.Logcat.F), theme.TextMuted)
@@ -155,27 +163,27 @@ func (a *App) adbPanel(c *ui.Context, s *Session) {
 }
 
 // adbDeviceRows are the device's own numbers, as the poll reported them.
-func adbDeviceRows(c *ui.Context, v adbView) {
+func adbDeviceRows(v adbView) {
 	if v.DeviceErr != "" && !v.DeviceOK {
-		widgets.Muted(c, v.DeviceErr).FontSize(11).Wrap()
+		widgets.Muted(v.DeviceErr).Style(style.FontSize(11), style.Wrap(true))
 		return
 	}
 	if !v.DeviceOK {
-		widgets.Muted(c, locales.AdbCollecting()).FontSize(11)
+		widgets.Muted(locales.AdbCollecting()).Style(style.FontSize(11))
 		return
 	}
 	d := v.Device
-	serialRow(c, locales.AdbModel(), d.Model, theme.Text)
-	serialRow(c, locales.AdbAndroid(), d.Android+" · SDK "+d.SDK, theme.Text)
-	serialRow(c, locales.AdbUptime(), adbUptime(d.Uptime), theme.Text)
-	serialRow(c, locales.Cpu(), adbPercent(d.CPU), theme.Text)
-	serialRow(c, locales.Memory(), fmt.Sprintf("%s / %s",
+	serialRow(locales.AdbModel(), d.Model, theme.Text)
+	serialRow(locales.AdbAndroid(), d.Android+" · SDK "+d.SDK, theme.Text)
+	serialRow(locales.AdbUptime(), adbUptime(d.Uptime), theme.Text)
+	serialRow(locales.Cpu(), adbPercent(d.CPU), theme.Text)
+	serialRow(locales.Memory(), fmt.Sprintf("%s / %s",
 		formatBytes(float64(d.MemTotal-d.MemFree)), formatBytes(float64(d.MemTotal))), theme.Text)
 	if d.DataTotal > 0 {
-		serialRow(c, locales.AdbStorage(), fmt.Sprintf("%s / %s",
+		serialRow(locales.AdbStorage(), fmt.Sprintf("%s / %s",
 			formatBytes(float64(d.DataUsed)), formatBytes(float64(d.DataTotal))), theme.Text)
 	}
-	serialRow(c, locales.AdbProcs(), formatCount(float64(d.Procs)), theme.Text)
+	serialRow(locales.AdbProcs(), formatCount(float64(d.Procs)), theme.Text)
 	bat := fmt.Sprintf("%d%%", d.Battery)
 	if d.Charging {
 		bat += " · " + locales.AdbCharging()
@@ -183,13 +191,13 @@ func adbDeviceRows(c *ui.Context, v adbView) {
 	if d.BatteryTemp > 0 {
 		bat += fmt.Sprintf(" · %.1f°C", d.BatteryTemp)
 	}
-	serialRow(c, locales.AdbBattery(), bat, theme.Text)
+	serialRow(locales.AdbBattery(), bat, theme.Text)
 	if d.SoCTemp > 0 {
-		serialRow(c, locales.AdbSoCTemp(), fmt.Sprintf("%.1f°C", d.SoCTemp), theme.Text)
+		serialRow(locales.AdbSoCTemp(), fmt.Sprintf("%.1f°C", d.SoCTemp), theme.Text)
 	}
-	serialRow(c, locales.AdbRoot(), adbYesNo(d.Root), theme.Text)
+	serialRow(locales.AdbRoot(), adbYesNo(d.Root), theme.Text)
 	if since := time.Since(v.DeviceAt); since > 0 && !v.DeviceAt.IsZero() {
-		widgets.Muted(c, fmt.Sprintf(locales.AdbSampled(), adbSeconds(since))).FontSize(10.5)
+		widgets.Muted(fmt.Sprintf(locales.AdbSampled(), adbSeconds(since))).Style(style.FontSize(10.5))
 	}
 }
 
@@ -220,7 +228,7 @@ func (m *adbMeter) setMetrics(on bool) {
 
 // adbStateColor is the device's state as the ADB server says it: green
 // when it is a device, red when it is not.
-func adbStateColor(state string) ui.Color {
+func adbStateColor(state string) style.Color {
 	if state == "device" {
 		return assetGreen
 	}
@@ -228,7 +236,7 @@ func adbStateColor(state string) ui.Color {
 }
 
 // adbChannelColor is red once a channel failed, or one is left behind.
-func adbChannelColor(st adb.Stats) ui.Color {
+func adbChannelColor(st adb.Stats) style.Color {
 	if st.Failures > 0 || st.Malformed > 0 {
 		return assetRed
 	}

@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -31,15 +32,15 @@ func (f *fileState) archivable(names []string) bool {
 // uploadMenuItems are the menu items that upload into the remote folder
 // dir: files, a folder, or folders as an archive.
 func (a *App) uploadMenuItems(m *ui.Menu, s *Session, dir string) {
-	if m.Item(locales.UploadFiles()).Chosen() {
+	m.Item(locales.UploadFiles()).OnClick(func() {
 		a.pickAndUpload(s, dir, false)
-	}
-	if m.Item(locales.UploadFolder()).Chosen() {
+	})
+	m.Item(locales.UploadFolder()).OnClick(func() {
 		a.pickAndUpload(s, dir, true)
-	}
-	if m.Item(locales.UploadAsArchive()).Chosen() {
+	})
+	m.Item(locales.UploadAsArchive()).OnClick(func() {
 		a.pickAndUploadArchive(s, dir)
-	}
+	})
 }
 
 // downloadMenuItems are the menu items that download the names chosen in
@@ -47,13 +48,14 @@ func (a *App) uploadMenuItems(m *ui.Menu, s *Session, dir string) {
 // chooses, or as an archive.
 func (a *App) downloadMenuItems(m *ui.Menu, s *Session, names []string) {
 	f := &s.files
-	if m.Item(locales.Download()).Disabled(len(names) == 0).Chosen() {
+	m.Item(locales.Download()).Disabled(len(names) == 0).OnClick(func() {
 		a.download(s, names, "")
-	}
-	if m.Item(locales.DownloadTo()).Disabled(len(names) == 0).Chosen() {
+	})
+	m.Item(locales.DownloadTo()).Disabled(len(names) == 0).OnClick(func() {
 		a.pickAndDownload(s, names)
-	}
+	})
 	// Not for a single file, where it gains nothing.
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if f.archivable(names) && m.Item(locales.DownloadAsArchive()).Chosen() {
 		a.downloadFrom(s, f.cwd, names, "", true)
 	}
@@ -85,19 +87,19 @@ func (t *transferJob) archiveLabel() string {
 
 // currentLine is the file a running archive transfer packs or unpacks,
 // shortened in the middle to fit, so the file's name shows.
-func (t *transferJob) currentLine(c *ui.Context) {
+func (t *transferJob) currentLine() {
 	label := locales.ArchiveUnpacking(t.current)
 	if t.dir == upload {
 		label = locales.ArchivePacking(t.current)
 	}
 	const size = 11.5
-	ui.Row(c).MinWidth(0).Children(func() {
-		box := ui.Box(c).Grow(1).MinWidth(0).Clip()
+	ui.Row().Style(style.MinWidth(0)).Children(func() {
+		box := ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip))
 		text := label
 		if w := box.Bounds().W - 1; w > 0 {
-			text = widgets.MiddleEllipsis(c, label, w, size)
+			text = widgets.MiddleEllipsis(label, w, size)
 		}
-		box.Children(func() { widgets.Muted(c, text).FontSize(size).SingleLine() })
+		box.Children(func() { widgets.Muted(text).Style(style.FontSize(size), style.SingleLine(true)) })
 	})
 }
 
@@ -123,7 +125,7 @@ const maxTooltipNames = 20
 // skippedLinesOf warns, in a finished archive download's row, of the
 // links it did not make, with their names in the tooltip. The rest of
 // the download is there, so it is done, not failed.
-func skippedLinesOf(c *ui.Context, s remotefs.SkippedLinks) {
+func skippedLinesOf(s remotefs.SkippedLinks) {
 	line := func(text string, names []string) {
 		if len(names) == 0 {
 			return
@@ -132,9 +134,9 @@ func skippedLinesOf(c *ui.Context, s remotefs.SkippedLinks) {
 		if len(tip) > maxTooltipNames {
 			tip = append(slices.Clip(tip[:maxTooltipNames]), "…")
 		}
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Tooltip(strings.Join(tip, "\n")).Children(func() {
-			ui.Icon(c, icons.Get("triangle-alert")).FontSize(12).TextColor(theme.Warning).Shrink(0)
-			ui.Text(c, text).FontSize(11.5).TextColor(theme.Warning).SingleLine().Shrink(1).MinWidth(0)
+		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Tooltip(strings.Join(tip, "\n")).Children(func() {
+			ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(theme.Warning), style.NoShrink(true))
+			ui.Text(text).Style(style.FontSize(11.5), style.TextColor(theme.Warning), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		})
 	}
 	line(locales.ArchiveLinksOutside(len(s.Outside)), s.Outside)

@@ -10,31 +10,34 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // objectPanel is the System page of an object storage tab: whether its
 // endpoint answers, how fast, what the tab's calls carried and cost, and
 // what the bucket holds (objectmetrics.go).
-func (a *App) objectPanel(c *ui.Context, s *Session) {
+func (a *App) objectPanel(s *Session) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.status != statusConnected || s.object == nil {
-		widgets.Muted(c, s.statusText()).Wrap()
+		widgets.Muted(s.statusText()).Style(style.Wrap(true))
 		if s.err != nil {
-			ui.Text(c, describeError(s.err)).FontSize(11.5).TextColor(theme.Danger).Wrap()
+			ui.Text(describeError(s.err)).Style(style.FontSize(11.5), style.TextColor(theme.Danger))
 		}
 		return
 	}
 	m := s.objectMeter.snapshot()
-	a.objectStatusHeader(c, s, m)
-	objectRings(c, m)
-	objectTraffic(c, m)
-	objectRequests(c, m)
-	objectLatency(c, m)
-	objectCodes(c, m)
+	a.objectStatusHeader(s, m)
+	objectRings(m)
+	objectTraffic(m)
+	objectRequests(m)
+	objectLatency(m)
+	objectCodes(m)
 }
 
 // objectHeader is where the storage is, and whether it answers.
-func (a *App) objectStatusHeader(c *ui.Context, s *Session, m objectSnapshot) {
+func (a *App) objectStatusHeader(s *Session, m objectSnapshot) {
+	c := ui.Current()
 	h := s.Host
 	where := ""
 	if h.Object != nil && h.Object.Bucket != "" {
@@ -43,17 +46,18 @@ func (a *App) objectStatusHeader(c *ui.Context, s *Session, m objectSnapshot) {
 	if h.Object != nil && h.Object.LocalPath != "" {
 		where = h.Object.LocalPath
 	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, where).FontSize(12).Bold().SingleLine().Tooltip(where).MinWidth(0).Shrink(1)
-		ui.Spacer(c)
-		if widgets.IconButton(c, "copy", locales.CopyPath()).Clicked() {
+	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Text(where).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(where)
+		ui.Spacer()
+		widgets.IconButton("copy", locales.CopyPath()).OnClick(func() {
 			c.WriteClipboard(where)
-		}
-		if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() && s.ctx != nil {
+		})
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if widgets.IconButton("refresh-cw", locales.Refresh()).Clicked() && s.ctx != nil {
 			a.probeObject(s, s.ctx, s.object)
 		}
 	})
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Margin(2, 0, 0, 0).Children(func() {
+	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Margin(2, 0, 0, 0)).Children(func() {
 		dot := theme.TextMuted
 		state := locales.ObjectOffline()
 		switch m.probeState {
@@ -66,26 +70,26 @@ func (a *App) objectStatusHeader(c *ui.Context, s *Session, m objectSnapshot) {
 		case "":
 			state = locales.ObjectProbing()
 		}
-		widgets.StatusDot(c, dot)
-		ui.Text(c, state).FontSize(11.5)
+		widgets.StatusDot(dot)
+		ui.Text(state).Style(style.FontSize(11.5))
 		if m.probeLat > 0 && m.probeState != "timeout" {
-			widgets.Muted(c, fmt.Sprintf(locales.ObjectProbeLatency(), m.probeLat.Round(time.Millisecond))).FontSize(11)
+			widgets.Muted(fmt.Sprintf(locales.ObjectProbeLatency(), m.probeLat.Round(time.Millisecond))).Style(style.FontSize(11))
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		if !m.probeAt.IsZero() {
-			widgets.Muted(c, m.probeAt.Format("15:04:05")).FontSize(10.5)
+			widgets.Muted(m.probeAt.Format("15:04:05")).Style(style.FontSize(10.5))
 		}
 	})
 	if m.probeErr != nil && m.probeState != "online" && m.probeState != "denied" {
-		widgets.Muted(c, describeError(m.probeErr)).FontSize(10.5).SingleLine().
+		widgets.Muted(describeError(m.probeErr)).Style(style.FontSize(10.5), style.SingleLine(true)).
 			Tooltip(describeError(m.probeErr))
 	}
-	widgets.Muted(c, s.object.Kind()).FontSize(11)
+	widgets.Muted(s.object.Kind()).Style(style.FontSize(11))
 }
 
 // objectRings are the share of the calls that worked, and the samples the
 // page has seen.
-func objectRings(c *ui.Context, m objectSnapshot) {
+func objectRings(m objectSnapshot) {
 	total := m.ok + m.failed
 	rate := 0.0
 	if total > 0 {
@@ -95,50 +99,50 @@ func objectRings(c *ui.Context, m objectSnapshot) {
 	if total > 0 {
 		text = percentText(rate)
 	}
-	ui.Row(c).Gap(6).Margin(2, 2, 0, 0).AlignItems(ui.Center).Children(func() {
-		widgets.Donut(c, locales.ObjectSuccess(), rate, text, colors.cpuRing)
-		ui.Column(c).Gap(2).Grow(1).Children(func() {
-			ui.Row(c).Children(func() {
-				ui.Text(c, locales.ObjectOkCalls()).FontSize(11)
-				ui.Spacer(c)
-				ui.Text(c, formatCount(float64(m.ok))).FontSize(11).TextColor(theme.Success)
+	ui.Row().Style(style.Gap(6), style.Margin(2, 2, 0, 0), style.Align(style.Center)).Children(func() {
+		widgets.Donut(locales.ObjectSuccess(), rate, text, colors.cpuRing)
+		ui.Column().Style(style.Gap(2), style.Grow(1)).Children(func() {
+			ui.Row().Children(func() {
+				ui.Text(locales.ObjectOkCalls()).Style(style.FontSize(11))
+				ui.Spacer()
+				ui.Text(formatCount(float64(m.ok))).Style(style.FontSize(11), style.TextColor(theme.Success))
 			})
-			ui.Row(c).Children(func() {
-				ui.Text(c, locales.ObjectFailed()).FontSize(11)
-				ui.Spacer(c)
-				ui.Text(c, fmt.Sprintf("%s · %s", formatCount(float64(m.failed)),
-					fmt.Sprintf(locales.ObjectTimeoutCalls(), m.timeouts))).
-					FontSize(11).TextColor(theme.Danger)
+			ui.Row().Children(func() {
+				ui.Text(locales.ObjectFailed()).Style(style.FontSize(11))
+				ui.Spacer()
+				ui.Textf("%s · %s", formatCount(float64(m.failed)),
+					fmt.Sprintf(locales.ObjectTimeoutCalls(), m.timeouts)).
+					Style(style.FontSize(11), style.TextColor(theme.Danger))
 			})
 		})
 	})
 }
 
 // objectTraffic is what the tab read and wrote, now and today.
-func objectTraffic(c *ui.Context, m objectSnapshot) {
+func objectTraffic(m objectSnapshot) {
 	last := func(h []float64) float64 {
 		if len(h) == 0 {
 			return 0
 		}
 		return h[len(h)-1]
 	}
-	section(c, locales.ObjectTraffic(), func() {
-		widgets.Muted(c, fmt.Sprintf(locales.ObjectToday(), formatSize(int64(m.todayIn)), formatSize(int64(m.todayOut)))).FontSize(10.5)
+	section(locales.ObjectTraffic(), func() {
+		widgets.Muted(fmt.Sprintf(locales.ObjectToday(), formatSize(int64(m.todayIn)), formatSize(int64(m.todayOut)))).Style(style.FontSize(10.5))
 	})
-	ui.Row(c).Gap(10).Margin(2, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "↓ "+formatRate(last(m.inRate))).TextColor(colors.rx).FontSize(12).Shrink(0)
-		ui.Text(c, "↑ "+formatRate(last(m.outRate))).TextColor(colors.tx).FontSize(12).Shrink(0)
-		ui.Spacer(c)
+	ui.Row().Style(style.Gap(10), style.Margin(2, 0, 0, 0), style.Align(style.Center)).Children(func() {
+		ui.Text("↓ "+formatRate(last(m.inRate))).Style(style.TextColor(colors.rx), style.FontSize(12), style.NoShrink(true))
+		ui.Text("↑ "+formatRate(last(m.outRate))).Style(style.TextColor(colors.tx), style.FontSize(12), style.NoShrink(true))
+		ui.Spacer()
 		if peak := histPeak(m.inRate, m.outRate); peak > 0 {
-			widgets.Muted(c, fmt.Sprintf(locales.NetPeak(), formatRate(peak))).FontSize(11)
+			widgets.Muted(fmt.Sprintf(locales.NetPeak(), formatRate(peak))).Style(style.FontSize(11))
 		}
 	})
-	widgets.Curve(c, monitor.HistoryLen, [][]float64{m.inRate, m.outRate}, []ui.Color{rxChart, txChart}, 46)
+	widgets.Curve(monitor.HistoryLen, [][]float64{m.inRate, m.outRate}, []style.Color{rxChart, txChart}, 46)
 }
 
 // objectRequests is the calls a second of each verb, and how many there
 // were.
-func objectRequests(c *ui.Context, m objectSnapshot) {
+func objectRequests(m objectSnapshot) {
 	verbs := []string{"Put", "Get", "List", "Delete"}
 	var most float64
 	counts := map[string]int64{}
@@ -148,8 +152,8 @@ func objectRequests(c *ui.Context, m objectSnapshot) {
 			most = h[len(h)-1]
 		}
 	}
-	section(c, locales.ObjectRequests(), func() {
-		widgets.Muted(c, graphWindow()).FontSize(10.5)
+	section(locales.ObjectRequests(), func() {
+		widgets.Muted(graphWindow()).Style(style.FontSize(10.5))
 	})
 	for _, verb := range verbs {
 		now := 0.0
@@ -157,35 +161,36 @@ func objectRequests(c *ui.Context, m objectSnapshot) {
 			now = h[len(h)-1]
 		}
 		text := fmt.Sprintf("%s/s · %s", formatQPS(now), fmt.Sprintf(locales.ObjectCalls(), counts[verb]))
-		widgets.UsageBar(c, verb, ratio64(now, most), text, colors.disk)
+		widgets.UsageBar(verb, ratio64(now, most), text, colors.disk)
 	}
 }
 
 // objectLatency is the end-to-end time of each verb, at the fiftieth, the
 // ninetieth and the ninety-ninth percentile of its calls.
-func objectLatency(c *ui.Context, m objectSnapshot) {
+func objectLatency(m objectSnapshot) {
 	verbs := []string{"Put", "Get", "List", "Delete"}
-	section(c, locales.ObjectLatency(), func() {
-		widgets.Muted(c, graphWindow()).FontSize(10.5)
+	section(locales.ObjectLatency(), func() {
+		widgets.Muted(graphWindow()).Style(style.FontSize(10.5))
 	})
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(46, 1)
-		ui.Spacer(c)
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Box().Style(style.Width(46), style.Height(1))
+		ui.Spacer()
 		for _, p := range []string{"P50", "P90", "P99"} {
-			widgets.Muted(c, p).FontSize(10.5).Width(56).Shrink(0)
+			widgets.Muted(p).Style(style.FontSize(10.5), style.Width(56), style.NoShrink(true))
 		}
 	})
 	for _, verb := range verbs {
 		p50, p90, p99 := objectPercentiles(m.latency(verb))
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, verb).FontSize(11).Width(46).Shrink(0)
-			ui.Spacer(c)
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(verb).Style(style.FontSize(11), style.Width(46), style.NoShrink(true))
+			ui.Spacer()
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, d := range []time.Duration{p50, p90, p99} {
 				text := "—"
 				if d > 0 {
 					text = d.Round(time.Millisecond).String()
 				}
-				ui.Text(c, text).FontSize(11).Width(56).Shrink(0)
+				ui.Text(text).Style(style.FontSize(11), style.Width(56), style.NoShrink(true))
 			}
 		})
 	}
@@ -193,7 +198,7 @@ func objectLatency(c *ui.Context, m objectSnapshot) {
 
 // objectCodes counts the answers by their status, and the requests that
 // never got one.
-func objectCodes(c *ui.Context, m objectSnapshot) {
+func objectCodes(m objectSnapshot) {
 	codes := []int{200, 401, 403, 404, 500}
 	var total int64 = m.timeouts
 	shown := map[string]int64{locales.ObjectTimeout(): m.timeouts}
@@ -205,8 +210,8 @@ func objectCodes(c *ui.Context, m objectSnapshot) {
 		}
 	}
 	if total == 0 {
-		section(c, locales.ObjectCodes(), func() {})
-		widgets.Muted(c, locales.ObjectNoSamples()).FontSize(11)
+		section(locales.ObjectCodes(), func() {})
+		widgets.Muted(locales.ObjectNoSamples()).Style(style.FontSize(11))
 		return
 	}
 	keys := make([]string, 0, len(shown))
@@ -216,8 +221,8 @@ func objectCodes(c *ui.Context, m objectSnapshot) {
 		}
 	}
 	sort.Slice(keys, func(i, j int) bool { return shown[keys[i]] > shown[keys[j]] })
-	section(c, locales.ObjectCodes(), func() {
-		widgets.Muted(c, fmt.Sprintf(locales.ObjectCalls(), total)).FontSize(10.5)
+	section(locales.ObjectCodes(), func() {
+		widgets.Muted(fmt.Sprintf(locales.ObjectCalls(), total)).Style(style.FontSize(10.5))
 	})
 	for _, k := range keys {
 		n := shown[k]
@@ -232,7 +237,7 @@ func objectCodes(c *ui.Context, m objectSnapshot) {
 		case locales.ObjectTimeout():
 			color = theme.Danger
 		}
-		widgets.UsageBar(c, k, ratio64(float64(n), float64(total)), formatCount(float64(n)), color)
+		widgets.UsageBar(k, ratio64(float64(n), float64(total)), formatCount(float64(n)), color)
 	}
 }
 

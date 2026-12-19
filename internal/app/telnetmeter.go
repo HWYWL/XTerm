@@ -13,7 +13,7 @@ import (
 	"finallyshell/internal/telnet"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // The System page of a Telnet tab: the link and the options the server
@@ -445,7 +445,7 @@ func telnetOptionText(o telnet.Option) string {
 }
 
 // telnetOptionColor is green once agreed, red once refused.
-func telnetOptionColor(o telnet.Option) ui.Color {
+func telnetOptionColor(o telnet.Option) style.Color {
 	switch o {
 	case telnet.OptionOn:
 		return assetGreen

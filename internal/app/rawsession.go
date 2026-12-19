@@ -18,6 +18,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -472,43 +473,56 @@ func (a *App) openDirectTerminal(s *Session, p *pane, conn io.ReadWriteCloser, c
 // rawBar is the console bar under the terminal of a serial or Telnet
 // session: a line to send to the device, a clear of the screen, and
 // whether each line the device sends is stamped with the time it came.
-func (a *App) rawBar(c *ui.Context, s *Session) {
+func (a *App) rawBar(s *Session) {
 	con := s.rawConsole()
 	live := s.status == statusConnected
-	ui.Row(c).Background(theme.Background).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).
-		Padding(6, 10).Gap(8).AlignItems(ui.Center).Children(func() {
-		field := ui.TextInput(c, &con.input).Label(locales.RawInputLabel()).
-			Placeholder(locales.RawInputPlaceholder()).Grow(1).MinWidth(0).
+	ui.Row().Style(style.Background(theme.Background), style.BorderColor(theme.Border), style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep con.input in a *ui.Signal and pass it
+		field := ui.TextInput(&con.input).
+			Placeholder(locales.RawInputPlaceholder()).Label(locales.RawInputLabel()).
+			Style(style.Grow(1), style.MinWidth(0)).
 			Disabled(!live)
 		if con.focus {
 			field.AutoFocus()
 			con.focus = false
 		}
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 		send := field.Submitted()
-		if ui.Button(c, locales.RawSend()).Disabled(!live).Clicked() || send {
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Button(locales.RawSend()).Disabled(!live).Clicked() || send {
 			a.rawSend(s, con)
 		}
-		if ui.Button(c, locales.RawClear()).Disabled(!live).Clicked() {
+		ui.Button(locales.RawClear()).Disabled(!live).OnClick(func() {
 			if t := s.term(); t != nil {
 				t.ClearScreen()
 			}
-		}
+		})
 		on := con.stamps.Load()
-		if ui.Checkbox(c, &on, locales.RawTimestamps()).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&on, locales.RawTimestamps()).Changed() {
 			con.stamps.Store(on)
 		}
-		if ui.Checkbox(c, &con.hex, locales.RawHex()).Changed() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep con.hex in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Checkbox(&con.hex, locales.RawHex()).Changed() {
 			// A hexadecimal line is bytes, not text: no line ending unless
 			// the user chose one.
 		}
 		names, values := rawEOLNames()
 		eol := names[slices.Index(values, con.eol)]
-		if ui.Select(c, &eol, names).Width(78).Label(locales.RawLineEnd()).Changed() {
+		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep eol in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		if ui.Select(&eol, names).Style(style.Width(78)).Label(locales.RawLineEnd()).Changed() {
 			con.eol = values[slices.Index(names, eol)]
 		}
-		if ui.Button(c, locales.RawSaveLog()).Disabled(!live).Clicked() {
+		ui.Button(locales.RawSaveLog()).Disabled(!live).OnClick(func() {
 			a.rawSaveLog(s)
-		}
+		})
 	})
 }
 

@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -92,18 +93,17 @@ func humanSize(n int64) string {
 }
 
 // storageView is the window: the directory's total, then a row a kind.
-func (a *App) storageView(c *ui.Context) {
-	ui.Column(c).Fill().Padding(12, 14, 12, 14).Gap(10).Children(func() {
-		ui.Text(c, locales.StorageNote()).FontSize(11).TextColor(theme.TextMuted).MaxLines(2)
-		ui.Text(c, locales.StorageTotal(humanSize(a.storage.total))).FontSize(11).
-			TextColor(theme.TextMuted)
-		a.storageRow(c, locales.StorageHistory(),
+func (a *App) storageView() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12, 14, 12, 14), s.Gap(10)).Children(func() {
+		ui.Text(locales.StorageNote()).Style(s.FontSize(11), s.TextColor(theme.TextMuted), s.MaxLines(2))
+		ui.Text(locales.StorageTotal(humanSize(a.storage.total))).Style(s.FontSize(11), s.TextColor(theme.TextMuted))
+		a.storageRow(locales.StorageHistory(),
 			locales.StorageHistoryNote(strconv.Itoa(a.storage.histFiles)), a.storage.history,
 			a.storage.histFiles > 0, func() { a.clearAllHistory() })
-		a.storageRow(c, locales.StorageStats(),
+		a.storageRow(locales.StorageStats(),
 			locales.StorageStatsNote(), a.storage.stats,
 			a.storage.stats > 0, func() { a.resetAssetStats() })
-		a.storageRow(c, locales.StorageBackgrounds(),
+		a.storageRow(locales.StorageBackgrounds(),
 			locales.StorageBackgroundsNote(strconv.Itoa(a.storage.copies)), a.storage.backgrounds,
 			a.storage.copies > 1, a.cleanBackgrounds)
 	})
@@ -111,21 +111,20 @@ func (a *App) storageView(c *ui.Context) {
 
 // storageRow is one kind of files: its name and count, its size, and the
 // button that asks before cleaning it.
-func (a *App) storageRow(c *ui.Context, name, note string, size int64, cleanable bool, clean func()) {
-	row := ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 10, 8, 10).
-		Radius(6).Border(1, theme.Border)
+func (a *App) storageRow(name, note string, size int64, cleanable bool, clean func()) {
+	row := ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Padding(8, 10, 8, 10), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border))
 	row.Children(func() {
-		ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, name).FontSize(12).SingleLine()
-			ui.Text(c, note).FontSize(10).TextColor(theme.TextMuted).SingleLine()
+		ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(name).Style(s.FontSize(12), s.SingleLine(true))
+			ui.Text(note).Style(s.FontSize(10), s.TextColor(theme.TextMuted), s.SingleLine(true))
 		})
-		ui.Text(c, humanSize(size)).FontSize(12).TextColor(theme.TextMuted)
+		ui.Text(humanSize(size)).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 		if cleanable {
-			if ui.Button(c, locales.StorageClean()).Clicked() {
+			ui.Button(locales.StorageClean()).OnClick(func() {
 				a.askClean(name, clean)
-			}
+			})
 		} else {
-			ui.Text(c, locales.StorageNone()).FontSize(10).TextColor(theme.TextMuted)
+			ui.Text(locales.StorageNone()).Style(s.FontSize(10), s.TextColor(theme.TextMuted))
 		}
 	})
 }

@@ -16,6 +16,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -66,7 +67,7 @@ func adbEntry(e adb.Entry) remotefs.Entry {
 func adbFileColumns() []ui.TableColumn {
 	return []ui.TableColumn{
 		{ID: "name", Title: locales.ColName(), MinWidth: 160, Sortable: true},
-		{ID: "size", Title: locales.ColSize(), Width: 90, Align: ui.End, Sortable: true},
+		{ID: "size", Title: locales.ColSize(), Width: 90, Align: style.End, Sortable: true},
 		{ID: "type", Title: locales.ColType(), Width: 90, Sortable: true},
 		{ID: "modified", Title: locales.ColModified(), Width: 140, Sortable: true},
 		{ID: "perms", Title: locales.ColPermissions(), Width: 100, Sortable: true},
@@ -75,7 +76,7 @@ func adbFileColumns() []ui.TableColumn {
 
 // adbFilesTab is the page: the path and the buttons of the tab, the tree
 // of the device's folders and the table of the one shown.
-func (a *App) adbFilesTab(c *ui.Context) {
+func (a *App) adbFilesTab() {
 	s := a.connSession()
 	if s == nil || !s.isADB() {
 		return
@@ -83,89 +84,100 @@ func (a *App) adbFilesTab(c *ui.Context) {
 	f := &s.adbFiles
 	conn := a.adbConn(s)
 	if conn == nil {
-		widgets.Muted(c, locales.AdbInstallNoDevice()).FontSize(12)
+		widgets.Muted(locales.AdbInstallNoDevice()).Style(style.FontSize(12))
 		return
 	}
 	if f.cwd == "" && !f.loading && f.err == nil {
 		a.loadADBFiles(s, adbHome)
 	}
-	ui.Column(c).Fill().Children(func() {
-		a.adbToolbar(c, s)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.adbToolbar(s)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.err != nil {
-			ui.Text(c, fileErrorText(f.err)).TextColor(theme.Danger).Padding(4, 10).Wrap()
+			ui.Text(fileErrorText(f.err)).Style(style.TextColor(theme.Danger), style.Padding(4, 10))
 		}
-		split := ui.Split(c, &a.treeWidth, func() { a.adbDirTree(c, s) },
-			func() { a.adbFileTable(c, s) }).SplitReset(defaultTreeWidth).Grow(1)
-		a.splitMoved(c, split, &a.treeWidth, treeLimits)
+		// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.treeWidth in a *ui.Signal and pass it
+		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+		split := ui.Split(&a.treeWidth, func() { a.adbDirTree(s) },
+			func() { a.adbFileTable(s) }).SplitReset(defaultTreeWidth).Style(style.Grow(1))
+		a.splitMoved(split, &a.treeWidth, treeLimits)
 	})
 }
 
 // adbToolbar is the row above the panel: the folder, the ways through it,
 // and what is done with what is chosen, as the file panel's own.
-func (a *App) adbToolbar(c *ui.Context, s *Session) {
+func (a *App) adbToolbar(s *Session) {
 	f := &s.adbFiles
-	ui.Row(c).Padding(4, 8).Gap(4).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		if ui.TextInput(c, &f.pathEdit).Grow(1).MinWidth(0).Submitted() {
+	ui.Row().Style(style.Padding(4, 8), style.Gap(4), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.pathEdit in a *ui.Signal and pass it
+		ui.TextInput(&f.pathEdit).OnSubmit(func() {
 			a.loadADBFiles(s, adb.CleanDir(f.pathEdit))
-		}
-		if widgets.IconButton(c, "arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
+		}).Style(style.Grow(1), style.MinWidth(0))
+
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+		if widgets.IconButton("arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
 			a.loadADBFiles(s, path.Dir(f.cwd))
 		}
-		if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 			a.loadADBFiles(s, f.cwd)
-		}
-		if widgets.IconButton(c, "house", locales.HomeFolder()).Clicked() {
+		})
+		widgets.IconButton("house", locales.HomeFolder()).OnClick(func() {
 			a.loadADBFiles(s, adbHome)
-		}
-		ui.Box(c).Size(1, 16).Background(colors.line).Margin(0, 4)
-		if widgets.IconButton(c, "upload", locales.UploadFiles()).Clicked() {
+		})
+		ui.Box().Style(style.Width(1), style.Height(16), style.Background(colors.line), style.Margin(0, 4))
+		widgets.IconButton("upload", locales.UploadFiles()).OnClick(func() {
 			a.uploadADB(s, f.cwd, false)
-		}
-		if widgets.IconButton(c, "folder-up", locales.UploadFolder()).Clicked() {
+		})
+		widgets.IconButton("folder-up", locales.UploadFolder()).OnClick(func() {
 			a.uploadADB(s, f.cwd, true)
-		}
+		})
 		e, one := f.entry(f.chosenNames())
-		dl := widgets.IconButton(c, "download", locales.Download())
+		dl := widgets.IconButton("download", locales.Download())
 		if !one || e.IsDir() {
-			dl.Opacity(0.4)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			dl.Style(ui.LiveOpacity(0.4))
 		}
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if dl.Clicked() && one && !e.IsDir() {
 			a.downloadADB(s, f.cwd, e.Name)
 		}
-		if widgets.IconButton(c, "folder-plus", locales.NewFolder()).Clicked() {
+		widgets.IconButton("folder-plus", locales.NewFolder()).OnClick(func() {
 			a.askNew(s, f.cwd, opMkdir)
-		}
-		del := widgets.IconButton(c, "trash-2", locales.Delete())
+		})
+		del := widgets.IconButton("trash-2", locales.Delete())
 		if f.chosen.Len() == 0 {
-			del.Opacity(0.4)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			del.Style(ui.LiveOpacity(0.4))
 		}
+		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if del.Clicked() && f.chosen.Len() > 0 {
 			a.askADBDeleteChosen(s)
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.loading {
-			ui.Spinner(c)
+			ui.Spinner()
 		}
 	})
 }
 
 // adbDirTree is the tree of the device's folders, as the file panel's.
-func (a *App) adbDirTree(c *ui.Context, s *Session) {
+func (a *App) adbDirTree(s *Session) {
 	f := &s.adbFiles
-	a.folderTree(c, &f.browserState, func(dir string) { a.loadADBSubdirs(s, dir) },
+	a.folderTree(&f.browserState, func(dir string) { a.loadADBSubdirs(s, dir) },
 		func(row ui.Element, dir string) {
 			a.adbDropZone(row, s, dir)
-			row.ContextMenu(func(m *ui.Menu) { a.adbTreeMenu(c, m, s, dir) })
+			row.ContextMenu(func(m *ui.Menu) { a.adbTreeMenu(m, s, dir) })
 		},
 		func(dir string) { a.loadADBFiles(s, dir) })
 }
 
 // adbFileTable is the folder's entries, as the file panel's table is.
-func (a *App) adbFileTable(c *ui.Context, s *Session) {
+func (a *App) adbFileTable(s *Session) {
+	c := ui.Current()
 	f := &s.adbFiles
-	zone := ui.Column(c).Fill()
+	zone := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.adbDropZone(zone, s, f.cwd)
-	a.browserTable(c, &f.browserState, adbFileColumns(), zone, func(e remotefs.Entry) {
+	a.browserTable(&f.browserState, adbFileColumns(), zone, func(e remotefs.Entry) {
 		// A double click or Enter opens a folder, or fetches a file.
 		if e.IsDir() {
 			a.loadADBFiles(s, path.Join(f.cwd, e.Name))
@@ -175,11 +187,11 @@ func (a *App) adbFileTable(c *ui.Context, s *Session) {
 	}, func(t ui.Element) {
 		// F2 renames the row chosen; Delete, or Cmd+Backspace as in
 		// Finder, deletes those chosen.
-		if e, ok := f.entry(f.chosenNames()); ok && f.table.Shortcut(c, 0, ui.KeyF2) {
+		if e, ok := f.entry(f.chosenNames()); ok && f.table.Shortcut(0, ui.KeyF2) {
 			a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
 		}
-		del := f.table.Shortcut(c, 0, ui.KeyDelete)
-		del = f.table.Shortcut(c, ui.Cmd, ui.KeyBackspace) || del
+		del := f.table.Shortcut(0, ui.KeyDelete)
+		del = f.table.Shortcut(ui.Cmd, ui.KeyBackspace) || del
 		if del && f.chosen.Len() > 0 {
 			a.askADBDeleteChosen(s)
 		}
@@ -187,39 +199,43 @@ func (a *App) adbFileTable(c *ui.Context, s *Session) {
 			names := f.chosenNames()
 			e, one := f.entry(names)
 			if one {
+				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 				if e.IsDir() {
-					if m.Item(locales.OpenFolder()).Chosen() {
+					m.Item(locales.OpenFolder()).OnClick(func() {
 						a.loadADBFiles(s, path.Join(f.cwd, e.Name))
-					}
+					})
 				} else if m.Item(locales.Download()).Chosen() {
 					a.downloadADB(s, f.cwd, e.Name)
 				}
 				m.Separator()
 			}
-			if m.Item(locales.UploadFiles()).Chosen() {
+			m.Item(locales.UploadFiles()).OnClick(func() {
 				a.uploadADB(s, f.cwd, false)
-			}
-			if m.Item(locales.UploadFolder()).Chosen() {
+			})
+			m.Item(locales.UploadFolder()).OnClick(func() {
 				a.uploadADB(s, f.cwd, true)
-			}
+			})
 			m.Separator()
-			if m.Item(locales.NewFolder()).Chosen() {
+			m.Item(locales.NewFolder()).OnClick(func() {
 				a.askNew(s, f.cwd, opMkdir)
-			}
-			if m.Item(locales.NewFile()).Chosen() {
+			})
+			m.Item(locales.NewFile()).OnClick(func() {
 				a.askNew(s, f.cwd, opCreate)
-			}
+			})
 			m.Separator()
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).Chosen() && one {
 				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
 			}
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).Chosen() && len(names) > 0 {
 				a.askADBDeleteChosen(s)
 			}
 			m.Separator()
-			if m.Item(locales.Refresh()).Chosen() {
+			m.Item(locales.Refresh()).OnClick(func() {
 				a.loadADBFiles(s, f.cwd)
-			}
+			})
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if len(names) == 1 && m.Item(locales.CopyPath()).Chosen() {
 				c.WriteClipboard(path.Join(f.cwd, names[0]))
 			}
@@ -229,36 +245,41 @@ func (a *App) adbFileTable(c *ui.Context, s *Session) {
 
 // adbTreeMenu is the context menu of the folder dir in the tree: it acts
 // on dir, not on the current folder, and doesn't open it.
-func (a *App) adbTreeMenu(c *ui.Context, m *ui.Menu, s *Session, dir string) {
-	if m.Item(locales.OpenFolder()).Chosen() {
+func (a *App) adbTreeMenu(m *ui.Menu, s *Session, dir string) {
+	c := ui.Current()
+	m.Item(locales.OpenFolder()).OnClick(func() {
 		a.loadADBFiles(s, dir)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.UploadFiles()).Chosen() {
+	m.Item(locales.UploadFiles()).OnClick(func() {
 		a.uploadADB(s, dir, false)
-	}
-	if m.Item(locales.UploadFolder()).Chosen() {
+	})
+	m.Item(locales.UploadFolder()).OnClick(func() {
 		a.uploadADB(s, dir, true)
-	}
-	if m.Item(locales.NewFolder()).Chosen() {
+	})
+	m.Item(locales.NewFolder()).OnClick(func() {
 		a.askNew(s, dir, opMkdir)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.Refresh()).Chosen() {
+	m.Item(locales.Refresh()).OnClick(func() {
 		a.loadADBFiles(s, dir)
-	}
-	if m.Item(locales.CopyPath()).Chosen() {
+	})
+	m.Item(locales.CopyPath()).OnClick(func() {
 		c.WriteClipboard(dir)
-	}
+	})
 }
 
 // adbDropZone makes e take files dropped from the system's file manager, to
 // push them into dir, and outlines it while they are over it.
 func (a *App) adbDropZone(e ui.Element, s *Session, dir string) {
+	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
 	if files := e.DroppedFiles(); len(files) > 0 && dir != "" {
 		a.uploadADBFiles(s, dir, files)
 	}
+	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
 	if e.FileDragOver() && dir != "" {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		e.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
 	}
 }

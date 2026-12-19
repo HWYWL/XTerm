@@ -6,17 +6,22 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *App) dialogs(c *ui.Context) {
-	a.sysInfoDialog(c)
-	a.closeAskView(c)
-	ui.Modal(c, &a.pwOpen, func() { a.passwordView(c) })
+func (a *App) dialogs() {
+	a.sysInfoDialog()
+	a.closeAskView()
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep a.pwOpen in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&a.pwOpen, func() { a.passwordView() })
 	a.passwordCancelled()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s := a.pendingHostKey(); s != nil {
 		open := true
-		ui.Modal(c, &open, func() { a.hostKeyView(c, s) })
+		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+		ui.Modal(&open, func() { a.hostKeyView(s) })
 		if !open && s.hostKeyQ != nil { // Escape or a click outside
 			s.hostKeyQ.Answer <- false
 			s.hostKeyQ = nil
@@ -27,7 +32,7 @@ func (a *App) dialogs(c *ui.Context) {
 			a.hideFileDialog(d)
 		} else {
 			open := true
-			a.dialogModal(c, &d.motion, &open, func() { a.fileDialogView(c, d) })
+			a.dialogModal(&d.motion, &open, func() { a.fileDialogView(d) })
 			if !open { // Escape, a click outside, or the dialog's own
 				a.closeFileDialog(d)
 			}
@@ -36,59 +41,66 @@ func (a *App) dialogs(c *ui.Context) {
 			}
 		}
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if q := a.replace; q != nil {
 		open := true
-		ui.Modal(c, &open, func() { a.replaceView(c, q) })
+		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
+		ui.Modal(&open, func() { a.replaceView(q) })
 		if !open {
 			a.replace = nil
 		}
 	}
-	a.signalDialogs(c)
-	a.procDetailDialogs(c)
-	a.redisSectionsDialogs(c)
-	a.objectDialogs(c)
-	a.recFilesDialog(c)
-	a.diagDialogs(c)
-	a.sendAskDialog(c)
-	a.traceDialogs(c)
+	a.signalDialogs()
+	a.procDetailDialogs()
+	a.redisSectionsDialogs()
+	a.objectDialogs()
+	a.recFilesDialog()
+	a.diagDialogs()
+	a.sendAskDialog()
+	a.traceDialogs()
 	// The Connections page's names and questions (conntree.go).
-	a.managerPromptView(c, &a.connTree)
-	a.managerQuestionView(c, &a.connTree)
-	a.databaseDialogs(c)
-	a.notesDialogs(c)
+	a.managerPromptView(&a.connTree)
+	a.managerQuestionView(&a.connTree)
+	a.databaseDialogs()
+	a.notesDialogs()
 }
 
-func (a *App) passwordView(c *ui.Context) {
+func (a *App) passwordView() {
 	need := a.pwNeed
 	if need == nil {
 		return
 	}
-	ui.Column(c).Width(380).Gap(12).Children(func() {
-		ui.Text(c, need.title()).FontSize(16).Bold()
-		ui.Column(c).Gap(2).Children(func() {
-			widgets.Muted(c, need.who)
+	ui.Column().Style(style.Width(380), style.Gap(12)).Children(func() {
+		ui.Text(need.title()).Style(style.FontSize(16), style.FontWeight(style.Bold))
+		ui.Column().Style(style.Gap(2)).Children(func() {
+			widgets.Muted(need.who)
 			if need.detail != "" {
-				widgets.Muted(c, need.detail).FontSize(12)
+				widgets.Muted(need.detail).Style(style.FontSize(12))
 			}
 			if need.via != "" {
-				widgets.Muted(c, locales.PasswordOnTheWay(need.via)).FontSize(12)
+				widgets.Muted(locales.PasswordOnTheWay(need.via)).Style(style.FontSize(12))
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.pwErr != nil {
-			ui.Text(c, describeError(a.pwErr)).TextColor(theme.Danger)
+			ui.Text(describeError(a.pwErr)).Style(style.TextColor(theme.Danger))
 		}
-		submit := ui.TextInput(c, &a.pwText).Password().AutoFocus().Submitted()
-		ui.Column(c).Gap(4).Children(func() {
-			a.rememberBox(c, &a.pwRemember, need.passphrase)
-			widgets.Muted(c, a.rememberNote(a.pwRemember)).FontSize(12)
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.pwText in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
+		submit := ui.TextInput(&a.pwText).Password(true).AutoFocus().Submitted()
+		ui.Column().Style(style.Gap(4)).Children(func() {
+			a.rememberBox(&a.pwRemember, need.passphrase)
+			widgets.Muted(a.rememberNote(a.pwRemember)).Style(style.FontSize(12))
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c, locales.Cancel()).Clicked() {
+		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+			// TODO(mygo 1.0): this handler changes a.pwOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.pwOpen = false
-			}
-			if ui.PrimaryButton(c, locales.Connect()).Clicked() {
+			})
+			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.PrimaryButton(locales.Connect()).OnClick(func() {
 				submit = true
-			}
+			})
 		})
 		if submit {
 			a.passwordEntered()
@@ -105,40 +117,42 @@ func (a *App) pendingHostKey() *Session {
 	return nil
 }
 
-func (a *App) hostKeyView(c *ui.Context, s *Session) {
+func (a *App) hostKeyView(s *Session) {
 	q := s.hostKeyQ
-	ui.Column(c).Width(460).Gap(10).Children(func() {
-		ui.Text(c, locales.HostKeyTitle()).FontSize(16).Bold()
-		ui.Text(c, locales.HostKeyBody(q.Host))
-		ui.Column(c).Gap(4).Padding(8).Radius(6).Background(colors.note).Children(func() {
-			widgets.Muted(c, q.KeyType)
-			ui.Text(c, q.Fingerprint).Font("monospace").Selectable()
+	ui.Column().Style(style.Width(460), style.Gap(10)).Children(func() {
+		ui.Text(locales.HostKeyTitle()).Style(style.FontSize(16), style.FontWeight(style.Bold))
+		ui.Text(locales.HostKeyBody(q.Host))
+		ui.Column().Style(style.Gap(4), style.Padding(8), style.Radius(6), style.Background(colors.note)).Children(func() {
+			widgets.Muted(q.KeyType)
+			ui.Text(q.Fingerprint).Style(style.Font("monospace")).Selectable()
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c, locales.Reject()).Clicked() {
+		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+			// TODO(mygo 1.0): this handler changes s.hostKeyQ, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.Reject()).OnClick(func() {
 				q.Answer <- false
 				s.hostKeyQ = nil
-			}
-			if ui.PrimaryButton(c, locales.TrustAndConnect()).Clicked() {
+			})
+			ui.PrimaryButton(locales.TrustAndConnect()).OnClick(func() {
 				q.Answer <- true
 				s.hostKeyQ = nil
-			}
+			})
 		})
 	})
 }
 
-func (a *App) replaceView(c *ui.Context, q *replaceQuestion) {
-	ui.Column(c).Width(420).Gap(12).Children(func() {
-		ui.Text(c, locales.ReplaceTitle()).FontSize(16).Bold()
-		ui.Text(c, locales.ReplaceBody(q.count, q.dir))
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c, locales.Cancel()).Clicked() {
+func (a *App) replaceView(q *replaceQuestion) {
+	ui.Column().Style(style.Width(420), style.Gap(12)).Children(func() {
+		ui.Text(locales.ReplaceTitle()).Style(style.FontSize(16), style.FontWeight(style.Bold))
+		ui.Text(locales.ReplaceBody(q.count, q.dir))
+		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+			// TODO(mygo 1.0): this handler changes a.replace, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.Cancel()).OnClick(func() {
 				a.replace = nil
-			}
-			if ui.PrimaryButton(c, locales.Replace()).Clicked() {
+			})
+			ui.PrimaryButton(locales.Replace()).OnClick(func() {
 				a.replace = nil
 				q.yes()
-			}
+			})
 		})
 	})
 }

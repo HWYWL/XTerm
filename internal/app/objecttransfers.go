@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -137,7 +138,7 @@ func (p *progressReader) Read(b []byte) (int, error) {
 // objectTransferTray is the list under the file panel: what is going where,
 // how far, and how fast, with a button to stop a running one and to clear
 // the finished ones.
-func (a *App) objectTransferTray(c *ui.Context, s *Session) {
+func (a *App) objectTransferTray(s *Session) {
 	f := &s.objects
 	kept := f.transfers[:0]
 	for _, t := range f.transfers {
@@ -158,16 +159,17 @@ func (a *App) objectTransferTray(c *ui.Context, s *Session) {
 			finished++
 		}
 	}
-	ui.Column(c).BorderWidth(1, 0, 0, 0).BorderColor(colors.line).Children(func() {
-		ui.Row(c).Padding(3, 10).Gap(6).AlignItems(ui.Center).Children(func() {
+	ui.Column().Style(style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.Padding(3, 10), style.Gap(6), style.Align(style.Center)).Children(func() {
 			head := fmt.Sprintf(locales.ObjectTransfersRunning(), running)
 			if running == 0 {
 				head = locales.ObjectTransfersDone()
 			}
-			ui.Text(c, head).FontSize(11)
-			ui.Spacer(c)
+			ui.Text(head).Style(style.FontSize(11))
+			ui.Spacer()
 			if finished > 0 {
-				if ui.Button(c, locales.ObjectClearFinished()).Clicked() {
+				// TODO(mygo 1.0): this handler changes f.transfers, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				ui.Button(locales.ObjectClearFinished()).OnClick(func() {
 					kept := f.transfers[:0]
 					for _, t := range f.transfers {
 						if t.running() {
@@ -175,7 +177,7 @@ func (a *App) objectTransferTray(c *ui.Context, s *Session) {
 						}
 					}
 					f.transfers = kept
-				}
+				})
 			}
 		})
 		rows := 0
@@ -184,13 +186,13 @@ func (a *App) objectTransferTray(c *ui.Context, s *Session) {
 				break
 			}
 			rows++
-			a.objectTransferRow(c, s, t)
+			a.objectTransferRow(s, t)
 		}
 	})
 }
 
 // objectTransferRow is one transfer: its file, its bar, and its numbers.
-func (a *App) objectTransferRow(c *ui.Context, s *Session, t *objectTransfer) {
+func (a *App) objectTransferRow(s *Session, t *objectTransfer) {
 	color := colors.rx
 	icon := "download"
 	if t.upload {
@@ -199,25 +201,28 @@ func (a *App) objectTransferRow(c *ui.Context, s *Session, t *objectTransfer) {
 	if t.err != nil {
 		color = theme.Danger
 	}
-	ui.Column(c).Gap(2).Padding(2, 10).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Get(icon)).FontSize(11).TextColor(color)
-			ui.Text(c, t.name).FontSize(11.5).SingleLine().Shrink(1).MinWidth(0).Tooltip(t.where)
-			ui.Spacer(c)
+	ui.Column().Style(style.Gap(2), style.Padding(2, 10)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Get(icon)).Style(style.FontSize(11), style.TextColor(color))
+			ui.Text(t.name).Style(style.FontSize(11.5), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(t.where)
+			ui.Spacer()
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if t.running() {
-				if widgets.IconButton(c, "x", locales.Cancel()).Clicked() {
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+				if widgets.IconButton("x", locales.Cancel()).Clicked() {
 					if t.cancel != nil {
 						t.cancel()
 					}
 					return
 				}
-			} else if widgets.IconButton(c, "x", locales.ObjectClear()).Clicked() {
+			} else if widgets.IconButton("x", locales.ObjectClear()).Clicked() {
 				t.removed = true
 			}
 		})
-		ui.Box(c).FillWidth().Height(5).Radius(3).Background(colors.line).Clip().Children(func() {
-			ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).
-				WidthPercent(float32(t.ratio() * 100)).Background(color)
+		ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(3), style.Background(colors.line), style.Overflow(style.Clip)).Children(func() {
+			// TODO(mygo 1.0): .WidthPercent(float32(t.ratio() * 100)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(style.Percent(
+				float32(t.ratio()*100))), style.Background(color))
 		})
 		text := fmt.Sprintf("%s / %s · %s", formatSize(t.done.Load()), formatSize(t.total), formatRate(t.rate()))
 		if rem := t.remaining(); rem > 0 {
@@ -226,10 +231,12 @@ func (a *App) objectTransferRow(c *ui.Context, s *Session, t *objectTransfer) {
 		if t.err != nil {
 			text = describeError(t.err)
 		}
-		line := ui.Text(c, text).FontSize(10.5).SingleLine().Tooltip(text)
+		line := ui.Text(text).Style(style.FontSize(10.5), style.SingleLine(true)).Tooltip(text)
 		if t.err != nil {
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			line.TextColor(theme.Danger)
 		} else {
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			line.TextColor(theme.TextMuted)
 		}
 	})

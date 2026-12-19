@@ -86,20 +86,23 @@ func (a *App) statusBanner(s *Session) {
 				msg = describeError(s.err)
 			}
 			ui.Text(msg).Style(style.TextColor(style.Hex("#fef2f2")), style.Grow(1), style.MinWidth(0))
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if s.status != statusConnecting && isAgentError(s.err) && ui.Button(locales.AgentSettings()).Clicked() {
-				a.openAgentSettings()
+			if s.status != statusConnecting && isAgentError(s.err) {
+				ui.Button(locales.AgentSettings()).OnClick(func() {
+					defer touch()
+					a.openAgentSettings()
+				})
 			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if s.status != statusConnecting && ui.Button(locales.Reconnect()).Clicked() {
-				a.reconnect(s)
+			if s.status != statusConnecting {
+				ui.Button(locales.Reconnect()).OnClick(func() {
+					defer touch()
+					a.reconnect(s)
+				})
 			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if s.status != statusConnecting && s.isDesktop() && ui.Button(locales.EditConnection()).Clicked() {
-				a.editConnection(s.Host)
+			if s.status != statusConnecting && s.isDesktop() {
+				ui.Button(locales.EditConnection()).OnClick(func() {
+					defer touch()
+					a.editConnection(s.Host)
+				})
 			}
 		})
 		// A device on a cable has no ADB server yet: platform-tools is a

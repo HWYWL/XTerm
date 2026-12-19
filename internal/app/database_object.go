@@ -43,12 +43,14 @@ func (o *dbObject) word() string {
 // dbPrompt asks for an object's new name.
 type dbPrompt struct {
 	title, label, value string
+	open                bool
 	ok                  func(string)
 }
 
 // dbQuestion asks before dropping or replacing an object.
 type dbQuestion struct {
 	title, body string
+	open        bool
 	yes         func()
 }
 
@@ -422,6 +424,7 @@ func (a *App) dbAskRename(s *Session, obj dbObject) {
 		title: locales.Rename(),
 		label: locales.DatabaseObjectName(),
 		value: obj.name,
+		open:  true,
 		ok:    func(name string) { a.dbRenameObject(s, obj, name) },
 	}
 }
@@ -431,6 +434,7 @@ func (a *App) dbAskDrop(s *Session, obj dbObject) {
 	a.dbQuestion = &dbQuestion{
 		title: locales.Delete(),
 		body:  fmt.Sprintf(locales.DatabaseDeleteBody(), obj.name),
+		open:  true,
 		yes:   func() { a.dbDropObject(s, obj) },
 	}
 }
@@ -495,47 +499,42 @@ func (a *App) dbRoutineMenu(m *ui.Menu, s *Session, name string) {
 
 // databaseDialogs draws the object prompts over the window.
 func (a *App) databaseDialogs() {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if p := a.dbPrompt; p != nil {
-		open := true
-		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-		modal(&open, func() {
+	if p := a.dbPrompt; p != nil && p.open {
+		modal(&p.open, func() {
 			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
 				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				name := strings.TrimSpace(p.value)
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-				submit := textInput(&p.value).Label(p.label).AutoFocus().Submitted()
+				submit := func() {
+					if n := strings.TrimSpace(p.value); n != "" {
+						p.open = false
+						p.ok(n)
+					}
+				}
+				textInput(&p.value).OnSubmit(func() {
+					defer touch()
+
+					submit()
+				}).Label(p.label).AutoFocus()
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-					// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Button(locales.Cancel()).OnClick(func() {
 						defer touch()
 
-						open = false
+						p.open = false
 					})
-					// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.PrimaryButton(locales.Ok()).Disabled(name == "").OnClick(func() {
 						defer touch()
 
-						submit = true
+						submit()
 					})
 				})
-				if submit && name != "" {
-					open = false
-					p.ok(name)
-				}
 			})
 		})
-		if !open && a.dbPrompt == p {
-			a.dbPrompt = nil
-		}
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if q := a.dbQuestion; q != nil {
-		open := true
-		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		modal(&open, func() {
+	if p := a.dbPrompt; p != nil && !p.open {
+		a.dbPrompt = nil
+	}
+	if q := a.dbQuestion; q != nil && q.open {
+		modal(&q.open, func() {
 			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 				ui.Text(q.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				ui.Text(q.body)
@@ -543,20 +542,20 @@ func (a *App) databaseDialogs() {
 					ui.Button(locales.Cancel()).OnClick(func() {
 						defer touch()
 
-						open = false
+						q.open = false
 					})
 					ui.PrimaryButton(locales.Ok()).OnClick(func() {
 						defer touch()
 
-						open = false
+						q.open = false
 						q.yes()
 					})
 				})
 			})
 		})
-		if !open && a.dbQuestion == q {
-			a.dbQuestion = nil
-		}
+	}
+	if q := a.dbQuestion; q != nil && !q.open {
+		a.dbQuestion = nil
 	}
 }
 

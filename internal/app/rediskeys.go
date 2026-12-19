@@ -43,29 +43,38 @@ func (a *App) redisKeysDialogs() {
 	if d == nil {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() { a.redisKeysView(d, &open) })
-	if !open || d.s.status != statusConnected {
+	if d.s.status != statusConnected {
 		if a.redisKeysDlg == d {
 			a.redisKeysDlg = nil
 		}
+		return
 	}
+	sig := ui.NewSignal(true)
+	ui.Watch(sig.Get, func(on bool, _ bool) {
+		if on {
+			return
+		}
+		if a.redisKeysDlg == d {
+			a.redisKeysDlg = nil
+		}
+		touch()
+	})
+	ui.Dialog(sig, func(_ ui.Element) { a.redisKeysView(d) })
 }
 
-func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
+func (a *App) redisKeysView(d *redisKeysDialog) {
 	ui.Column().Style(style.Width(820), style.MaxWidth(940)).Children(func() {
 		ui.Row().Style(style.Padding(12, 16), style.Gap(10), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Box().Style(style.Width(3), style.Height(18), style.Radius(2), style.Background(theme.Accent), style.NoShrink(true))
 			ui.Text(locales.RedisKeysTitle()).Style(style.FontSize(15), style.FontWeight(style.Bold), style.NoShrink(true))
 			widgets.Muted(d.s.Host.Target()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			ui.Spacer()
-			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Close()).OnClick(func() {
 				defer touch()
 
-				*open = false
+				if a.redisKeysDlg == d {
+					a.redisKeysDlg = nil
+				}
 			})
 		})
 		ui.Row().Style(style.Padding(12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
@@ -97,25 +106,21 @@ func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
 			ui.Column().Style(style.Width(280), style.Height(style.Fill), style.BorderColor(colors.line), style.BorderWidth(0, 1, 0, 0)).Children(func() {
 				scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 					ui.Column().Style(style.Padding(8), style.Gap(2)).Children(func() {
-						// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						for _, key := range d.keys {
-							row := ui.Row().Style(style.Height(26), style.Padding(0, 8), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer)).Role(ui.RoleButton).Label(key)
-							// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+							attrs := []style.Attr{style.Height(26), style.Padding(0, 8), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer)}
 							if key == d.selected {
-								// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-								row.Background(theme.Accent)
-							} else if row.Hovered() {
-								// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-								row.Background(theme.SurfaceHover)
+								attrs = append(attrs, style.Background(theme.Accent))
+							} else {
+								attrs = append(attrs, style.Hover(style.Background(theme.SurfaceHover)))
 							}
+							row := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(key)
 							row.Children(func() {
-								t := ui.Text(key).Style(style.FontSize(11.5), style.SingleLine(true), style.Ellipsis("…"))
+								textAttrs := []style.Attr{style.FontSize(11.5), style.SingleLine(true), style.Ellipsis("…")}
 								if key == d.selected {
-									// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-									t.TextColor(theme.AccentText)
+									textAttrs = append(textAttrs, style.TextColor(theme.AccentText))
 								}
+								ui.Text(key).Style(textAttrs...)
 							})
-							// TODO(mygo 1.0): this handler changes d.selected, d.confirm, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 							row.OnClick(func() {
 								defer touch()
 
@@ -138,10 +143,12 @@ func (a *App) redisKeysView(d *redisKeysDialog, open *bool) {
 					ui.Text(d.selected).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"))
 					ui.Spacer()
 					widgets.Muted(d.kind).Style(style.FontSize(11))
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if d.kind == "string" && ui.Button(locales.RedisEditKey()).Clicked() {
-						d.editing, d.editMode = d.value, true
+					if d.kind == "string" {
+						ui.Button(locales.RedisEditKey()).OnClick(func() {
+							defer touch()
+
+							d.editing, d.editMode = d.value, true
+						})
 					}
 					ui.Button(locales.Delete()).OnClick(func() {
 						defer touch()

@@ -137,12 +137,11 @@ func (a *App) serialPanel(s *Session) {
 			func() {
 				serialRow(locales.SerialLines(), formatCount(float64(v.Lines)), theme.Text)
 				on := v.Scan
-				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if checkbox(&on, locales.SerialScan()).Style(style.FontSize(11)).Changed() {
+				checkbox(&on, locales.SerialScan()).Style(style.FontSize(11)).OnChange(func() {
+					defer touch()
+
 					m.scan.Store(on)
-				}
+				})
 			})
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			for i, kw := range []string{"panic", "crash", "error"} {

@@ -13,7 +13,6 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/ui"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

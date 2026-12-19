@@ -71,9 +71,13 @@ type notesState struct {
 	// previewPct is the preview's share of the width, which its divider
 	// drags; 0 for the default.
 	previewPct float32
-	err        string
-	prompt     *notePrompt
-	ask        *noteQuestion
+	// dragging is the divider's drag: where it started, in the window,
+	// and the share then.
+	dragging         bool
+	dragX, dragStart float32
+	err              string
+	prompt           *notePrompt
+	ask              *noteQuestion
 
 	// The AI panel: the instruction, its answer and whether it is
 	// running.
@@ -164,19 +168,15 @@ func (a *App) notesPage() {
 // noteRow is a document or a folder of the notes tree.
 func (a *App) noteRow(e noteEntry) {
 	n := &a.notes
-	row := ui.Row().Style(style.Height(26), style.Padding(0, 10, 0, 8), style.Radius(4), style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)).Role(ui.RoleButton).Label(e.name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case e.path == n.sel:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.Accent.Alpha(0.22))
-	case row.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.SurfaceHover)
+	attrs := []style.Attr{style.Height(26), style.Padding(0, 10, 0, 8), style.Radius(4), style.Gap(6), style.Align(style.Center), style.Cursor(style.CursorPointer)}
+	if e.path == n.sel {
+		attrs = append(attrs, style.Background(theme.Accent.Alpha(0.22)))
+	} else {
+		attrs = append(attrs, style.Hover(style.Background(theme.SurfaceHover)))
 	}
+	row := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(e.name)
 	row.Children(func() {
 		if e.depth > 0 {
-			// TODO(mygo 1.0): .Width(float32(e.depth) * 14) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(float32(e.depth)*14), style.NoShrink(true))
 		}
 		icon, color := "file", theme.TextMuted
@@ -188,7 +188,6 @@ func (a *App) noteRow(e noteEntry) {
 		}
 		ui.Icon(icons.Get(icon)).Style(style.FontSize(12), style.TextColor(color), style.NoShrink(true))
 		ui.Text(e.name).Style(style.FontSize(11.5), style.SingleLine(true), style.MinWidth(0), style.Ellipsis("…"))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if e.dir && n.open[e.path] {
 			ui.Spacer()
 			ui.Icon(icons.Get("chevron-down")).Style(style.FontSize(9), style.TextColor(theme.TextMuted), style.NoShrink(true))
@@ -200,15 +199,16 @@ func (a *App) noteRow(e noteEntry) {
 	} else {
 		a.noteDropZone(row, filepath.Dir(e.path))
 	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-	if row.Clicked() {
+	row.OnClick(func() {
+		defer touch()
+
 		if e.dir {
 			n.open[e.path] = !n.open[e.path]
 			a.notesRefresh()
 			return
 		}
 		a.notesOpen(e.path)
-	}
+	})
 }
 
 // noteMenu is the notes tree's menu: for the folder at path, or for the
@@ -263,9 +263,12 @@ func (a *App) noteMenu(m *ui.Menu, path string) {
 		return
 	}
 	m.Separator()
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if !isDir && m.Item(locales.NoteExport()).Chosen() {
-		a.noteExport(path)
+	if !isDir {
+		m.Item(locales.NoteExport()).OnClick(func() {
+			defer touch()
+
+			a.noteExport(path)
+		})
 	}
 	m.Item(locales.Rename()).OnClick(func() {
 		defer touch()
@@ -340,10 +343,13 @@ func (a *App) noteUpload(dir string) {
 // noteDropZone takes documents dragged from another application onto e,
 // copying them into dir.
 func (a *App) noteDropZone(e ui.Element, dir string) {
-	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-	if files := e.DroppedFiles(); len(files) > 0 {
-		a.noteDropFiles(dir, files)
-	}
+	e.OnFileDrop(func(files []string) {
+		defer touch()
+
+		if len(files) > 0 {
+			a.noteDropFiles(dir, files)
+		}
+	})
 }
 
 // noteDropFiles copies documents of any kind into dir, opening one that
@@ -550,20 +556,28 @@ func (a *App) notesArea() {
 						}
 						ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(4)).Children(func() {
 							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).Children(func() { a.noteEditor() })
-							handle := ui.Box().Style(style.Width(6), style.Height(style.Fill), style.Cursor(style.CursorResizeEW))
-							// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-							if handle.Hovered() {
-								// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-								handle.Background(theme.Accent.Alpha(0.35))
-							}
-							// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-							if _, dx, held := handle.Dragged(); held {
-								// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-								if w, _ := c.Size(); w > 0 {
-									n.previewPct = min(max(pct+dx/w*100, 22), 72)
+							handle := ui.Box().Style(style.Width(6), style.Height(style.Fill), style.Cursor(style.CursorResizeEW), style.Hover(style.Background(theme.Accent.Alpha(0.35))))
+							handle.OnPointer(func(ev ui.PointerEvent) {
+								defer touch()
+
+								if ev.Button != 0 {
+									return
 								}
-							}
-							// TODO(mygo 1.0): .WidthPercent(pct) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+								switch ev.Kind {
+								case ui.PointerPress:
+									n.dragging, n.dragX, n.dragStart = true, ev.Window.X, pct
+								case ui.PointerMove:
+									if !n.dragging {
+										return
+									}
+									if w := c.Size().Get().Width; w > 0 {
+										dx := ev.Window.X - n.dragX
+										n.previewPct = min(max(n.dragStart+dx/w*100, 22), 72)
+									}
+								case ui.PointerRelease, ui.PointerCancel:
+									n.dragging = false
+								}
+							})
 							ui.Column().Style(style.Width(style.Percent(pct)), style.MinWidth(220), style.Height(style.Fill), style.BorderColor(colors.line), style.BorderWidth(0, 0, 0, 1)).Children(func() {
 								a.notePreview()
 							})
@@ -591,15 +605,15 @@ func (a *App) notesArea() {
 func (a *App) noteEditor() {
 	c := ui.Current()
 	n := &a.notes
-	// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-	code := editor.View(c.Key("note"), n.code).Grow(1).MinHeight(0).FillWidth().AutoFocus()
+	code := editor.View(n.code).Key("note").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).AutoFocus()
 	code.OnShortcut(ui.Cmd, ui.KeyV, func() {
 		defer touch()
 		a.notePasteImage(n)
 	})
-	if code.Shortcut(ui.Cmd, ui.KeyS) {
+	code.OnShortcut(ui.Cmd, ui.KeyS, func() {
+		defer touch()
 		a.notesSave()
-	}
+	})
 	v := n.code.Buffer.Version()
 	if v == n.saved {
 		return
@@ -610,8 +624,7 @@ func (a *App) noteEditor() {
 	if time.Since(n.changed) >= 600*time.Millisecond {
 		a.notesSave()
 	} else {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(600 * time.Millisecond)
+		c.After(600*time.Millisecond, func() { touch() })
 	}
 }
 
@@ -655,7 +668,6 @@ func (a *App) noteImage(rel string) {
 	}
 	n := &a.notes
 	src, ok := n.images[rel]
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !ok {
 		path := filepath.Join(notesRoot(), filepath.FromSlash(rel))
 		data, err := os.ReadFile(path)
@@ -680,8 +692,7 @@ func (a *App) noteImage(rel string) {
 	if w <= 0 || h <= 0 {
 		return
 	}
-	// TODO(mygo 1.0): .Size(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Image(src).Style(style.Width(w), style.Height(h), style.Radius(4), style.BorderWidth(1), style.BorderColor(colors.frame))
+	ui.Image(func() ui.ImageSource { return src }).Style(style.Width(w), style.Height(h), style.Radius(4), style.BorderWidth(1), style.BorderColor(colors.frame))
 }
 
 // notePasteImage saves the clipboard's picture in notes/images, named by
@@ -691,8 +702,7 @@ func (a *App) notePasteImage(n *notesState) bool {
 	if n.code == nil {
 		return false
 	}
-	// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
-	data := c.Services().ReadClipboardData(transfer.PNG)
+	data := c.Clipboard().Data(transfer.PNG)
 	if len(data.Items()) == 0 {
 		return false
 	}
@@ -735,25 +745,26 @@ func (a *App) noteAIPanel() {
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(8), style.Gap(6)).Children(func() {
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep n.aiPrompt in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			submit := textInput(&n.aiPrompt).Placeholder(locales.NoteAIPlaceholder()).
-				Label(locales.NoteAI()).Style(style.Width(style.Fill)).Submitted()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			prompt := textInput(&n.aiPrompt)
+			prompt.Placeholder(locales.NoteAIPlaceholder()).Label(locales.NoteAI()).Style(style.Width(style.Fill))
+			prompt.OnSubmit(func() {
+				defer touch()
+
+				if !n.aiBusy {
+					a.notesAI()
+				}
+			})
 			if n.aiBusy {
 				ui.Spinner().Style(style.FontSize(12), style.TextColor(theme.TextMuted))
 			}
-			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.NoteAISend()).Disabled(n.aiBusy).OnClick(func() {
 				defer touch()
 
-				submit = true
+				if !n.aiBusy {
+					a.notesAI()
+				}
 			})
-			if submit && !n.aiBusy {
-				a.notesAI()
-			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n.aiErr != "" {
 			ui.Text(n.aiErr).Style(style.FontSize(10.5), style.TextColor(theme.Danger))
 		}
@@ -1160,47 +1171,68 @@ func (a *App) applyNoteFiles(merged, writes, before map[string]string) {
 
 // notesDialogs draws the notes page's prompts over the window.
 func (a *App) notesDialogs() {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if p := a.notes.prompt; p != nil {
-		open := true
-		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-		modal(&open, func() {
+		sig := ui.NewSignal(true)
+		ui.Watch(sig.Get, func(on bool, _ bool) {
+			if on {
+				return
+			}
+			if a.notes.prompt == p {
+				a.notes.prompt = nil
+			}
+			touch()
+		})
+		ui.Dialog(sig, func(_ ui.Element) {
 			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
 				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				name := strings.TrimSpace(p.value)
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.value in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-				submit := textInput(&p.value).Label(p.label).AutoFocus().Submitted()
+				field := textInput(&p.value)
+				field.Label(p.label)
+				field.AutoFocus()
+				submit := func() {
+					name := strings.TrimSpace(p.value)
+					if name == "" {
+						return
+					}
+					p.ok(name)
+					if a.notes.prompt == p {
+						a.notes.prompt = nil
+					}
+				}
+				field.OnSubmit(func() {
+					defer touch()
+
+					submit()
+				})
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-					// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Button(locales.Cancel()).OnClick(func() {
 						defer touch()
 
-						open = false
+						if a.notes.prompt == p {
+							a.notes.prompt = nil
+						}
 					})
-					// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.PrimaryButton(locales.Ok()).Disabled(name == "").OnClick(func() {
 						defer touch()
 
-						submit = true
+						submit()
 					})
 				})
-				if submit && name != "" {
-					open = false
-					p.ok(name)
-				}
 			})
 		})
-		if !open && a.notes.prompt == p {
-			a.notes.prompt = nil
-		}
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if q := a.notes.ask; q != nil {
-		open := true
-		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-		modal(&open, func() {
+		sig := ui.NewSignal(true)
+		ui.Watch(sig.Get, func(on bool, _ bool) {
+			if on {
+				return
+			}
+			if a.notes.ask == q {
+				a.notes.ask = nil
+			}
+			touch()
+		})
+		ui.Dialog(sig, func(_ ui.Element) {
 			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 				ui.Text(q.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				ui.Text(q.body)
@@ -1208,19 +1240,20 @@ func (a *App) notesDialogs() {
 					ui.Button(locales.Cancel()).OnClick(func() {
 						defer touch()
 
-						open = false
+						if a.notes.ask == q {
+							a.notes.ask = nil
+						}
 					})
 					ui.PrimaryButton(locales.Delete()).OnClick(func() {
 						defer touch()
 
-						open = false
 						q.yes()
+						if a.notes.ask == q {
+							a.notes.ask = nil
+						}
 					})
 				})
 			})
 		})
-		if !open && a.notes.ask == q {
-			a.notes.ask = nil
-		}
 	}
 }

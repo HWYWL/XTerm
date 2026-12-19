@@ -124,7 +124,6 @@ func (a *App) quickEditorView() {
 		return
 	}
 	store := a.quick()
-	submit := false
 	var problem string
 	if ed.checked {
 		problem = ed.problem()
@@ -133,13 +132,16 @@ func (a *App) quickEditorView() {
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(18, 20, 8, 20)).Children(func() {
 			ui.Form(func() {
 				ui.Field(locales.FieldName(), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-					in := textInput(&ed.name).Placeholder(locales.QuickNamePlaceholder()).Style(s.Width(s.Fill))
+					in := textInput(&ed.name).Placeholder(locales.QuickNamePlaceholder()).OnSubmit(func() {
+						defer touch()
+						if a.quickUI.ed == ed {
+							a.saveQuickEditor()
+						}
+					})
+					in.Style(s.Width(s.Fill))
 					if ed.id == "" {
 						in.AutoFocus()
 					}
-					// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-					submit = in.Submitted()
 				})
 				ui.Field(locales.QuickFieldGroup(), func() {
 					ids, labels := quickGroupChoices(store)
@@ -149,19 +151,16 @@ func (a *App) quickEditorView() {
 							chosen = labels[i]
 						}
 					}
-					// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if selectInput(&chosen, labels).Style(s.Width(s.Fill)).Changed() {
+					selectInput(&chosen, labels).Style(s.Width(s.Fill)).OnChange(func() {
+						defer touch()
 						for i, l := range labels {
 							if l == chosen {
 								ed.group = ids[i]
 							}
 						}
-					}
+					})
 				})
 				ui.Field(locales.QuickFieldCommand(), func() {
-					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.text in a *ui.Signal and pass it
 					area := textArea(&ed.text).Lines(5, 9).Style(s.Font("monospace"), s.Width(s.Fill))
 					if ed.id != "" {
 						area.AutoFocus()
@@ -172,13 +171,11 @@ func (a *App) quickEditorView() {
 					hint = locales.QuickEnterOff()
 				}
 				ui.Field("", func() {
-					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ed.enter in a *ui.Signal and pass it
 					checkbox(&ed.enter, locales.QuickEnter())
 				}).Description(hint)
 			})
 		})
 		ui.Row().Style(s.Gap(8), s.Padding(10, 20, 16, 20), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if ed.saveErr != nil {
 				ui.Text(locales.ErrSaveFailed(ed.saveErr.Error())).Style(s.TextColor(theme.Danger), s.Grow(1), s.MinWidth(0))
 			} else {
@@ -189,15 +186,12 @@ func (a *App) quickEditorView() {
 
 				a.closeWindow(WindowQuickCommand)
 			})
-			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.Save()).OnClick(func() {
 				defer touch()
-
-				submit = true
+				if a.quickUI.ed == ed {
+					a.saveQuickEditor()
+				}
 			})
 		})
 	})
-	if submit && a.quickUI.ed == ed {
-		a.saveQuickEditor()
-	}
 }

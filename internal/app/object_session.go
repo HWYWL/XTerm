@@ -13,8 +13,6 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/internal/objectstore"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // objectTimeout bounds connecting to a storage and each of its requests, as

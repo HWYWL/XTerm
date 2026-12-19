@@ -26,23 +26,23 @@ type adbApp struct {
 	System  bool
 }
 
-// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // adbAppsState is a session's apps tab.
 type adbAppsState struct {
-	list    []adbApp
-	loaded  bool
-	loading bool
-	err     string
-	filter  string
-	system  bool // the list includes the system's apps
-	unzip   bool // the device has unzip, so labels cost little
-	table   ListState
-	row     int
-	inited  bool
-	ask     *adbAppAsk          // a question before deleting what it changes
-	info    map[string]*appInfo // labels and icons, by package
-	asking  map[string]bool     // the apps whose label is being read
-	failed  map[string]bool     // the apps whose label could not be read
+	list     []adbApp
+	loaded   bool
+	loading  bool
+	err      string
+	filter   string
+	system   bool // the list includes the system's apps
+	unzip    bool // the device has unzip, so labels cost little
+	table    ListState
+	row      int
+	inited   bool
+	dragOver bool                // files are dragged over the install box
+	ask      *adbAppAsk          // a question before deleting what it changes
+	info     map[string]*appInfo // labels and icons, by package
+	asking   map[string]bool     // the apps whose label is being read
+	failed   map[string]bool     // the apps whose label could not be read
 }
 
 // adbAppAsk asks before an action that cannot be undone.
@@ -107,13 +107,21 @@ func (a *App) adbAppsTab() {
 	ins := &a.adbInstall
 
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(10, 12), style.Gap(8)).Children(func() {
-		zone := ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(6, 10), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border))
-		// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
-		if zone.FileDragOver() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			zone.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
+		zoneAttrs := []style.Attr{style.Gap(10), style.Align(style.Center), style.Padding(6, 10), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border)}
+		if st.dragOver {
+			zoneAttrs = append(zoneAttrs, style.BorderWidth(2), style.BorderColor(theme.Accent), style.Background(theme.Accent.Alpha(0.06)))
 		}
+		zone := ui.Row().Style(zoneAttrs...)
+		zone.OnFileDragOver(func(over bool) {
+			defer touch()
+			st.dragOver = over
+		})
+		zone.OnFileDrop(func(files []string) {
+			defer touch()
+			if len(files) > 0 {
+				a.installAPKs(s, apkFiles(files))
+			}
+		})
 		zone.Children(func() {
 			ui.Icon(icons.Get("upload")).Style(style.FontSize(20), style.TextColor(theme.TextMuted))
 			ui.Column().Style(style.Gap(1), style.Grow(1), style.MinWidth(0)).Children(func() {
@@ -126,15 +134,10 @@ func (a *App) adbAppsTab() {
 				a.pickAPK(s)
 			})
 		})
-		// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-		if files := zone.DroppedFiles(); len(files) > 0 {
-			a.installAPKs(s, apkFiles(files))
-		}
 		if !hasConn {
 			widgets.Muted(locales.AdbInstallNoDevice()).Style(style.FontSize(12))
 			return
 		}
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case ins.busy:
 			frac := 0.0
@@ -152,30 +155,23 @@ func (a *App) adbAppsTab() {
 		}
 
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.filter in a *ui.Signal and pass it
 			searchField(&st.filter).Placeholder(locales.AdbAppsFilter()).
 				Label(locales.AdbAppsFilter()).Style(style.Grow(1), style.MinWidth(120))
-			sys := st.system
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep sys in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if checkbox(&sys, locales.AdbAppsSystem()).Style(style.FontSize(11)).Changed() {
-				st.system = sys
+			checkbox(&st.system, locales.AdbAppsSystem()).Style(style.FontSize(11)).OnChange(func() {
+				defer touch()
 				st.loaded = false
 				a.loadADBApps(s)
-			}
+			})
 			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 				defer touch()
 
 				a.loadADBApps(s)
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.loading {
 				ui.Spinner()
 			}
 			widgets.Muted(fmt.Sprintf(locales.AdbAppsCount(), len(st.list))).Style(style.FontSize(11))
 		})
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case st.err != "":
 			ui.Text(locales.AdbAppsFailed(st.err)).Style(style.TextColor(theme.Danger), style.FontSize(11))
@@ -187,7 +183,6 @@ func (a *App) adbAppsTab() {
 		st.table.Selected = &st.row
 		st.table.Key = func(i int) any { return view[i].Package }
 		st.table.Label = func(i int) string { return view[i].Package }
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 		t := tableView(&st.table, adbAppColumns(), len(view), func(row, col int) {
 			app := view[row]
 			switch col {
@@ -200,7 +195,6 @@ func (a *App) adbAppsTab() {
 					icon = info.Icon
 				}
 				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if icon != nil {
 						ui.Image(icon).Style(style.Width(18), style.Height(18), style.Radius(4), style.NoShrink(true))
 					} else {
@@ -211,7 +205,6 @@ func (a *App) adbAppsTab() {
 			case 1:
 				widgets.Muted(app.Package).Style(style.FontSize(10.5), style.SingleLine(true))
 			case 2:
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if app.System {
 					widgets.Muted(locales.AdbAppsSystem())
 				} else {
@@ -219,8 +212,7 @@ func (a *App) adbAppsTab() {
 				}
 			}
 		}).Style(style.Grow(1))
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if t.Submitted() && st.row >= 0 && st.row < len(view) {
+		if st.table.Submitted() && st.row >= 0 && st.row < len(view) {
 			a.runADBApp(s, "launch", view[st.row].Package)
 		}
 		if len(view) == 0 && !st.loading && st.err == "" {
@@ -270,23 +262,26 @@ func (a *App) adbAppsTab() {
 
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			app, one := st.chosen()
-			launch := ui.Button(locales.AdbLaunch()).Disabled(!one)
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if launch.Clicked() && one {
-				a.runADBApp(s, "launch", app.Package)
-			}
-			uninstall := ui.Button(locales.AdbUninstall()).Disabled(!one)
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if uninstall.Clicked() && one {
-				a.askADBApp(s, locales.AdbUninstallAsk(app.Package), "", locales.AdbUninstall(), func() {
-					a.runADBApp(s, "uninstall", app.Package)
-				})
-			}
-			export := ui.Button(locales.AdbExportAPK()).Disabled(!one)
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if export.Clicked() && one {
-				a.exportADBApp(s, app)
-			}
+			ui.Button(locales.AdbLaunch()).Disabled(!one).OnClick(func() {
+				defer touch()
+				if one {
+					a.runADBApp(s, "launch", app.Package)
+				}
+			})
+			ui.Button(locales.AdbUninstall()).Disabled(!one).OnClick(func() {
+				defer touch()
+				if one {
+					a.askADBApp(s, locales.AdbUninstallAsk(app.Package), "", locales.AdbUninstall(), func() {
+						a.runADBApp(s, "uninstall", app.Package)
+					})
+				}
+			})
+			ui.Button(locales.AdbExportAPK()).Disabled(!one).OnClick(func() {
+				defer touch()
+				if one {
+					a.exportADBApp(s, app)
+				}
+			})
 			ui.Spacer()
 			if ins.installed > 0 {
 				widgets.Muted(fmt.Sprintf(locales.AdbInstallCount(), ins.installed)).Style(style.FontSize(11))
@@ -307,30 +302,28 @@ func (a *App) adbAppAskView(st *adbAppsState) {
 	if ask == nil {
 		return
 	}
-	open := ask.open
-	a.dialogModal(&ask.motion, &open, func() {
+	if !ask.open {
+		st.ask = nil
+		return
+	}
+	a.dialogModal(&ask.motion, &ask.open, func() {
 		ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 			ui.Text(ask.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if ask.body != "" {
 				ui.Text(ask.body)
 			}
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
 					defer touch()
-
-					open = false
+					ask.open = false
 				})
 				ok := ask.ok
 				if ok == "" {
 					ok = locales.Delete()
 				}
-				// TODO(mygo 1.0): this handler changes ask.run, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.PrimaryButton(ok).OnClick(func() {
 					defer touch()
-
-					open = false
+					ask.open = false
 					if run := ask.run; run != nil {
 						ask.run = nil
 						run()
@@ -339,11 +332,9 @@ func (a *App) adbAppAskView(st *adbAppsState) {
 			})
 		})
 	})
-	if !open {
+	if !ask.open {
 		st.ask = nil
-		return
 	}
-	ask.open = open
 }
 
 // loadADBApps reads the apps installed on the device, the system's too

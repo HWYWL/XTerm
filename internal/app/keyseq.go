@@ -36,6 +36,11 @@ var deleteChoices = []choice[config.DeleteKey]{
 	{config.DeleteCtrlH, locales.KeySeqCtrlH},
 }
 
+// choicePending is the value chosen in the select of a call site, kept
+// until the view is made again after the choice, as the select's handler
+// runs after the view did.
+var choicePending = map[string]string{}
+
 // choiceSelect is a select of choices showing *value, named name for
 // screen readers, and reports whether the user changed *value. With def,
 // the first choice is "Default: <def>", which stands for the zero value:
@@ -56,24 +61,31 @@ func choiceSelect[K ~string](name string, value *K, choices []choice[K], def *K)
 		labels = append(labels, ch.label())
 		values = append(values, ch.value)
 	}
+	key := siteKey(2)
+	changed := false
+	if v, ok := choicePending[key]; ok {
+		delete(choicePending, key)
+		*value = K(v)
+		changed = true
+	}
 	chosen := labels[0]
 	for i, v := range values {
 		if v == *value {
 			chosen = labels[i]
 		}
 	}
-	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if !selectInput(&chosen, labels).Style(s.Width(240)).Label(name).Changed() {
-		return false
-	}
-	for i, l := range labels {
-		if l == chosen {
-			*value = values[i]
+	el := selectInput(&chosen, labels).Style(s.Width(240)).Label(name)
+	el.OnChange(func() {
+		defer touch()
+
+		for i, l := range labels {
+			if l == chosen {
+				choicePending[key] = string(values[i])
+				break
+			}
 		}
-	}
-	return true
+	})
+	return changed
 }
 
 // terminalDefaultsPage is the Terminal page of the options: the encoding

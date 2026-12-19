@@ -19,9 +19,10 @@ import (
 // click on a row, as QuickTerm shows them: what the process is, its causal
 // chain, its command line and paths, and what may be done with it.
 type procDetailDialog struct {
-	s   *Session
-	p   monitor.Process // the row's values: the CPU and memory of the list
-	tab *procTab        // what reads the details, as the tab below the list
+	s    *Session
+	p    monitor.Process // the row's values: the CPU and memory of the list
+	tab  *procTab        // what reads the details, as the tab below the list
+	open bool
 
 	// The causal chain, read apart from the details so the tab below the
 	// list does not pay for it.
@@ -39,7 +40,7 @@ type procDetailDialog struct {
 // openProcDialog opens p's details as a dialog, and reads them.
 func (a *App) openProcDialog(s *Session, p monitor.Process) {
 	a.closeProcDialog()
-	d := &procDetailDialog{s: s, p: p, tab: &procTab{pid: p.PID, name: p.Name, start: p.Start, envRow: -1}}
+	d := &procDetailDialog{s: s, p: p, tab: &procTab{pid: p.PID, name: p.Name, start: p.Start, envRow: -1}, open: true}
 	a.processes.detail = d
 	a.readProcTab(s, d.tab)
 	a.readProcChain(d)
@@ -94,11 +95,8 @@ func (a *App) procDetailDialogs() {
 	if d == nil {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() { a.procDetailDialogView(d, &open) })
-	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
+	modal(&d.open, func() { a.procDetailDialogView(d) })
+	if !d.open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
 		if a.processes.detail == d {
 			a.closeProcDialog()
 		}
@@ -107,7 +105,7 @@ func (a *App) procDetailDialogs() {
 
 // procDetailDialogView is the dialog: the process's numbers, its command
 // line, its paths, and the buttons that act on it.
-func (a *App) procDetailDialogView(d *procDetailDialog, open *bool) {
+func (a *App) procDetailDialogView(d *procDetailDialog) {
 	c := ui.Current()
 	p, t := d.p, d.tab
 	connected := d.s.status == statusConnected
@@ -117,11 +115,10 @@ func (a *App) procDetailDialogView(d *procDetailDialog, open *bool) {
 			ui.Text(locales.ProcDialogTitle()).Style(style.FontSize(15), style.FontWeight(style.Bold), style.NoShrink(true))
 			widgets.Muted(p.Name+" · PID "+strconv.Itoa(p.PID)).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			ui.Spacer()
-			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Close()).OnClick(func() {
 				defer touch()
 
-				*open = false
+				d.open = false
 			})
 		})
 		scrollView().Style(style.MaxHeight(520)).Children(func() {
@@ -181,20 +178,16 @@ func (a *App) procDetailDialogView(d *procDetailDialog, open *bool) {
 
 							a.reniceProcess(d)
 						})
-						// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-						if ui.Button(locales.ProcKill()).Disabled(!connected).Clicked() {
+						ui.Button(locales.ProcKill()).Disabled(!connected).OnClick(func() {
+							defer touch()
 							a.closeProcDialog()
 							a.askSignal(d.s, p, "TERM", true)
-							return
-						}
-						// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-						if ui.Button("SIGKILL · " + locales.SigKILLShort()).Clicked() {
+						})
+						ui.Button("SIGKILL · " + locales.SigKILLShort()).OnClick(func() {
+							defer touch()
 							a.closeProcDialog()
 							a.askSignal(d.s, p, "KILL", false)
-							return
-						}
+						})
 					})
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if d.busy {

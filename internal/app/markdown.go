@@ -404,20 +404,18 @@ func (a *App) aiBlock(b mdBlock) {
 			for i, row := range b.rows {
 				row := row
 				header := i == 0
-				line := ui.Row().Style(style.Gap(12), style.Padding(6, 8))
+				lineStyle := []style.Attr{style.Gap(12), style.Padding(6, 8)}
 				if i > 0 {
-					// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-					line.BorderWidth(1, 0, 0, 0).BorderColor(theme.Border)
+					lineStyle = append(lineStyle, style.BorderWidth(1, 0, 0, 0), style.BorderColor(theme.Border))
 				}
+				line := ui.Row().Style(lineStyle...)
 				line.Children(func() {
 					for _, cell := range row {
-						text := ui.Text(cell).Style(style.FontSize(11.5), style.Grow(1), style.MinWidth(0))
+						cellStyle := []style.Attr{style.FontSize(11.5), style.Grow(1), style.MinWidth(0)}
 						if header {
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-							text.Bold().TextColor(theme.TextMuted)
+							cellStyle = append(cellStyle, style.FontWeight(style.Bold), style.TextColor(theme.TextMuted))
 						}
+						ui.Text(cell).Style(cellStyle...)
 					}
 				})
 			}
@@ -453,15 +451,14 @@ func (a *App) aiInline(spans []mdSpan, size float32) ui.Element {
 			case sp.code:
 				ui.Text(sp.text).Style(style.Font("monospace"), style.FontSize(size-0.5), style.Background(theme.SurfacePressed), style.Radius(3))
 			default:
-				text := ui.Text(sp.text)
+				var attrs []style.Attr
 				if sp.bold {
-					// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-					text.Bold()
+					attrs = append(attrs, style.FontWeight(style.Bold))
 				}
 				if sp.italic {
-					// TODO(mygo 1.0): .Italic is an attribute now: put s.Italic(true) in the element's Style, given a signal or a function of the state
-					text.Italic()
+					attrs = append(attrs, style.Italic(true))
 				}
+				ui.Text(sp.text).Style(attrs...)
 			}
 		}
 	}).Style(style.FontSize(size), style.Wrap(true))
@@ -476,21 +473,23 @@ func (a *App) aiInlineMuted(spans []mdSpan) {
 func mdUISpans(spans []mdSpan) []ui.Span {
 	out := make([]ui.Span, 0, len(spans))
 	for _, sp := range spans {
-		u := ui.Span{Text: sp.text}
+		var attrs []style.Attr
 		if sp.bold {
-			u.Weight = 650
+			attrs = append(attrs, style.FontWeight(style.Weight(650)))
 		}
 		if sp.italic {
-			u.Italic = true
+			attrs = append(attrs, style.Italic(true))
 		}
 		if sp.code {
-			u.Font = "monospace"
-			u.Size = 11.5
-			u.Background = theme.SurfacePressed
-			u.Radius = 3
-			u.PaddingX = 3
+			attrs = append(attrs,
+				style.Font("monospace"),
+				style.FontSize(11.5),
+				style.Background(theme.SurfacePressed),
+				style.Radius(3),
+				style.PaddingX(3),
+			)
 		}
-		out = append(out, u)
+		out = append(out, ui.Span{Text: sp.text, Style: style.Of(attrs...)})
 	}
 	return out
 }

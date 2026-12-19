@@ -27,7 +27,6 @@ import (
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/pkg/sftp"
 )
@@ -288,7 +287,7 @@ func (a *App) fillEditTab(t *editTab, data []byte, fi fs.FileInfo) {
 }
 
 // codeFont is the editor's: the terminal's default monospaced fonts.
-var codeFont = ui.Font{Family: config.DefaultTermFontFamily, Size: 13}
+var codeFont = editor.Font{Family: config.DefaultTermFontFamily, Size: 13}
 
 // setEncoding makes enc the encoding t saves in, and before any edit
 // reads the file again in it.

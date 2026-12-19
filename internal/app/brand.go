@@ -97,12 +97,11 @@ func (a *App) hostIcon(h *config.Host, size float32, color s.Color) {
 		ui.Icon(icons.Get(glyph)).Style(s.FontSize(size), s.TextColor(color.Alpha(0.75)))
 		return
 	}
-	icon := ui.Icon(icons.Brand(name)).Style(s.FontSize(size))
+	attrs := []s.Attr{s.FontSize(size)}
 	if tint.A > 0 {
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		icon.TextColor(tint)
+		attrs = append(attrs, s.TextColor(tint))
 	} else {
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		icon.TextColor(color.Alpha(0.75))
+		attrs = append(attrs, s.TextColor(color.Alpha(0.75)))
 	}
+	ui.Icon(icons.Brand(name)).Style(attrs...)
 }

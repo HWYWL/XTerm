@@ -208,7 +208,6 @@ func (a *App) targetMenu(m *ui.Menu, anchor string) {
 
 		a.setTarget(targetAll)
 	})
-	// TODO(mygo 1.0): this handler changes a.sendTo.picking, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	m.Item(locales.SendToChoose()).Radio(mode == targetChosen).OnClick(func() {
 		defer touch()
 
@@ -220,10 +219,7 @@ func (a *App) targetMenu(m *ui.Menu, anchor string) {
 // target is not the current session.
 func (a *App) warnTarget(e ui.Element) {
 	if a.sendTo.mode != targetCurrent {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		e.TextColor(theme.Warning).Border(1, theme.Warning).Background(theme.Warning.Alpha(0.1))
+		e.Style(style.TextColor(theme.Warning), style.BorderWidth(1), style.BorderColor(theme.Warning), style.Background(theme.Warning.Alpha(0.1)))
 	}
 }
 
@@ -245,9 +241,18 @@ func (a *App) targetPicker(anchor ui.Element, id string) {
 	if st.picking != id {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	ui.Popover(anchor, &open, func() {
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on bool, _ bool) {
+		if on {
+			return
+		}
+		st.picking = ""
+		if st.mode == targetChosen && len(a.chosenSessions()) == 0 {
+			a.setTarget(targetCurrent)
+		}
+		touch()
+	})
+	ui.Popover(anchor, open, func(panel ui.Element) {
 		ui.Column().Style(style.Width(280), style.Gap(4)).Children(func() {
 			widgets.Muted(locales.SendTo()).Style(style.FontSize(12), style.Padding(0, 4))
 			sessions := a.targetSessions()
@@ -262,12 +267,6 @@ func (a *App) targetPicker(anchor ui.Element, id string) {
 			})
 		})
 	})
-	if !open {
-		st.picking = ""
-		if st.mode == targetChosen && len(a.chosenSessions()) == 0 {
-			a.setTarget(targetCurrent)
-		}
-	}
 }
 
 // pickerRow is s's row of the popover; a click on it, as on its box,
@@ -275,40 +274,34 @@ func (a *App) targetPicker(anchor ui.Element, id string) {
 func (a *App) pickerRow(s *Session) {
 	st := &a.sendTo
 	on := st.mode == targetChosen && st.chosen[s.ID]
-	was := on
-	row := ui.Row().Key("pick-"+strconv.FormatInt(s.ID, 10)).Style(style.Gap(8), style.Padding(4, 6), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.SurfaceHover)
+	apply := func() {
+		if st.mode != targetChosen {
+			st.chosen = map[int64]bool{}
+		}
+		if st.chosen == nil {
+			st.chosen = map[int64]bool{}
+		}
+		if on {
+			st.chosen[s.ID] = true
+		} else {
+			delete(st.chosen, s.ID)
+		}
+		st.mode, st.confirmed = targetChosen, false
 	}
+	row := ui.Row().Key("pick-"+strconv.FormatInt(s.ID, 10)).Style(style.Gap(8), style.Padding(4, 6), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(theme.SurfaceHover)))
 	row.Children(func() {
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		checkbox(&on, "").Label(locales.SendToTip(s.label())).Style(style.NoShrink(true))
+		checkbox(&on, "").Label(locales.SendToTip(s.label())).Style(style.NoShrink(true)).OnChange(func() {
+			defer touch()
+			apply()
+		})
 		sessionMark(s, false)
 		ui.Text(s.label()).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 	})
-	// TODO(mygo 1.0): this handler changes on, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
 		defer touch()
-
 		on = !on
+		apply()
 	})
-	if on == was {
-		return
-	}
-	if st.mode != targetChosen {
-		st.chosen = map[int64]bool{}
-	}
-	if st.chosen == nil {
-		st.chosen = map[int64]bool{}
-	}
-	if on {
-		st.chosen[s.ID] = true
-	} else {
-		delete(st.chosen, s.ID)
-	}
-	st.mode, st.confirmed = targetChosen, false
 }
 
 // sendAskDialog is the question before the first send to a new target:
@@ -318,14 +311,20 @@ func (a *App) sendAskDialog() {
 	if q == nil {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() {
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on bool, _ bool) {
+		if on {
+			return
+		}
+		if a.sendTo.ask != nil {
+			a.sendTo.ask = nil
+			touch()
+		}
+	})
+	ui.Dialog(open, func(panel ui.Element) {
 		ui.Column().Style(style.Width(420), style.Gap(12)).Children(func() {
 			ui.Text(locales.SendToConfirm(len(q.sessions))).Style(style.FontSize(16), style.FontWeight(style.Bold))
 			scrollView().Style(style.MaxHeight(240), style.Gap(4), style.Padding(8), style.Radius(6), style.Background(colors.note)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, s := range q.sessions {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 						sessionMark(s, false)
@@ -336,7 +335,6 @@ func (a *App) sendAskDialog() {
 			})
 			widgets.Muted(locales.SendToConfirmNote()).Style(style.FontSize(12))
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): this handler changes a.sendTo.ask, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
 					defer touch()
 
@@ -351,7 +349,4 @@ func (a *App) sendAskDialog() {
 			})
 		})
 	})
-	if !open {
-		a.sendTo.ask = nil
-	}
 }

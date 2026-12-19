@@ -80,6 +80,16 @@ type managerState struct {
 	// sel are the rows chosen for a drag, Ctrl-click and Shift-click: the
 	// tree's list keeps it as the rows come and go.
 	sel Selection[managerItem]
+	// items are the rows the tree showed as it was last built, as the
+	// outline's state does not keep them.
+	items []managerItem
+	// shownPrompt and promptOpen, shownQuestion and questionOpen tell the
+	// dialog of the prompt or the question to close when the user dismisses
+	// it with Escape or a click outside.
+	shownPrompt   *managerPrompt
+	promptOpen    bool
+	shownQuestion *managerQuestion
+	questionOpen  bool
 }
 
 // managerPrompt asks for a name, of a new folder or for a rename.
@@ -310,12 +320,11 @@ func (a *App) managerView() {
 		})
 		ui.Row().Style(style.Gap(12), style.Padding(8, 12), style.Align(style.Center)).Children(func() {
 			closeAfter := !a.settings.KeepManagerOpen
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep closeAfter in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if checkbox(&closeAfter, locales.CloseAfterConnect()).Changed() {
+			checkbox(&closeAfter, locales.CloseAfterConnect()).OnChange(func() {
+				defer touch()
+
 				a.changeSettings(func() { a.settings.KeepManagerOpen = !closeAfter })
-			}
+			})
 			ui.Spacer()
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if m.saveErr != nil {
@@ -352,26 +361,37 @@ func (a *App) managerToolbar() {
 				}
 				return toolText(icon, label, "")
 			}
-			if tool("plus", locales.NewConnection(), true).Clicked() {
+			tool("plus", locales.NewConnection(), true).OnClick(func() {
+				defer touch()
+
 				a.newConnectionIn(m, a.treeTarget(m))
-			}
-			if tool("folder-plus", locales.NewFolder(), true).Clicked() {
+			})
+			tool("folder-plus", locales.NewFolder(), true).OnClick(func() {
+				defer touch()
+
 				a.newFolderIn(m, a.treeTarget(m))
-			}
-			if tool("chevrons-down-up", locales.CollapseAll(), false).Clicked() {
+			})
+			tool("chevrons-down-up", locales.CollapseAll(), false).OnClick(func() {
+				defer touch()
+
 				m.tree.Open.Clear()
-			}
-			if tool("chevrons-up-down", locales.ExpandAll(), false).Clicked() {
+			})
+			tool("chevrons-up-down", locales.ExpandAll(), false).OnClick(func() {
+				defer touch()
+
 				for _, f := range a.hosts.Folders {
 					m.tree.Open.Add(managerItem{folder: f.ID})
 				}
-			}
+			})
 			// Short, as the toolbar has little room at the manager's size.
-			if a.pluginOn(pluginImport) && toolText("import", locales.ImportTitle(), locales.Import()).Clicked() {
-				a.openImport()
+			if a.pluginOn(pluginImport) {
+				toolText("import", locales.ImportTitle(), locales.Import()).OnClick(func() {
+					defer touch()
+
+					a.openImport()
+				})
 			}
 		}).Label(locales.ManagerTitle()).Style(style.Grow(1), style.MinWidth(0))
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep m.showDeleted in a *ui.Signal and pass it
 		checkbox(&m.showDeleted, locales.ShowDeleted())
 		labels, ids := []string{locales.FilterAll()}, []string{""}
 		chosen := labels[0]
@@ -385,26 +405,25 @@ func (a *App) managerToolbar() {
 				chosen = label
 			}
 		}
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if selectInput(&chosen, labels).Label(locales.FolderFilter()).Style(style.Width(150)).Changed() {
+		selectInput(&chosen, labels).Label(locales.FolderFilter()).Style(style.Width(150)).OnChange(func() {
+			defer touch()
+
 			m.filter = ids[max(slices.Index(labels, chosen), 0)]
-		}
-		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep m.query in a *ui.Signal and pass it
-		search := searchField(&m.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Style(style.Width(220))
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if search.Changed() {
-			a.searchChanged(m)
-		}
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		if search.Shortcut(0, ui.KeyDown) {
-			m.focus = true
-		}
-		search.OnSubmit(func() {
+		})
+		search := searchField(&m.query).Placeholder(locales.SearchHosts()).OnSubmit(func() {
 			defer touch()
 
 			a.connectFound(m)
+		}).Label(locales.SearchHosts()).Style(style.Width(220))
+		search.OnChange(func() {
+			defer touch()
+
+			a.searchChanged(m)
+		})
+		search.OnShortcut(0, ui.KeyDown, func() {
+			defer touch()
+
+			m.focus = true
 		})
 	})
 }
@@ -424,7 +443,12 @@ func (a *App) searchChanged(m *managerState) {
 		return
 	}
 	if !m.searching {
-		m.searching, m.beforeSearch = true, slices.Collect(m.tree.Open.All())
+		m.searching, m.beforeSearch = true, nil
+		for _, f := range a.hosts.Folders {
+			if it := (managerItem{folder: f.ID}); m.tree.Open.Has(it) {
+				m.beforeSearch = append(m.beforeSearch, it)
+			}
+		}
 	}
 	for id := range t.matches {
 		m.tree.Open.Add(managerItem{folder: id})
@@ -463,10 +487,10 @@ func (a *App) connectFound(m *managerState) {
 
 // chosen is the item of the row chosen.
 func (m *managerState) chosen() (managerItem, bool) {
-	if m.row < 0 || m.row >= m.tree.Rows() {
+	if m.row < 0 || m.row >= len(m.items) {
 		return managerItem{}, false
 	}
-	return m.tree.Item(m.row), true
+	return m.items[m.row], true
 }
 
 // isChosen tells whether it is one of the rows chosen.
@@ -485,8 +509,8 @@ func (m *managerState) chosenItems(it managerItem) managerDrag {
 		return managerDrag{it}
 	}
 	items := make(managerDrag, 0, m.sel.Len())
-	for i := 0; i < m.tree.Rows(); i++ {
-		if row := m.tree.Item(i); m.sel.Has(row) {
+	for _, row := range m.items {
+		if m.sel.Has(row) {
 			items = append(items, row)
 		}
 	}
@@ -495,8 +519,8 @@ func (m *managerState) chosenItems(it managerItem) managerDrag {
 
 // rowOfItem is the row showing it in the last frame, -1 for none.
 func (m *managerState) rowOfItem(it managerItem) int {
-	for i := range m.tree.Rows() {
-		if m.tree.Item(i) == it {
+	for i, row := range m.items {
+		if row == it {
 			return i
 		}
 	}
@@ -541,14 +565,23 @@ func (a *App) treeFrame(m *managerState, t *managerTree) (choose int) {
 			m.filter = ""
 		}
 		if row := t.rowOf(it); row >= 0 {
-			// The list keeps the item it had chosen, where it goes, unless
-			// the app chooses another row: none for this frame, then the
-			// row, so that its choice is the app's however the rows moved.
-			m.row, choose = -1, row
-			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-			c.Invalidate()
+			m.row, choose = row, row
 		}
 	}
+	// Enter and a double click, from the tree built before, open or close
+	// the row chosen, or connect to the host of it.
+	if m.tree.List.Submitted() && m.row >= 0 && m.row < len(m.items) {
+		it := m.items[m.row]
+		if it.isHost() {
+			a.connectFrom(m, a.hosts.Host(it.host))
+		} else if m.tree.Open.Has(it) {
+			m.tree.Open.Remove(it)
+		} else {
+			m.tree.Open.Add(it)
+		}
+	}
+	shown := flatItems(t)
+	m.items = shown
 	m.tree.List.Selected = &m.row
 	m.tree.List.Selection = &m.sel
 	// Ctrl-drag sweeps over rows as a box chooses them; a plain drag moves
@@ -560,12 +593,19 @@ func (a *App) treeFrame(m *managerState, t *managerTree) (choose int) {
 		m.tree.List.DragRows = func(rows []int) any {
 			var items managerDrag
 			for _, r := range rows {
-				items = append(items, m.tree.Item(r))
+				if r >= 0 && r < len(shown) {
+					items = append(items, shown[r])
+				}
 			}
 			return items
 		}
 	}
-	m.tree.List.Label = func(row int) string { return a.managerTitle(m.tree.Item(row)) }
+	m.tree.List.Label = func(row int) string {
+		if row < 0 || row >= len(shown) {
+			return ""
+		}
+		return a.managerTitle(shown[row])
+	}
 	return choose
 }
 
@@ -574,82 +614,90 @@ func (a *App) treeFrame(m *managerState, t *managerTree) (choose int) {
 // to the item of the element a drag is over.
 func (a *App) treeDropZone(m *managerState, later *[]func(), over *managerItem) func(e ui.Element, it managerItem, folder string) {
 	return func(e ui.Element, it managerItem, folder string) {
-		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-		if items, ok := ui.Drop[managerDrag](e); ok {
-			*later = append(*later, func() { a.moveItems(m, items, folder) })
-		}
-		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		if _, ok := ui.DragOver[managerDrag](e); ok {
-			*over = it
-		}
+		e.OnDrop(func(items managerDrag, _ ui.Point) {
+			defer touch()
+
+			a.moveItems(m, items, folder)
+		})
+		e.OnDragOver(func(_ managerDrag, in bool) {
+			if in {
+				if m.over != it {
+					m.over, *over = it, it
+					touch()
+				}
+				return
+			}
+			if m.over == it {
+				m.over, *over = managerItem{}, managerItem{}
+				touch()
+			}
+		})
 	}
 }
 
 // finishTree ends the frame of the tree of m, once tree is built: it
 // chooses the row treeFrame returned, gives the tree the focus m asked
-// for, and does what Enter, a double click, Delete and F2 do on the row
-// chosen.
+// for, and takes the keys Delete, Cmd+Backspace and F2 on the row chosen.
 func (a *App) finishTree(m *managerState, tree ui.Element, choose int, later *[]func()) {
 	if choose >= 0 {
 		m.row = choose
 		m.tree.List.ScrollIntoView(choose)
 	}
-	if m.focus && m.tree.List.Focus() {
+	if m.focus {
+		tree.AutoFocus()
 		m.focus = false
 	}
-	it, ok := m.chosen()
-	if !ok {
-		return
-	}
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	switch {
-	case tree.Submitted():
-		if it.isHost() {
-			h := a.hosts.Host(it.host)
-			*later = append(*later, func() { a.connectFrom(m, h) })
-		} else if m.tree.Open.Has(it) {
-			m.tree.Open.Remove(it)
-		} else {
-			m.tree.Open.Add(it)
+	tree.OnShortcut(0, ui.KeyDelete, func() {
+		defer touch()
+
+		if it, ok := m.chosen(); ok {
+			a.deleteItem(m, it)
 		}
-	case m.tree.List.Shortcut(0, ui.KeyDelete), m.tree.List.Shortcut(ui.Cmd, ui.KeyBackspace):
-		*later = append(*later, func() { a.deleteItem(m, it) })
-	case m.tree.List.Shortcut(0, ui.KeyF2):
-		*later = append(*later, func() { a.renameItem(m, it) })
-	}
+	})
+	tree.OnShortcut(ui.Cmd, ui.KeyBackspace, func() {
+		defer touch()
+
+		if it, ok := m.chosen(); ok {
+			a.deleteItem(m, it)
+		}
+	})
+	tree.OnShortcut(0, ui.KeyF2, func() {
+		defer touch()
+
+		if it, ok := m.chosen(); ok {
+			a.renameItem(m, it)
+		}
+	})
 }
 
 func (a *App) managerTable(later *[]func()) {
 	m := &a.manager
 	t := a.newManagerTree(m)
 	choose := a.treeFrame(m, t)
-	over := managerItem{}
+	over := m.over
 	m.tree.List.Sort = &m.sort
 	m.tree.List.CellMenu = func(menu *ui.Menu, row, _ int) {
-		if row < 0 || row >= m.tree.Rows() {
+		if row < 0 || row >= len(m.items) {
 			return
 		}
-		*later = append(*later, func() { m.row = row })
-		a.managerItemMenu(m, menu, m.tree.Item(row), later)
+		m.row = row
+		a.managerItemMenu(m, menu, m.items[row], later)
 	}
 	// A drop on a folder's row goes into the folder, on a host's into its
 	// folder, and past the rows to the top of what the tree shows.
 	dropZone := a.treeDropZone(m, later, &over)
-	// TODO(mygo 1.0): ui.OutlineTable takes the items, a key and their children in 1.0, not an *OutlineState: outlineTableView(items, key, children, columns, func(it T, col int) { … }); what is open is .Expanded(set)
 	table := outlineTableView(&m.tree, managerColumns(), t.roots(), t.children, func(it managerItem, col int) {
 		chosen := m.isChosen(it)
 		// The cell's padding included, for drops to land on the row.
 		padY, padX := theme.Space(1.5), theme.Space(2.5)
-		cell := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center), style.AlignSelf(style.Stretch), style.Margin(-padY, -padX, -padY, 0), style.Padding(padY, padX, padY, 0))
+		attrs := []style.Attr{style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center), style.AlignSelf(style.Stretch), style.Margin(-padY, -padX, -padY, 0), style.Padding(padY, padX, padY, 0)}
 		if col > 0 {
-			// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-			cell.Margin(-padY, -padX).Padding(padY, padX)
+			attrs = append(attrs, style.Margin(-padY, -padX), style.Padding(padY, padX))
 		}
 		if it == m.over && it != (managerItem{}) {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			cell.Background(theme.Accent.Alpha(0.14))
+			attrs = append(attrs, style.Background(theme.Accent.Alpha(0.14)))
 		}
+		cell := ui.Row().Style(attrs...)
 		if !it.isHost() {
 			f := a.hosts.Folder(it.folder)
 			if f == nil {
@@ -725,27 +773,26 @@ func (a *App) managerTable(later *[]func()) {
 // exported to a file (export.go).
 func (a *App) newItemsMenu(e ui.Element, m *managerState, folder string, later *[]func()) {
 	e.ContextMenu(func(menu *ui.Menu) {
-		// TODO(mygo 1.0): this handler changes *later, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		menu.Item(locales.NewConnection()).OnClick(func() {
 			defer touch()
 
-			*later = append(*later, func() { a.newConnectionIn(m, folder) })
+			a.newConnectionIn(m, folder)
 		})
 		menu.Item(locales.NewFolder()).OnClick(func() {
 			defer touch()
 
-			*later = append(*later, func() { a.newFolderIn(m, folder) })
+			a.newFolderIn(m, folder)
 		})
 		menu.Separator()
 		menu.Item(locales.Import()).OnClick(func() {
 			defer touch()
 
-			*later = append(*later, func() { a.openImport() })
+			a.openImport()
 		})
 		menu.Item(locales.ExportConnections()).OnClick(func() {
 			defer touch()
 
-			*later = append(*later, func() { a.exportConnections(m.win) })
+			a.exportConnections(m.win)
 		})
 	})
 }
@@ -764,7 +811,7 @@ func (a *App) managerTitle(it managerItem) string {
 // managerItemMenu is the context menu of a row of the tree of m.
 func (a *App) managerItemMenu(m *managerState, menu *ui.Menu, it managerItem, later *[]func()) {
 	c := ui.Current()
-	do := func(fn func()) { *later = append(*later, fn) }
+	do := func(fn func()) { fn() }
 	if !it.isHost() {
 		f := a.hosts.Folder(it.folder)
 		if f == nil {
@@ -1157,40 +1204,52 @@ func (a *App) moveItems(m *managerState, items managerDrag, folder string) {
 func (a *App) managerPromptView(m *managerState) {
 	p := m.prompt
 	if p == nil {
+		m.shownPrompt, m.promptOpen = nil, false
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() {
+	if m.shownPrompt != p {
+		m.shownPrompt, m.promptOpen = p, true
+	}
+	if !m.promptOpen {
+		m.prompt, m.shownPrompt = nil, nil
+		return
+	}
+	closePrompt := func() {
+		m.prompt, m.promptOpen, m.shownPrompt = nil, false, nil
+	}
+	modal(&m.promptOpen, func() {
 		ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
 			ui.Text(p.title()).Style(style.FontSize(15), style.FontWeight(style.Bold))
 			name := strings.TrimSpace(p.name)
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep p.name in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			submit := textInput(&p.name).Label(locales.FolderName()).AutoFocus().Submitted()
+			submit := func() {
+				name := strings.TrimSpace(p.name)
+				if name == "" && !p.optional {
+					return
+				}
+				closePrompt()
+				p.ok(name)
+			}
+			textInput(&p.name).OnSubmit(func() {
+				defer touch()
+
+				submit()
+			}).Label(locales.FolderName()).AutoFocus()
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
 					defer touch()
 
-					open = false
+					closePrompt()
 				})
-				// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.PrimaryButton(locales.Ok()).Disabled(name == "" && !p.optional).OnClick(func() {
 					defer touch()
 
-					submit = true
+					submit()
 				})
 			})
-			if submit && (name != "" || p.optional) {
-				open = false
-				p.ok(name)
-			}
 		})
 	})
-	if !open && m.prompt == p {
-		m.prompt = nil
+	if !m.promptOpen {
+		m.prompt, m.shownPrompt = nil, nil
 	}
 }
 
@@ -1199,32 +1258,39 @@ func (a *App) managerPromptView(m *managerState) {
 func (a *App) managerQuestionView(m *managerState) {
 	q := m.question
 	if q == nil {
+		m.shownQuestion, m.questionOpen = nil, false
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() {
+	if m.shownQuestion != q {
+		m.shownQuestion, m.questionOpen = q, true
+	}
+	if !m.questionOpen {
+		m.question, m.shownQuestion = nil, nil
+		return
+	}
+	closeQuestion := func() {
+		m.question, m.questionOpen, m.shownQuestion = nil, false, nil
+	}
+	modal(&m.questionOpen, func() {
 		ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
 			ui.Text(q.title()).Style(style.FontSize(15), style.FontWeight(style.Bold))
 			ui.Text(q.body())
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
 					defer touch()
 
-					open = false
+					closeQuestion()
 				})
 				ui.PrimaryButton(q.ok()).OnClick(func() {
 					defer touch()
 
-					open = false
+					closeQuestion()
 					q.yes()
 				})
 			})
 		})
 	})
-	if !open && m.question == q {
-		m.question = nil
+	if !m.questionOpen {
+		m.question, m.shownQuestion = nil, nil
 	}
 }

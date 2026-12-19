@@ -18,12 +18,11 @@ func (a *App) commandBarPage() {
 	on := a.commandBarOn()
 	ui.Column().Style(style.Gap(8)).Children(func() {
 		show := on
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep show in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&show, locales.OptionShowCommandBar()).Changed() {
+		checkbox(&show, locales.OptionShowCommandBar()).OnChange(func() {
+			defer touch()
+
 			a.changeSettings(func() { a.settings.NoCommandBar = !show })
-		}
+		})
 		widgets.Muted(locales.OptionShowCommandBarNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
@@ -51,11 +50,11 @@ func (a *App) commandBarPage() {
 			{locales.OptionCmdBarCommands(), locales.OptionCmdBarCommandsNote(), &a.settings.NoCommandBarCommands},
 		} {
 			checked := !*sw.off
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep checked in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if checkbox(&checked, sw.label).Disabled(!on).Changed() {
+			checkbox(&checked, sw.label).Disabled(!on).OnChange(func() {
+				defer touch()
+
 				a.changeSettings(func() { *sw.off = !checked })
-			}
+			})
 			widgets.Muted(sw.note).Style(style.FontSize(12), style.PaddingStart(18))
 		}
 	})
@@ -63,12 +62,11 @@ func (a *App) commandBarPage() {
 	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.CmdBarHistory()).Style(style.FontWeight(style.Bold))
 		server := !a.settings.NoServerHistory
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep server in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&server, locales.OptionServerHistory()).Disabled(!on || a.settings.NoCommandBarHistory).Changed() {
+		checkbox(&server, locales.OptionServerHistory()).Disabled(!on || a.settings.NoCommandBarHistory).OnChange(func() {
+			defer touch()
+
 			a.changeSettings(func() { a.settings.NoServerHistory = !server })
-		}
+		})
 		widgets.Muted(locales.OptionServerHistoryNote()).Style(style.FontSize(12), style.PaddingStart(18))
 		ui.Row().Style(style.Padding(4, 0, 0, 0)).Children(func() {
 			ui.Button(locales.ClearAllHistory()).OnClick(func() {

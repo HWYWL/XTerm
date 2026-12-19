@@ -293,12 +293,17 @@ func fileDialogWidth(win int) float32 {
 // fileDialogView draws the file dialog, as a modal of the main window.
 func (a *App) fileDialogView(d *fileDialog) {
 	win, _ := a.plat.WindowSize(WindowMain)
-	// TODO(mygo 1.0): .Width(fileDialogWidth(win)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	submit := func() {
+		if d.busy || d.motion.goingOut() || a.fileDlg != d {
+			return
+		}
+		if d.op != opDelete && strings.TrimSpace(d.name) == "" {
+			return
+		}
+		a.runFileDialog(d)
+	}
 	ui.Column().Style(style.Width(fileDialogWidth(win)), style.Gap(12)).Children(func() {
 		ui.Text(d.title()).Style(style.FontSize(16), style.FontWeight(style.Bold))
-		submit := false
-		empty := false
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.op == opDelete {
 			body := locales.DeleteFilesBody(len(d.names))
 			if d.dirs {
@@ -306,26 +311,25 @@ func (a *App) fileDialogView(d *fileDialog) {
 			}
 			ui.Text(body)
 		} else {
-			before := d.name
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.name in a *ui.Signal and pass it
-			in := textInput(&d.name).Label(locales.FolderName()).AutoFocus()
+			in := textInput(&d.name)
 			if d.selectStem {
 				d.selectStem = false
 				in.SetTextSelection(0, stemLength(d.name, d.isDir))
 			}
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			submit = in.Submitted()
-			if d.name != before {
+			in.OnChange(func() {
+				defer touch()
 				d.err = nil
-			}
-			empty = strings.TrimSpace(d.name) == ""
+			})
+			in.OnSubmit(func() {
+				defer touch()
+				submit()
+			})
+			in.Label(locales.FolderName()).AutoFocus()
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != nil {
 			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.busy {
 				ui.Spinner()
 				if d.op == opDelete {
@@ -342,16 +346,12 @@ func (a *App) fileDialogView(d *fileDialog) {
 			if d.op == opDelete {
 				ok = locales.Delete()
 			}
-			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			empty := d.op != opDelete && strings.TrimSpace(d.name) == ""
 			ui.PrimaryButton(ok).Disabled(d.busy || empty).OnClick(func() {
 				defer touch()
-
-				submit = true
+				submit()
 			})
 		})
-		if submit && !empty && !d.motion.goingOut() && a.fileDlg == d {
-			a.runFileDialog(d)
-		}
 	})
 }
 
@@ -367,9 +367,11 @@ func (a *App) treeMenu(m *ui.Menu, s *Session, dir string) {
 	})
 	m.Separator()
 	a.uploadMenuItems(m, s, dir)
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if dir != "/" && m.Item(locales.DownloadAsArchive()).Chosen() {
-		a.downloadDirArchive(s, dir)
+	if dir != "/" {
+		m.Item(locales.DownloadAsArchive()).OnClick(func() {
+			defer touch()
+			a.downloadDirArchive(s, dir)
+		})
 	}
 	m.Separator()
 	m.Item(locales.NewFolder()).OnClick(func() {

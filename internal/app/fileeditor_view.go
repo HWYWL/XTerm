@@ -19,7 +19,6 @@ import (
 // fileEditorView is the editor's window: the tabs, a toolbar, the text
 // and a status bar.
 func (a *App) fileEditorView() {
-	c := ui.Current()
 	fe := &a.fe
 	if title := a.fileEditorTitle(); title != fe.title {
 		fe.title = title
@@ -44,8 +43,7 @@ func (a *App) fileEditorView() {
 				t.code.SoftWrap = fe.wrap
 				t.code.Theme = codeTheme()
 				// Keyed, so that a banner coming or going keeps it.
-				// TODO(mygo 1.0): c.Key is gone: give an element its key with .Key(k), and keyed rows with ui.For
-				code := editor.View(c.Key("code"), t.code).Grow(1).FillWidth().AutoFocus()
+				code := editor.View(t.code).Key("code").Style(style.Grow(1), style.Width(style.Fill)).AutoFocus()
 				if fe.refocus {
 					fe.refocus = false
 					code.Focus()
@@ -66,32 +64,37 @@ func (a *App) fileEditorView() {
 // unlike the app's other windows, it never closes this one, as a stray
 // Escape, which editing is full of, would lose the window.
 func (a *App) fileEditorKeys() {
-	c := ui.Current()
 	fe := &a.fe
-	t := fe.current()
 	cmd := ui.Ctrl
 	if macOS {
 		cmd = ui.Super
 	}
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if c.Shortcut(cmd, ui.KeyS) && t != nil {
-		a.saveTab(t, false)
-	}
+	ui.Shortcut(cmd, ui.KeyS, func() {
+		defer touch()
+		if t := fe.current(); t != nil {
+			a.saveTab(t, false)
+		}
+	})
 	closeTab := a.shortcut(scCloseTab)
-	if c.Shortcut(cmd, ui.KeyW) || !closeTab.none() && c.Shortcut(closeTab.Mods, closeTab.Key) {
-		if t != nil {
+	closeCurrent := func() {
+		defer touch()
+		if t := fe.current(); t != nil {
 			a.requestCloseTab(t)
 		} else {
 			a.requestCloseFileEditor()
 		}
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	ui.Shortcut(cmd, ui.KeyW, closeCurrent)
+	if !closeTab.none() && closeTab != (keyCombo{cmd, ui.KeyW}) {
+		ui.Shortcut(closeTab.Mods, closeTab.Key, closeCurrent)
+	}
 	if n := len(fe.tabs); n > 0 {
-		// TODO(mygo 1.0): this handler changes fe.sel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Shortcut(ui.Ctrl, ui.KeyTab, func() {
+			defer touch()
 			fe.sel = (fe.sel + 1) % n
 		})
 		ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab, func() {
+			defer touch()
 			fe.sel = (fe.sel - 1 + n) % n
 		})
 	}
@@ -102,42 +105,29 @@ func (a *App) fileEditorKeys() {
 func (a *App) editorTabStrip() {
 	fe := &a.fe
 	ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep fe.sel in a *ui.Signal and pass it
 		tabs := tabsBase(&fe.sel)
-		// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-		tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		tabs.List.Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
 			for i, t := range fe.tabs {
-				// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-				// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-				// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
-				tab := tabs.Tab().Row().Gap(6).AlignItems(style.Center).Padding(7, 6, 6, 12).
-					MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
+				tab := tabs.Tab().Style(
+					style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center),
+					style.Padding(7, 6, 6, 12), style.MinWidth(0), style.Shrink(1),
+					style.BorderWidth(0, 1, 0, 0), style.BorderColor(colors.line),
+				).Tooltip(t.title())
 				selected := i == fe.sel
 				if selected {
-					tab.Background(theme.Background).BorderWidth(2, 1, 0, 0).BorderColor(colors.line).
-						Padding(5, 6, 6, 12)
+					tab = tab.Style(style.Background(theme.Background), style.BorderWidth(2, 1, 0, 0), style.BorderColor(colors.line), style.Padding(5, 6, 6, 12))
 				}
-				hovered := tab.Hovered()
 				tab.Children(func() {
 					if selected {
 						ui.Box().Style(style.Position(style.Absolute), style.Top(-2), style.Left(0), style.Right(0), style.Height(2), style.Background(theme.Accent))
 					}
 					ui.Icon(icons.Get("file-text")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
-					name := ui.Text(t.name()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+					nameStyle := []style.Attr{style.SingleLine(true), style.Shrink(1), style.MinWidth(0)}
 					if !selected {
-						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-						name.TextColor(theme.TextMuted)
+						nameStyle = append(nameStyle, style.TextColor(theme.TextMuted))
 					}
-					a.tabCloseButton(t, hovered || selected)
+					ui.Text(t.name()).Style(nameStyle...)
+					a.tabCloseButton(t, selected)
 				})
 			}
 		})
@@ -148,20 +138,12 @@ func (a *App) editorTabStrip() {
 // place until the pointer is over it.
 func (a *App) tabCloseButton(t *editTab, show bool) {
 	label := locales.ScCloseTab()
-	b := ui.Box().Key("close").Style(style.Width(18), style.Height(18), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true)).Role(ui.RoleButton).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	over := b.Hovered()
-	if over {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(theme.Text.Alpha(0.08))
-	}
+	b := ui.Box().Key("close").Style(style.Width(18), style.Height(18), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Hover(style.Background(theme.Text.Alpha(0.08)))).Role(ui.RoleButton).Label(label)
 	b.Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
-		case t.modified() && !over:
-			// TODO(mygo 1.0): .Background(theme.Text.Alpha(0.6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		case t.modified():
 			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(theme.Text.Alpha(0.6)))
-		case show || over:
+		case show:
 			ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
 		}
 	})
@@ -178,15 +160,16 @@ func (a *App) editorToolbar(t *editTab) {
 	button := func(icon, label string, enabled bool, act func()) {
 		b := widgets.IconButton(icon, label)
 		if !enabled {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 			b.Style(ui.LiveOpacity(0.35))
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if b.Clicked() && enabled {
-			act()
-			// The keyboard back to the text, but for the bars these open.
-			a.fe.refocus = icon != "search" && icon != "replace" && icon != "hash"
-		}
+		b.OnClick(func() {
+			defer touch()
+			if enabled {
+				act()
+				// The keyboard back to the text, but for the bars these open.
+				a.fe.refocus = icon != "search" && icon != "replace" && icon != "hash"
+			}
+		})
 	}
 	run := func(cmd editor.Command) func() { return func() { t.code.Run(cmd) } }
 	ui.Row().Style(style.Gap(2), style.Padding(3, 8), style.Align(style.Center), style.BorderColor(colors.line), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
@@ -204,8 +187,7 @@ func (a *App) editorToolbar(t *editTab) {
 		sep()
 		wrap := widgets.IconButton("wrap-text", locales.EditorSoftWrap())
 		if a.fe.wrap {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			wrap.Background(theme.Accent.Alpha(0.14))
+			wrap = wrap.Style(style.Background(theme.Accent.Alpha(0.14)))
 		}
 		// TODO(mygo 1.0): this handler changes a.fe.wrap, a.fe.refocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		wrap.OnClick(func() {
@@ -349,10 +331,12 @@ func (a *App) openWithAppButton(t *editTab, primary bool) {
 	}
 	ok := !t.opening && a.sftpFor(t) != nil
 	b.Disabled(!ok)
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if b.Clicked() && ok {
-		a.openWithSystem(t)
-	}
+	b.OnClick(func() {
+		defer touch()
+		if ok {
+			a.openWithSystem(t)
+		}
+	})
 }
 
 // fileErrText says why a file could not be read or saved.
@@ -379,21 +363,21 @@ func (a *App) editorStatusBar(t *editTab) {
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case t.saving:
-				small(locales.EditorSaving()).TextColor(theme.TextMuted)
+				small(locales.EditorSaving()).Style(style.TextColor(theme.TextMuted))
 			case t.saveErr != nil:
 				ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(12), style.TextColor(theme.Danger))
-				small(locales.EditorSaveFailed(fileErrText(t.saveErr, t.host))).TextColor(theme.Danger).Selectable()
+				small(locales.EditorSaveFailed(fileErrText(t.saveErr, t.host))).Style(style.TextColor(theme.Danger)).Selectable()
 			case t.state == tabReady && a.sftpFor(t) == nil:
-				small(locales.EditorNotConnected()).TextColor(theme.Danger)
+				small(locales.EditorNotConnected()).Style(style.TextColor(theme.Danger))
 			case !t.savedAt.IsZero() && !t.modified():
-				small(locales.EditorSaved()).TextColor(theme.Success)
+				small(locales.EditorSaved()).Style(style.TextColor(theme.Success))
 			}
 		})
 		if t.state != tabReady {
 			return
 		}
 		item := func(s, label string) ui.Element {
-			return small(s).TextColor(theme.TextMuted).Padding(1, 6).Tooltip(label)
+			return small(s).Style(style.TextColor(theme.TextMuted), style.Padding(1, 6)).Tooltip(label)
 		}
 		lang := locales.EditorPlainText()
 		if l := t.code.Buffer.Language(); l != nil {
@@ -403,14 +387,13 @@ func (a *App) editorStatusBar(t *editTab) {
 		pos := t.code.CursorPos()
 		line := t.code.Buffer.Line(pos.Line)
 		col := utf8.RuneCountInString(line[:min(pos.Col, len(line))]) + 1
-		if item(locales.EditorLineCol(pos.Line+1, col), locales.EditorGoToLine()).Role(ui.RoleButton).Clicked() {
+		gotoItem := item(locales.EditorLineCol(pos.Line+1, col), locales.EditorGoToLine()).Role(ui.RoleButton)
+		gotoItem.OnClick(func() {
+			defer touch()
 			t.code.Run(editor.GoToLine)
-		}
+		})
 		menu := func(s, label string, build func(m *ui.Menu)) {
-			b := item(s, label).Role(ui.RoleButton).Radius(4)
-			if b.Hovered() {
-				b.Background(theme.Text.Alpha(0.07))
-			}
+			b := item(s, label).Role(ui.RoleButton).Style(style.Radius(4), style.Hover(style.Background(theme.Text.Alpha(0.07))))
 			b.Menu(build)
 		}
 		enc := string(t.enc)

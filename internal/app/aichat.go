@@ -80,7 +80,6 @@ func (a *App) aiTurns(s *Session) {
 	}
 	st.list.FollowEnd = true
 	st.list.Key = func(i int) any { return i }
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 	listView(&st.list, len(st.turns), func(i int) { a.aiTurnRow(s, i) }).Style(style.Grow(1), style.MinHeight(0))
 }
 
@@ -136,11 +135,12 @@ func (a *App) aiTurnRow(s *Session, i int) {
 
 				a.aiInsert(s, t.answer)
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if i == len(st.turns)-1 && !st.busy && t.answer != "" &&
-				ui.Button(locales.AiRegenerate()).Style(style.FontSize(10)).Clicked() {
-				a.aiRegenerate(s)
+			if i == len(st.turns)-1 && !st.busy && t.answer != "" {
+				ui.Button(locales.AiRegenerate()).Style(style.FontSize(10)).OnClick(func() {
+					defer touch()
+
+					a.aiRegenerate(s)
+				})
 			}
 		})
 	})
@@ -177,24 +177,25 @@ func (a *App) aiComposer(s *Session) {
 		if st.err != "" {
 			ui.Text(st.err).Style(style.FontSize(11), style.TextColor(theme.Danger))
 		}
-		var in ui.Element
+		var in *ui.TextAreaElement
 		ui.Row().Style(style.Gap(8), style.Align(style.End)).Children(func() {
-			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep st.input in a *ui.Signal and pass it
-			in = textArea(&st.input).Lines(2, 5).
-				Placeholder(locales.AiAskPlaceholder()).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12)).
+			in = textArea(&st.input).Lines(2, 5)
+			in.Placeholder(locales.AiAskPlaceholder()).Style(style.Grow(1), style.MinWidth(0), style.FontSize(12)).
 				Label(locales.AiAskPlaceholder())
 			ui.Column().Style(style.Gap(6), style.NoShrink(true)).Children(func() {
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if st.busy {
 					ui.Button(locales.AiStop()).Style(style.FontSize(11)).OnClick(func() {
 						defer touch()
 
 						a.aiStop(s)
 					})
-				} else if ui.PrimaryButton(locales.AiSend()).Style(style.FontSize(11)).
-					Disabled(strings.TrimSpace(st.input) == "").Clicked() {
-					a.aiSend(s)
+				} else {
+					ui.PrimaryButton(locales.AiSend()).Style(style.FontSize(11)).
+						Disabled(strings.TrimSpace(st.input) == "").OnClick(func() {
+						defer touch()
+
+						a.aiSend(s)
+					})
 				}
 				ui.Button(locales.AiNewChat()).Style(style.FontSize(10)).
 					Disabled(!st.busy && len(st.turns) == 0).OnClick(func() {

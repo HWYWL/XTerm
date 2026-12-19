@@ -163,7 +163,7 @@ func newDBQuery(name, text string) *dbQuery {
 		row:  -1,
 		code: &editor.State{
 			Buffer:    buf,
-			Font:      codeFont,
+			Font:      editor.Font{Family: config.DefaultTermFontFamily, Size: 13},
 			Label:     name,
 			NoFolding: true,
 			Bindings:  []editor.Binding{{Mods: ui.Cmd, Key: ui.KeyEnter, Command: editor.NoCommand}},
@@ -435,8 +435,7 @@ func (a *App) saveDBQueriesAtRest(s *Session) {
 	if sig != st.queriesSeen {
 		st.queriesSeen = sig
 		st.queriesAt = c.Now()
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(time.Second)
+		c.After(time.Second, func() { touch() })
 		return
 	}
 	if c.Now().Sub(st.queriesAt) < time.Second {

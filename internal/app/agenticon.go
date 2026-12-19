@@ -132,13 +132,11 @@ func (a *App) agentIconsOption() {
 	ui.Column().Style(style.Gap(8), style.Padding(16, 0, 0, 0)).Children(func() {
 		ui.Text(locales.TerminalSessionTabs()).Style(style.FontWeight(style.Bold))
 		on := !a.settings.NoAgentIcons
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&on, locales.OptionAgentIcons()).Changed() {
+		checkbox(&on, locales.OptionAgentIcons()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.NoAgentIcons = !on })
 			a.applyAgentIcons()
-		}
+		})
 		widgets.Muted(locales.OptionAgentIconsNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 }

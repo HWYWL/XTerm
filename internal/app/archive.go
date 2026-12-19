@@ -65,9 +65,11 @@ func (a *App) downloadMenuItems(m *ui.Menu, s *Session, names []string) {
 		a.pickAndDownload(s, names)
 	})
 	// Not for a single file, where it gains nothing.
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if f.archivable(names) && m.Item(locales.DownloadAsArchive()).Chosen() {
-		a.downloadFrom(s, f.cwd, names, "", true)
+	if f.archivable(names) {
+		m.Item(locales.DownloadAsArchive()).OnClick(func() {
+			defer touch()
+			a.downloadFrom(s, f.cwd, names, "", true)
+		})
 	}
 }
 

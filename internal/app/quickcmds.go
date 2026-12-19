@@ -48,6 +48,12 @@ type quickState struct {
 	naming *groupNaming
 	ed     *quickEditor // the editor window's fields, while it is open
 	box    cmdEditor    // the command editor beside the buttons (cmdeditor.go)
+
+	// overGroup and overCmd are the group or command a drag is over,
+	// and dragCmd the command being dragged.
+	overGroup string
+	overCmd   string
+	dragCmd   string
 }
 
 // groupNaming is the group whose name is being typed in place, in the
@@ -107,7 +113,6 @@ func (a *App) quickSession() (*Session, bool) {
 // In the session's row the terminal then has the keyboard, to press
 // Enter there or type on.
 func (a *App) sendQuick(s *Session, cmd *config.QuickCommand) {
-	c := ui.Current()
 	lines := config.QuickCommandLines(cmd.Text)
 	send := func(t *Session) {
 		for i, line := range lines {
@@ -119,8 +124,7 @@ func (a *App) sendQuick(s *Session, cmd *config.QuickCommand) {
 			s.bar.popup, s.bar.toTerm = popupNone, true
 		}
 	})
-	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-	c.Invalidate()
+	touch()
 }
 
 // barLine is the line "Put in the command bar" puts there: the command's
@@ -137,15 +141,13 @@ func (a *App) barLine(s *Session, cmd *config.QuickCommand) (string, bool) {
 // at its end and the keyboard in the bar; from a panel row, the
 // session's row shows again.
 func (a *App) putInBar(s *Session, line string) {
-	c := ui.Current()
 	if p := a.current(); p.isPanelTab() {
 		a.backToTerminal(p)
 	}
 	b := &s.bar
 	b.popup = popupNone
 	b.text, b.newCaret, b.caretSet, b.focus = line, utf8.RuneCountInString(line), true, true
-	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-	c.Invalidate()
+	touch()
 }
 
 // quickPanel is the Commands tab.
@@ -194,13 +196,15 @@ func (a *App) quickBanner() {
 		ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.NoShrink(true))
 		ui.Text(msg).Style(style.Grow(1), style.MinWidth(0))
 		// The file not saved over stays said, as long as it is so.
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if !(q.saveErr == nil && q.noSave) && widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20)).Clicked() {
-			if q.saveErr != nil {
-				q.saveErr = nil
-			} else {
-				q.loadErr = nil
-			}
+		if !(q.saveErr == nil && q.noSave) {
+			widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20)).OnClick(func() {
+				defer touch()
+				if q.saveErr != nil {
+					q.saveErr = nil
+				} else {
+					q.loadErr = nil
+				}
+			})
 		}
 	})
 }
@@ -250,30 +254,39 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup) {
 		}
 	}
 	on := q.group == id
-	row := ui.Row().Key("group-"+id).Style(style.Gap(6), style.Padding(5, 8), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderWidth(1), style.BorderColor(style.Transparent)).Label(name)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	rowAttrs := []style.Attr{style.Gap(6), style.Padding(5, 8), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer), style.BorderWidth(1), style.BorderColor(style.Transparent)}
 	if on {
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.Selection).TextColor(theme.Accent)
-	} else if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.SurfaceHover)
+		rowAttrs = append(rowAttrs, style.Background(theme.Selection), style.TextColor(theme.Accent))
+	} else {
+		rowAttrs = append(rowAttrs, style.Hover(style.Background(theme.SurfaceHover)))
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	if g != nil && q.overGroup == g.ID {
+		rowAttrs = append(rowAttrs, style.BorderWidth(1), style.BorderColor(theme.Accent))
+	}
+	row := ui.Row().Key("group-" + id).Style(rowAttrs...).Label(name)
 	if g != nil {
-		// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-		if _, over := ui.DragOver[quickDrag](row); over {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			row.Border(1, theme.Accent)
-		}
-		// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-		if d, ok := ui.Drop[quickDrag](row); ok {
+		row.OnDragOver(func(_ quickDrag, over bool) {
+			if over {
+				if q.overGroup != g.ID {
+					q.overGroup = g.ID
+					touch()
+				}
+				return
+			}
+			if q.overGroup == g.ID {
+				q.overGroup = ""
+				touch()
+			}
+		})
+		row.OnDrop(func(d quickDrag, _ ui.Point) {
+			defer touch()
+
+			q.overGroup = ""
 			if cmd := store.Command(d.id); cmd != nil && cmd.Group != g.ID {
 				cmd.Group = g.ID
 				a.saveQuick()
 			}
-		}
+		})
 		row.ContextMenu(func(m *ui.Menu) {
 			// TODO(mygo 1.0): this handler changes q.naming, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item(locales.Rename()).OnClick(func() {
@@ -290,14 +303,13 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup) {
 		})
 	}
 	row.Children(func() {
-		t := ui.Text(name).Style(style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
+		textAttrs := []style.Attr{style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0)}
 		if on {
-			// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-			t.Bold()
+			textAttrs = append(textAttrs, style.FontWeight(style.Bold))
 		}
+		ui.Text(name).Style(textAttrs...)
 		ui.Text(strconv.Itoa(count)).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.NoShrink(true))
 	})
-	// TODO(mygo 1.0): this handler changes q.group, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	row.OnClick(func() {
 		defer touch()
 
@@ -310,25 +322,34 @@ func (a *App) quickGroupRow(store *config.QuickCommands, g *config.QuickGroup) {
 // Escape gives it up. An empty name keeps none.
 func (a *App) groupNameField() {
 	n := a.quickUI.naming
-	// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep n.text in a *ui.Signal and pass it
-	in := textInput(&n.text).Key("group-name").Style(style.Width(style.Fill), style.MinWidth(0)).Label(locales.QuickGroupName())
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-	// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
-	// TODO(mygo 1.0): FocusLeft() is gone: run the code in .OnFocusLeave(func() { … })
-	switch {
-	case n.fresh:
-		n.fresh = false
-		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-		in.Focus().SetTextSelection(0, utf8.RuneCountInString(n.text))
-	case in.Submitted():
+	if n == nil {
+		return
+	}
+	field := textInput(&n.text)
+	field.Key("group-name")
+	field.Style(style.Width(style.Fill), style.MinWidth(0))
+	field.Label(locales.QuickGroupName())
+	field.OnSubmit(func() {
+		defer touch()
 		a.endGroupNaming(true)
-	case in.Shortcut(0, ui.KeyEscape):
+	})
+	in := field.Element
+	in.OnShortcut(0, ui.KeyEscape, func() {
+		defer touch()
 		a.endGroupNaming(false)
-	case in.PressedOutside():
+	})
+	in.OnPressOutside(func() {
+		defer touch()
 		a.endGroupNaming(true)
-	case in.FocusLeft() && !in.FocusWithin():
+	})
+	in.OnFocusLeave(func() {
+		defer touch()
 		a.endGroupNaming(true)
+	})
+	if n.fresh {
+		n.fresh = false
+		field.AutoFocus()
+		field.SetTextSelection(0, utf8.RuneCountInString(n.text))
 	}
 }
 
@@ -337,6 +358,9 @@ func (a *App) groupNameField() {
 func (a *App) endGroupNaming(keep bool) {
 	q := &a.quickUI
 	n := q.naming
+	if n == nil {
+		return
+	}
 	q.naming = nil
 	name := oneLine(n.text)
 	if !keep || name == "" {
@@ -465,14 +489,12 @@ func (a *App) shownQuick(store *config.QuickCommands) []*config.QuickCommand {
 // command dropped on another takes its place; dropped after the last, it
 // goes to the end.
 func (a *App) quickButtons(store *config.QuickCommands, s *Session, live bool) {
+	q := &a.quickUI
 	cmds := a.shownQuick(store)
-	// What the buttons ask that changes the list is done after it is
-	// built: the loop goes on over the list as it was.
-	var act func()
 	area := scrollView().Key("quick-buttons").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		ui.Row().Style(style.Wrap(true), style.Gap(6), style.Padding(2, 8, 8, 8)).Children(func() {
 			for _, cmd := range cmds {
-				a.quickButton(store, s, live, cmd, &act)
+				a.quickButton(store, s, live, cmd)
 			}
 		})
 		if len(cmds) == 0 {
@@ -486,43 +508,56 @@ func (a *App) quickButtons(store *config.QuickCommands, s *Session, live bool) {
 			widgets.Muted(msg).Style(style.Padding(4, 10))
 		}
 	})
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if d, ok := ui.Drop[quickDrag](area); ok {
-		act = func() {
-			if store.MoveCommand(d.id, "") {
-				a.saveQuick()
-			}
+	area.OnDrop(func(d quickDrag, _ ui.Point) {
+		defer touch()
+
+		q.overCmd = ""
+		if store.MoveCommand(d.id, "") {
+			a.saveQuick()
 		}
-	}
-	if act != nil {
-		act()
-	}
+	})
 }
 
 // quickButton is cmd's button: its name and, in gray, its one line, or
 // how many lines it has. A click sends it; it drags, and takes a command
 // dropped on it; its context menu has the rest.
-func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, cmd *config.QuickCommand, act *func()) {
+func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, cmd *config.QuickCommand) {
+	q := &a.quickUI
 	lines := config.QuickCommandLines(cmd.Text)
 	title := cmd.Title()
-	btn := ui.Button("").Key(cmd.ID).Label(title).Tooltip(cmd.Text).AccessDisabled(!live).
-		Style(style.MaxWidth(420), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(theme.Border)).Drag(quickDrag{cmd.ID})
-	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
+	attrs := []style.Attr{style.MaxWidth(420), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(theme.Border)}
 	switch {
-	case btn.Dragging():
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		btn.Style(ui.LiveOpacity(0.4))
+	case q.dragCmd == cmd.ID:
+		attrs = append(attrs, style.Opacity(0.4))
 	case !live:
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		btn.Style(ui.LiveOpacity(0.5))
+		attrs = append(attrs, style.Opacity(0.5))
 	}
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if _, over := ui.DragOver[quickDrag](btn); over {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		btn.Border(1, theme.Accent)
+	if q.overCmd == cmd.ID {
+		attrs = append(attrs, style.BorderWidth(1), style.BorderColor(theme.Accent))
 	}
+	btn := ui.Button("").Key(cmd.ID).Label(title).Tooltip(cmd.Text).AccessDisabled(!live).
+		Style(attrs...).Drag(quickDrag{cmd.ID})
+	btn.OnDragging(func(dragging bool) {
+		defer touch()
+		if dragging {
+			q.dragCmd = cmd.ID
+		} else if q.dragCmd == cmd.ID {
+			q.dragCmd = ""
+		}
+	})
+	btn.OnDragOver(func(_ quickDrag, over bool) {
+		if over {
+			if q.overCmd != cmd.ID {
+				q.overCmd = cmd.ID
+				touch()
+			}
+			return
+		}
+		if q.overCmd == cmd.ID {
+			q.overCmd = ""
+			touch()
+		}
+	})
 	btn.Children(func() {
 		ui.Text(title).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -534,17 +569,16 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, cm
 		}
 	})
 	btn.ContextMenu(func(m *ui.Menu) {
-		// TODO(mygo 1.0): this handler changes *act, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.QuickSend()).Disabled(!live).OnClick(func() {
 			defer touch()
 
-			*act = func() { a.sendQuick(s, cmd) }
+			a.sendQuick(s, cmd)
 		})
 		line, ok := a.barLine(s, cmd)
 		m.Item(locales.QuickPutInBar()).Disabled(!ok).OnClick(func() {
 			defer touch()
 
-			*act = func() { a.putInBar(s, line) }
+			a.putInBar(s, line)
 		})
 		m.Separator()
 		m.Item(locales.QuickEdit()).OnClick(func() {
@@ -555,22 +589,18 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, cm
 		m.Item(locales.QuickDuplicate()).OnClick(func() {
 			defer touch()
 
-			*act = func() {
-				dup := *cmd
-				if n := strings.TrimSpace(cmd.Name); n != "" {
-					dup.Name = locales.QuickCopyName(n)
-				}
-				store.AddCommand(&dup, cmd.ID)
-				a.saveQuick()
+			dup := *cmd
+			if n := strings.TrimSpace(cmd.Name); n != "" {
+				dup.Name = locales.QuickCopyName(n)
 			}
+			store.AddCommand(&dup, cmd.ID)
+			a.saveQuick()
 		})
 		m.Submenu(locales.QuickMoveTo(), func(m *ui.Menu) {
 			to := func(group string) {
-				*act = func() {
-					if cmd.Group != group {
-						cmd.Group = group
-						a.saveQuick()
-					}
+				if cmd.Group != group {
+					cmd.Group = group
+					a.saveQuick()
 				}
 			}
 			m.Item(locales.QuickNoGroup()).ID("no-group").Radio(store.Group(cmd.Group) == nil).OnClick(func() {
@@ -593,17 +623,18 @@ func (a *App) quickButton(store *config.QuickCommands, s *Session, live bool, cm
 			a.askDeleteQuick(cmd)
 		})
 	})
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if d, ok := ui.Drop[quickDrag](btn); ok {
-		*act = func() {
-			if store.MoveCommand(d.id, cmd.ID) {
-				a.saveQuick()
-			}
+	btn.OnDrop(func(d quickDrag, _ ui.Point) {
+		defer touch()
+
+		q.overCmd = ""
+		if store.MoveCommand(d.id, cmd.ID) {
+			a.saveQuick()
 		}
-	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if btn.Clicked() && live {
-		*act = func() { a.sendQuick(s, cmd) }
-	}
+	})
+	btn.OnClick(func() {
+		defer touch()
+		if live {
+			a.sendQuick(s, cmd)
+		}
+	})
 }

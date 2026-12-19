@@ -146,15 +146,13 @@ func drawFileIcon(ic *fileicons.Icon, dir bool) {
 		case ic == nil:
 			ui.Icon(icons.Get("file")).Style(s.FontSize(14), s.TextColor(theme.TextMuted))
 		case ic.Image != nil:
-			ui.Image(ic.Image).Style(s.Width(16), s.Height(16))
+			ui.Image(func() ui.ImageSource { return ic.Image }).Style(s.Width(16), s.Height(16))
 		default:
-			// TODO(mygo 1.0): .Font(ic.Font) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Font(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .FontSize(13 * ic.Scale) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontSize(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			t := ui.Text(string(ic.Glyph)).Style(s.Font(ic.Font), s.FontSize(13*ic.Scale), s.SingleLine(true), s.LineHeight(1))
+			attrs := []s.Attr{s.Font(ic.Font), s.FontSize(13 * ic.Scale), s.SingleLine(true), s.LineHeight(1)}
 			if ic.HasColor {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				t.TextColor(ic.Color)
+				attrs = append(attrs, s.TextColor(ic.Color))
 			}
+			ui.Text(string(ic.Glyph)).Style(attrs...)
 		}
 	})
 }

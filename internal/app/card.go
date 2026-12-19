@@ -42,11 +42,9 @@ func cardInset(gap float32, bg s.Color, fn func()) ui.Element {
 		pane := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Radius(cardRadius), s.BorderWidth(1), s.BorderColor(colors.frame), s.Overflow(s.Clip))
 		if bg.A == 0 {
 			top, bottom := glassTone()
-			// TODO(mygo 1.0): .Gradient is an attribute now: put ui.GradientFill(…) in the element's Style, given a signal or a function of the state
-			pane = pane.Gradient(top, bottom, 180)
+			pane = pane.Style(ui.GradientFill(ui.LinearGradient{From: top, To: bottom, Angle: 180}))
 		} else {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			pane = pane.Background(bg)
+			pane = pane.Style(s.Background(bg))
 		}
 		pane.Children(fn)
 	})

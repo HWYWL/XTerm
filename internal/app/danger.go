@@ -263,17 +263,15 @@ func (a *App) dangerView() {
 			})
 		})
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.danger.draft in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			submitted := textInput(&a.danger.draft).Placeholder(locales.DangerPattern()).
-				Style(s.Font("monospace"), s.Grow(1), s.MinWidth(0)).Label(locales.DangerPattern()).Submitted()
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Button(locales.DangerAdd()).Disabled(strings.TrimSpace(a.danger.draft) == "").Clicked() || submitted {
+			textInput(&a.danger.draft).Placeholder(locales.DangerPattern()).OnSubmit(func() {
+				defer touch()
 				a.addDangerRule()
-			}
+			}).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(0)).Label(locales.DangerPattern())
+			ui.Button(locales.DangerAdd()).Disabled(strings.TrimSpace(a.danger.draft) == "").OnClick(func() {
+				defer touch()
+				a.addDangerRule()
+			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.danger.err != "" {
 			ui.Text(a.danger.err).Style(s.FontSize(11), s.TextColor(theme.Danger))
 		}
@@ -300,32 +298,29 @@ func (a *App) dangerView() {
 // the tag of its level and the switch that turns it off, over a rule that
 // deletes it.
 func (a *App) dangerRuleRow(i int, r config.DangerRule) {
-	row := ui.Column().Key(i).Style(s.Gap(6), s.Padding(8, 10, 8, 10), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border))
+	rowAttrs := []s.Attr{s.Gap(6), s.Padding(8, 10, 8, 10), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border)}
 	if r.Off {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		row.Border(1, theme.Border.Alpha(0.5))
+		rowAttrs = append(rowAttrs, s.BorderWidth(1), s.BorderColor(theme.Border.Alpha(0.5)))
 	}
+	row := ui.Column().Key(i).Style(rowAttrs...)
 	row.Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
-				name := ui.Text(dangerName(r)).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.MinWidth(0))
+				nameAttrs := []s.Attr{s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.MinWidth(0)}
 				if r.Off {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					name.TextColor(theme.TextMuted)
+					nameAttrs = append(nameAttrs, s.TextColor(theme.TextMuted))
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				ui.Text(dangerName(r)).Style(nameAttrs...)
 				if note := dangerNote(r); note != "" {
 					ui.Text(note).Style(s.FontSize(10), s.TextColor(theme.TextMuted), s.SingleLine(true), s.MinWidth(0), s.Ellipsis("…")).Tooltip(note)
 				}
 			})
 			a.dangerLevelPill(i, r)
 			on := !r.Off
-			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: switchToggle(on, "Label")
-			switchToggle(&on).Label(dangerName(r)).Style(s.NoShrink(true))
-			if on != !r.Off {
+			switchToggle(&on).Style(s.NoShrink(true)).OnChange(func() {
+				defer touch()
 				a.setDangerOff(i, !on)
-			}
+			}).Label(dangerName(r))
 			widgets.IconButton("trash-2", locales.Delete()).OnClick(func() {
 				defer touch()
 
@@ -348,14 +343,7 @@ func (a *App) dangerLevelPill(i int, r config.DangerRule) {
 	if !dangerHigh(r) {
 		label, color = locales.DangerHint(), assetOrange
 	}
-	// TODO(mygo 1.0): .Border(color.Alpha(0.45)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(color.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	pill := ui.Box().Key("level").Role(ui.RoleButton).Label(label).Style(s.NoShrink(true), s.Height(20), s.Padding(0, 8, 0, 8), s.Radius(10), s.BorderWidth(1), s.BorderColor(color.Alpha(0.45)), s.Background(color.Alpha(0.12)))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if pill.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		pill.Background(color.Alpha(0.2))
-	}
+	pill := ui.Box().Key("level").Role(ui.RoleButton).Label(label).Style(s.NoShrink(true), s.Height(20), s.Padding(0, 8, 0, 8), s.Radius(10), s.BorderWidth(1), s.BorderColor(color.Alpha(0.45)), s.Background(color.Alpha(0.12)), s.Hover(s.Background(color.Alpha(0.2))))
 	pill.Children(func() {
 		ui.Text(label).Style(s.FontSize(10), s.TextColor(color), s.SingleLine(true))
 	})

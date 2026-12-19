@@ -56,31 +56,30 @@ func (a *App) backgroundPage() {
 		ui.Field(locales.BackgroundFit(), func() {
 			chosen := a.settings.TermBackgroundFit
 			ui.RadioGroup(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, f := range backgroundFits {
-					// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-					radio(&chosen, f.fit, f.name())
+					f := f
+					r := radio(&chosen, f.fit, f.name())
+					r.OnChange(func() {
+						defer touch()
+						a.changeTerminalSettings(func() { a.settings.TermBackgroundFit = chosen })
+					})
 				}
 			}).Style(style.Direction(style.Horizontal), style.Gap(16)).Label(locales.BackgroundFit()).Disabled(a.settings.TermBackground == "")
-			if chosen != a.settings.TermBackgroundFit {
-				a.changeTerminalSettings(func() { a.settings.TermBackgroundFit = chosen })
-			}
 		})
 		ui.Field(locales.BackgroundOpacity(), func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 				pct := float64(a.backgroundOpacity() * 100)
-				// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep pct in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if slider(&pct, 5, 100).Style(style.Width(220)).Label(locales.BackgroundOpacity()).Disabled(a.settings.TermBackground == "").Changed() {
+				sl := slider(&pct, 5, 100).Style(style.Width(220)).Label(locales.BackgroundOpacity()).Disabled(a.settings.TermBackground == "")
+				sl.OnChange(func() {
+					defer touch()
 					v := float32(math.Round(pct))
 					a.changeTerminalSettings(func() { a.settings.TermBackgroundOpacity = orZero(v, config.DefaultBackgroundOpacity) })
-				}
-				pctText := ui.Textf("%.0f%%", a.backgroundOpacity()*100).Style(style.Width(40))
+				})
+				pctStyle := []style.Attr{style.Width(40)}
 				if a.settings.TermBackground == "" {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					pctText.TextColor(theme.TextMuted)
+					pctStyle = append(pctStyle, style.TextColor(theme.TextMuted))
 				}
+				ui.Textf("%.0f%%", a.backgroundOpacity()*100).Style(pctStyle...)
 			})
 		}).Description(locales.BackgroundOpacityHint())
 	})

@@ -173,7 +173,7 @@ func titleBarImage(width int, title string) image.Image {
 			})
 			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(titleBar-1), style.Width(float32(width)), style.Height(1), style.Background(style.Hex("#d6d6d6")))
 		})
-	}, width, titleBar)
+	}, float32(width), float32(titleBar))
 	tt.SetScale(scale)
 	tt.Frame()
 	return tt.Image()

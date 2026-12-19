@@ -160,8 +160,6 @@ func listLabel(s *Session) string {
 // whether the user closed it.
 func (a *App) panelRow(p *Session, active bool) (closed bool) {
 	row := ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8+panelIndent), style.Radius(5), style.Align(style.Center)).Tooltip(panelLabel(p))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := row.Hovered()
 	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(locales.BackToTerminal()).OnClick(func() {
 			defer touch()
@@ -182,16 +180,12 @@ func (a *App) panelRow(p *Session, active bool) (closed bool) {
 			icon = panelTabIcons[p.panelTab]
 		}
 		ui.Icon(icons.Get(icon)).Style(style.FontSize(14), style.NoShrink(true))
-		name := ui.Text(panelTabName(p)).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		nameStyle := []style.Attr{style.SingleLine(true), style.Grow(1), style.MinWidth(0)}
 		if active {
-			// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-			name.Bold()
+			nameStyle = append(nameStyle, style.FontWeight(style.Bold))
 		}
-		closeBtn := widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20))
-		if !hovered && !active {
-			// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
-			closeBtn.Invisible()
-		}
+		ui.Text(panelTabName(p)).Style(nameStyle...)
+		closeBtn := widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20), style.Invisible(!active))
 		closeBtn.OnClick(func() {
 			defer touch()
 

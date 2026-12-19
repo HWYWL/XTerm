@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"finallyshell/internal/geo"
+	"finallyshell/internal/icons"
 	"finallyshell/internal/monitor"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
@@ -291,10 +292,8 @@ func (a *App) networkPanel() {
 			a.netList(s)
 			return
 		}
-		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.network.listPct in a *ui.Signal and pass it
-		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
 		split := splitPanes(&a.network.listPct, true, true, func() { a.netList(s) }, func() { a.netTabs(s) }).
-			SplitReset(defaultNetListPct).Style(style.Grow(1))
+			Reset(defaultNetListPct).Style(style.Grow(1))
 		a.splitMoved(split, &a.network.listPct, netListLimits)
 	})
 }
@@ -328,9 +327,14 @@ func (a *App) netToolbar(s *Session) {
 			}
 		}
 		ui.Spacer()
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if execAllowed(s.Host) && widgets.IconButton("route", locales.TraceRouteTo()).Clicked() && canTrace(s) {
-			a.openTraceDialog(s, "")
+		if execAllowed(s.Host) {
+			widgets.IconButton("route", locales.TraceRouteTo()).OnClick(func() {
+				defer touch()
+
+				if canTrace(s) {
+					a.openTraceDialog(s, "")
+				}
+			})
 		}
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 			defer touch()
@@ -402,9 +406,9 @@ func (a *App) netList(s *Session) {
 	if ns.row >= 0 && ns.row < len(view) {
 		ns.key = view[ns.row].Key()
 	}
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if t.Submitted() && ns.row >= 0 && ns.row < len(view) {
+	if ns.table.Submitted() && ns.row >= 0 && ns.row < len(view) {
 		a.openNetTab(s, view[ns.row])
+		ui.Current().After(0, func() { touch() })
 	}
 }
 
@@ -447,13 +451,19 @@ func (a *App) netMenu(m *ui.Menu, s *Session, g monitor.NetGroup) {
 		a.openNetTab(s, g)
 	})
 	m.Separator()
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if g.PID != 0 && m.Item(locales.ProcCopyPID()).Chosen() {
-		c.WriteClipboard(strconv.Itoa(g.PID))
+	if g.PID != 0 {
+		m.Item(locales.ProcCopyPID()).OnClick(func() {
+			defer touch()
+
+			c.WriteClipboard(strconv.Itoa(g.PID))
+		})
 	}
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if g.Listen && m.Item(locales.NetCopyAddress()).Chosen() {
-		c.WriteClipboard(g.Local.String())
+	if g.Listen {
+		m.Item(locales.NetCopyAddress()).OnClick(func() {
+			defer touch()
+
+			c.WriteClipboard(g.Local.String())
+		})
 	}
 	m.Separator()
 	m.Item(locales.Refresh()).OnClick(func() {
@@ -495,45 +505,44 @@ func (a *App) closeNetTab(s *Session, i int) {
 func (a *App) netTabs(s *Session) {
 	ns := &s.net
 	ns.tab = min(max(ns.tab, 0), len(ns.tabs)-1)
-	closed := -1
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep ns.tab in a *ui.Signal and pass it
 			tabs := tabsBase(&ns.tab)
-			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			tabs.List.Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
 				for i, t := range ns.tabs {
-					// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-					// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
-					tab := tabs.Tab().Row().Gap(6).AlignItems(style.Center).Padding(5, 6, 4, 10).
-						MinWidth(0).Shrink(1).Tooltip(t.label()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
 					selected := i == ns.tab
-					if selected {
-						tab.Background(theme.Background)
+					attrs := []style.Attr{
+						style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center),
+						style.Padding(5, 6, 4, 10), style.MinWidth(0), style.Shrink(1),
+						style.BorderWidth(0, 1, 0, 0), style.BorderColor(colors.line),
+						style.Hover(style.Background(theme.SurfaceHover)),
 					}
-					hovered := tab.Hovered()
+					if selected {
+						attrs = append(attrs, style.Background(theme.Background))
+					}
+					tab := tabs.Tab().Style(attrs...).Tooltip(t.label())
 					tab.Children(func() {
 						if selected {
 							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(theme.Accent))
 						}
-						name := ui.Text(t.label()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5))
+						textAttrs := []style.Attr{style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5)}
 						if !selected {
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							name.TextColor(theme.TextMuted)
+							textAttrs = append(textAttrs, style.TextColor(theme.TextMuted))
 						}
-						if procTabClose(hovered || selected) {
-							closed = i
-						}
+						ui.Text(t.label()).Style(textAttrs...)
+						closeBtn := ui.Box().Key("close").Style(
+							style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center),
+							style.Radius(4), style.NoShrink(true),
+							style.Hover(style.Background(theme.Text.Alpha(0.08))),
+						).Role(ui.RoleButton).Label(locales.Close()).Tooltip(locales.Close())
+						closeBtn.Children(func() {
+							ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
+						})
+						closeBtn.OnClick(func() {
+							defer touch()
+
+							a.closeNetTab(s, i)
+						})
 					})
 				}
 			})
@@ -549,9 +558,6 @@ func (a *App) netTabs(s *Session) {
 			a.connView(s, t)
 		}
 	})
-	if closed >= 0 {
-		a.closeNetTab(s, closed)
-	}
 }
 
 // connColumns are the columns of a row's connections; the Location
@@ -704,13 +710,19 @@ func (a *App) connMenu(m *ui.Menu, s *Session, x monitor.Socket) {
 		c.WriteClipboard(x.Remote.String())
 	})
 	m.Separator()
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if m.Item(locales.TraceRoute()).Disabled(!canTrace(s)).Chosen() && canTrace(s) {
-		a.startTrace(s, ip.String())
-	}
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if a.settings.GeoOnline && a.locationsShown() && !geo.IsLAN(ip) && m.Item(locales.GeoLookUpOnline()).Chosen() {
-		a.lookUpOnline(ip)
+	m.Item(locales.TraceRoute()).Disabled(!canTrace(s)).OnClick(func() {
+		defer touch()
+
+		if canTrace(s) {
+			a.startTrace(s, ip.String())
+		}
+	})
+	if a.settings.GeoOnline && a.locationsShown() && !geo.IsLAN(ip) {
+		m.Item(locales.GeoLookUpOnline()).OnClick(func() {
+			defer touch()
+
+			a.lookUpOnline(ip)
+		})
 	}
 }
 

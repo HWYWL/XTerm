@@ -19,12 +19,13 @@ import (
 type redisSectionsDialog struct {
 	s       *Session
 	section string
+	open    bool
 }
 
 // openRedisSections opens the dialog on a section of the session's INFO,
 // one dialog at a time.
 func (a *App) openRedisSections(s *Session, section string) {
-	a.redisSectionsDlg = &redisSectionsDialog{s: s, section: section}
+	a.redisSectionsDlg = &redisSectionsDialog{s: s, section: section, open: true}
 }
 
 // redisSectionsDialogs draws the dialog while it is open, and closes it
@@ -34,11 +35,14 @@ func (a *App) redisSectionsDialogs() {
 	if d == nil {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() { a.redisSectionsView(d, &open) })
-	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
+	if !d.open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
+		if a.redisSectionsDlg == d {
+			a.redisSectionsDlg = nil
+		}
+		return
+	}
+	modal(&d.open, func() { a.redisSectionsView(d, &d.open) })
+	if !d.open {
 		if a.redisSectionsDlg == d {
 			a.redisSectionsDlg = nil
 		}
@@ -49,14 +53,11 @@ func (a *App) redisSectionsDialogs() {
 // accent color, and the table of its fields.
 func (a *App) redisSectionsView(d *redisSectionsDialog, open *bool) {
 	in := d.s.redisInfo
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(in.Sections) == 0 {
 		ui.Column().Style(style.Width(420), style.Gap(10)).Children(func() {
 			widgets.Muted(locales.ReadingServerInfo())
-			// TODO(mygo 1.0): this handler changes *open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Close()).OnClick(func() {
 				defer touch()
-
 				*open = false
 			})
 		})
@@ -92,7 +93,6 @@ func (a *App) redisSectionsView(d *redisSectionsDialog, open *bool) {
 						widgets.Muted(locales.RedisColMeaning()).Style(style.Grow(1), style.FontSize(11))
 						widgets.Muted(strconv.Itoa(len(sec.Fields))).Style(style.NoShrink(true), style.FontSize(11))
 					})
-					// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					for _, f := range sec.Fields {
 						meaning := redisInfoDoc(f.Key)
 						shown := meaning
@@ -120,31 +120,25 @@ func (a *App) redisSectionPills(d *redisSectionsDialog, in redis.Info) {
 	ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 		for _, sec := range in.Sections {
 			chosen := sec.Name == d.section
-			pill := ui.Row().Style(style.Height(24), style.Padding(0, 11), style.Radius(12), style.BorderWidth(1), style.BorderColor(theme.Border), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer))
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			switch {
-			case chosen:
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				pill.Background(theme.Accent)
-			case pill.Hovered():
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				pill.Background(theme.SurfaceHover)
+			pillAttrs := []style.Attr{style.Height(24), style.Padding(0, 11), style.Radius(12), style.BorderWidth(1), style.BorderColor(theme.Border), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)}
+			if chosen {
+				pillAttrs = append(pillAttrs, style.Background(theme.Accent))
+			} else {
+				pillAttrs = append(pillAttrs, style.Hover(style.Background(theme.SurfaceHover)))
 			}
+			pill := ui.Row().Style(pillAttrs...)
 			pill.Children(func() {
-				t := ui.Text(sec.Name).Style(style.FontSize(11.5), style.SingleLine(true))
+				textAttrs := []style.Attr{style.FontSize(11.5), style.SingleLine(true)}
 				if chosen {
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.AccentText).FontWeight(600)
+					textAttrs = append(textAttrs, style.TextColor(theme.AccentText), style.FontWeight(600))
 				} else {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.TextMuted)
+					textAttrs = append(textAttrs, style.TextColor(theme.TextMuted))
 				}
+				ui.Text(sec.Name).Style(textAttrs...)
 			})
-			// TODO(mygo 1.0): this handler changes d.section, a.redisSection, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			sec := sec
 			pill.OnClick(func() {
 				defer touch()
-
 				d.section, a.redisSection = sec.Name, sec.Name
 			})
 		}

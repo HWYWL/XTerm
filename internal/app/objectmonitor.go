@@ -54,10 +54,12 @@ func (a *App) objectStatusHeader(s *Session, m objectSnapshot) {
 
 			c.WriteClipboard(where)
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("refresh-cw", locales.Refresh()).Clicked() && s.ctx != nil {
-			a.probeObject(s, s.ctx, s.object)
-		}
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+			defer touch()
+			if s.ctx != nil {
+				a.probeObject(s, s.ctx, s.object)
+			}
+		})
 	})
 	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Margin(2, 0, 0, 0)).Children(func() {
 		dot := theme.TextMuted

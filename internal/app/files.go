@@ -161,20 +161,29 @@ func (a *App) filePanel() {
 				a.openDir(s, f.pathEdit)
 			}).Style(style.Grow(1))
 
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if widgets.IconButton("arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
-				a.openDir(s, path.Dir(f.cwd))
-			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if widgets.IconButton("refresh-cw", locales.Refresh()).Clicked() && f.cwd != "" {
-				a.openDir(s, f.cwd)
-			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if widgets.IconButton("house", locales.HomeFolder()).Clicked() && s.sftp != nil {
-				if home, err := s.sftp.Getwd(); err == nil {
-					a.openDir(s, home)
+			widgets.IconButton("arrow-up", locales.ParentFolder()).OnClick(func() {
+				defer touch()
+
+				if f.cwd != "" {
+					a.openDir(s, path.Dir(f.cwd))
 				}
-			}
+			})
+			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+				defer touch()
+
+				if f.cwd != "" {
+					a.openDir(s, f.cwd)
+				}
+			})
+			widgets.IconButton("house", locales.HomeFolder()).OnClick(func() {
+				defer touch()
+
+				if s.sftp != nil {
+					if home, err := s.sftp.Getwd(); err == nil {
+						a.openDir(s, home)
+					}
+				}
+			})
 			if !s.isSFTP() {
 				a.followButton(s)
 			}
@@ -195,13 +204,15 @@ func (a *App) filePanel() {
 			dl := widgets.IconButton("download", locales.Download())
 			dl.ContextMenu(func(m *ui.Menu) { a.downloadMenuItems(m, s, f.chosenNames()) })
 			if len(names) == 0 {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				dl.Style(ui.LiveOpacity(0.4))
 			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if dl.Clicked() && len(names) > 0 {
-				a.download(s, names, "")
-			}
+			dl.OnClick(func() {
+				defer touch()
+
+				if names := f.chosenNames(); len(names) > 0 {
+					a.download(s, names, "")
+				}
+			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if f.loading {
 				ui.Spinner()
@@ -223,16 +234,23 @@ func (a *App) filePanel() {
 // dropZone makes e take files dropped from the system's file manager, to
 // upload them into dir, and outlines it while they are over it.
 func (a *App) dropZone(e ui.Element, s *Session, dir string) {
-	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-	if files := e.DroppedFiles(); len(files) > 0 && dir != "" {
-		a.upload(s, files, dir)
-	}
-	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
-	if e.FileDragOver() && dir != "" {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		e.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
-	}
+	e.OnFileDrop(func(files []string) {
+		defer touch()
+
+		if len(files) > 0 && dir != "" {
+			a.upload(s, files, dir)
+		}
+	})
+	over := ui.NewSignal(false)
+	e.OnFileDragOver(func(in bool) {
+		over.Set(in && dir != "")
+	})
+	e.Style(style.Dynamic(func() style.Attr {
+		if !over.Get() {
+			return style.Attr{}
+		}
+		return style.Of(style.BorderWidth(2), style.BorderColor(theme.Accent), style.Background(theme.Accent.Alpha(0.06)))
+	}))
 }
 
 func (a *App) dirTree(s *Session) {
@@ -246,7 +264,6 @@ func (a *App) dirTree(s *Session) {
 }
 
 func (a *App) fileTable(s *Session) {
-	c := ui.Current()
 	f := &s.files
 	zone := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.dropZone(zone, s, f.cwd)
@@ -260,15 +277,27 @@ func (a *App) fileTable(s *Session) {
 	}, func(t ui.Element) {
 		// F2 renames the row chosen; Delete, or Cmd+Backspace as in
 		// Finder, deletes those chosen.
-		rename := f.table.Shortcut(0, ui.KeyF2)
-		del := f.table.Shortcut(0, ui.KeyDelete)
-		del = f.table.Shortcut(ui.Cmd, ui.KeyBackspace) || del
-		if e, ok := f.entry(f.chosenNames()); ok && rename {
-			a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
-		}
-		if del && f.chosen.Len() > 0 {
-			a.askDeleteChosen(s)
-		}
+		t.OnShortcut(0, ui.KeyF2, func() {
+			defer touch()
+
+			if e, ok := f.entry(f.chosenNames()); ok {
+				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
+			}
+		})
+		t.OnShortcut(0, ui.KeyDelete, func() {
+			defer touch()
+
+			if f.chosen.Len() > 0 {
+				a.askDeleteChosen(s)
+			}
+		})
+		t.OnShortcut(ui.Cmd, ui.KeyBackspace, func() {
+			defer touch()
+
+			if f.chosen.Len() > 0 {
+				a.askDeleteChosen(s)
+			}
+		})
 		t.ContextMenu(func(m *ui.Menu) {
 			names := f.chosenNames()
 			if e, ok := f.entry(names); ok && editable(e) {
@@ -307,23 +336,32 @@ func (a *App) fileTable(s *Session) {
 			})
 			m.Separator()
 			e, one := f.entry(names)
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).Chosen() && one {
-				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
-			}
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).Chosen() && len(names) > 0 {
-				a.askDeleteChosen(s)
-			}
+			m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).OnClick(func() {
+				defer touch()
+
+				if one {
+					a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
+				}
+			})
+			m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).OnClick(func() {
+				defer touch()
+
+				if len(names) > 0 {
+					a.askDeleteChosen(s)
+				}
+			})
 			m.Separator()
 			m.Item(locales.Refresh()).OnClick(func() {
 				defer touch()
 
 				a.openDir(s, f.cwd)
 			})
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if len(names) == 1 && m.Item(locales.CopyPath()).Chosen() {
-				c.WriteClipboard(path.Join(f.cwd, names[0]))
+			if len(names) == 1 {
+				m.Item(locales.CopyPath()).OnClick(func() {
+					defer touch()
+
+					ui.Current().WriteClipboard(path.Join(f.cwd, names[0]))
+				})
 			}
 		})
 	})

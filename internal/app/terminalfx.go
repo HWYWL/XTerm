@@ -83,32 +83,29 @@ func (a *App) terminalEffectsOption() {
 		case a.settings.TermGlow:
 			preset = "glow"
 		}
-		ui.RadioGroup(func() {
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			radio(&preset, "off", locales.TermEffectOff())
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			radio(&preset, "crt", locales.TermEffectCRT())
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			radio(&preset, "glow", locales.TermEffectGlow())
-			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep preset in a *ui.Signal and pass it
-			radio(&preset, "both", locales.TermEffectBoth())
-		}).Style(style.Direction(style.Horizontal), style.Gap(16)).Label(locales.OptionsTerminalEffects())
-		if preset != effectPreset(a.settings) {
-			a.changeSettings(func() {
-				a.settings.TermCRT = preset == "crt" || preset == "both"
-				a.settings.TermGlow = preset == "glow" || preset == "both"
-			})
+		changed := func() {
+			defer touch()
+			if preset != effectPreset(a.settings) {
+				a.changeSettings(func() {
+					a.settings.TermCRT = preset == "crt" || preset == "both"
+					a.settings.TermGlow = preset == "glow" || preset == "both"
+				})
+			}
 		}
+		ui.RadioGroup(func() {
+			radio(&preset, "off", locales.TermEffectOff()).OnChange(changed)
+			radio(&preset, "crt", locales.TermEffectCRT()).OnChange(changed)
+			radio(&preset, "glow", locales.TermEffectGlow()).OnChange(changed)
+			radio(&preset, "both", locales.TermEffectBoth()).OnChange(changed)
+		}).Style(style.Direction(style.Horizontal), style.Gap(16)).Label(locales.OptionsTerminalEffects())
 		intensity := float64(a.settings.TermEffectIntensity)
 		if intensity <= 0 {
 			intensity = 50
 		}
-		// TODO(mygo 1.0): ui.Slider takes a signal in 1.0, not a pointer: keep intensity in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if slider(&intensity, 10, 100).Style(style.Width(220)).Label(locales.TermEffectIntensity()).Changed() {
+		slider(&intensity, 10, 100).Style(style.Width(220)).Label(locales.TermEffectIntensity()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.TermEffectIntensity = int(intensity) })
-		}
+		})
 		widgets.Muted(locales.OptionTermEffectsNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 }

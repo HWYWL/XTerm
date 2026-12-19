@@ -74,16 +74,21 @@ func netMenu(m *ui.Menu, st *monitor.Stats, v monitor.NetView, p netPicker) {
 	if st.Iface != "" {
 		auto.Trailing(st.Iface)
 	}
-	if auto.Chosen() {
+	auto.OnClick(func() {
+		defer touch()
+
 		p.choose(nil)
-	}
+	})
 	m.Separator()
 	for _, it := range st.Ifaces {
 		item := m.Item(it.Name).ID("if:" + it.Name).Checked(slices.Contains(p.chosen, it.Name)).
 			Trailing("↑" + formatBytes(it.TxRate) + "  ↓" + formatBytes(it.RxRate))
-		if item.Chosen() {
-			p.choose(toggleIface(p.chosen, it.Name))
-		}
+		name := it.Name
+		item.OnClick(func() {
+			defer touch()
+
+			p.choose(toggleIface(p.chosen, name))
+		})
 	}
 	for _, name := range v.Missing {
 		m.Item(name).ID("if:" + name).Checked(true).Trailing(locales.NetIfaceNotFound()).OnClick(func() {
@@ -105,12 +110,7 @@ func toggleIface(chosen []string, name string) []string {
 // netLabelButton is the label at the graph's top right as the button
 // that opens the interfaces' menu.
 func netLabelButton(label, tip string, menu func(m *ui.Menu)) ui.Element {
-	b := ui.ButtonBase().Label(locales.NetIfaces()).Style(style.Gap(2), style.Padding(0, 4, 0, 4), style.Radius(4), style.Shrink(1), style.MinWidth(0))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(colors.line)
-	}
+	b := ui.ButtonBase().Label(locales.NetIfaces()).Style(style.Gap(2), style.Padding(0, 4, 0, 4), style.Radius(4), style.Shrink(1), style.MinWidth(0), style.Hover(style.Background(colors.line)))
 	if tip == "" {
 		tip = label
 	}
@@ -119,6 +119,6 @@ func netLabelButton(label, tip string, menu func(m *ui.Menu)) ui.Element {
 		widgets.Muted(label).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 		ui.Icon(icons.Get("chevron-down")).Style(style.FontSize(12), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 	})
-	b.PopoverMenuButton(menu, ui.PopoverMenuButtonOptions{At: style.AnchorBottomEnd, Self: style.AnchorTopEnd})
+	b.PopoverMenuButton(menu, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Side: ui.SideBottom, Align: style.End}})
 	return b
 }

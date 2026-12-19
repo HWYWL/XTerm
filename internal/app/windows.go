@@ -78,22 +78,6 @@ type WindowSpec struct {
 // secondary window; tests set it.
 var macOS = runtime.GOOS == "darwin"
 
-// closeWindowShortcut tells whether the key that closes a secondary
-// window on macOS was pressed in it, as in every Mac app: Cmd+W, and the
-// key of closing a tab when the user moved it. The app's menu bar has no
-// File menu, whose Close Window would take Cmd+W (see main.go), so the
-// window takes it. Elsewhere Escape and the system close it.
-func (a *App) closeWindowShortcut() bool {
-	c := ui.Current()
-	if !macOS {
-		return false
-	}
-	closeTab := a.shortcut(scCloseTab)
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	return c.Shortcut(ui.Super, ui.KeyW) ||
-		!closeTab.none() && closeTab != (keyCombo{ui.Super, ui.KeyW}) && c.Shortcut(closeTab.Mods, closeTab.Key)
-}
-
 // sheets tells whether a modal window is a sheet of its parent, without a
 // title bar, as on macOS.
 var sheets = runtime.GOOS == "darwin"
@@ -121,14 +105,28 @@ func (a *App) openWindow(spec WindowSpec, view func()) {
 			// The window's own background, as the main window's: without it the
 			// dialog shows the system's, not the app's.
 			a.backdrop(kind)
-			// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-			if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut()) {
-				if kind == WindowEditor {
-					a.focusBack = true
+			// Escape closes the window, and on macOS so does Cmd+W, and
+			// the key of closing a tab when the user moved it: the app's
+			// menu bar has no File menu, whose Close Window would take
+			// Cmd+W (see main.go), so the window takes it. Elsewhere
+			// Escape and the system close it.
+			if !ownKeys {
+				close := func() {
+					defer touch()
+					if kind == WindowEditor {
+						a.focusBack = true
+					}
+					a.closeWindow(kind)
 				}
-				a.closeWindow(kind)
+				ui.Shortcut(0, ui.KeyEscape, close)
+				if macOS {
+					ui.Shortcut(ui.Super, ui.KeyW, close)
+					closeTab := a.shortcut(scCloseTab)
+					if !closeTab.none() && closeTab != (keyCombo{ui.Super, ui.KeyW}) {
+						ui.Shortcut(closeTab.Mods, closeTab.Key, close)
+					}
+				}
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !sheet {
 				// The bar the window's buttons sit in, as the main window's:
 				// the window has no title bar of its own.

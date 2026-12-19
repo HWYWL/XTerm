@@ -354,13 +354,11 @@ func (a *App) syncTick() {
 	}
 	now := c.Now()
 	if wait := st.nextCheck.Sub(now); wait > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(wait)
+		c.After(wait, func() { touch() })
 		return
 	}
 	st.nextCheck = now.Add(syncCheckEvery)
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(syncCheckEvery)
+	c.After(syncCheckEvery, func() { touch() })
 	if !a.syncReady() {
 		return
 	}

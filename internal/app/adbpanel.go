@@ -37,12 +37,10 @@ func (a *App) adbPanel(s *Session) {
 		// phone is doing, before what the connection is.
 		section(locales.AdbMetricsTitle(), nil)
 		metricsOn := v.Metrics
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep metricsOn in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&metricsOn, locales.AdbMetricsOn()).Style(style.FontSize(11)).Changed() {
+		checkbox(&metricsOn, locales.AdbMetricsOn()).Style(style.FontSize(11)).OnChange(func() {
+			defer touch()
 			m.setMetrics(metricsOn)
-		}
+		})
 		if v.Metrics {
 			adbDeviceRows(v)
 		}
@@ -137,12 +135,10 @@ func (a *App) adbPanel(s *Session) {
 			}
 		})
 		logOn := v.Logcat
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep logOn in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&logOn, locales.AdbLogOn()).Style(style.FontSize(11)).Changed() {
+		checkbox(&logOn, locales.AdbLogOn()).Style(style.FontSize(11)).OnChange(func() {
+			defer touch()
 			m.setLogcat(s, logOn)
-		}
+		})
 		if v.Logcat {
 			serialPair(
 				func() {

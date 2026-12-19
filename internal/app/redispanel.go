@@ -31,12 +31,7 @@ func (a *App) redisPanel(s *Session) {
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			ui.Text("IP "+addr).Style(style.SingleLine(true), style.MinWidth(0))
 			ui.Spacer()
-			cp := ui.Box().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.Copy()).Tooltip(locales.Copy())
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if cp.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				cp.Background(theme.Text.Alpha(0.07))
-			}
+			cp := ui.Box().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Hover(style.Background(theme.Text.Alpha(0.07)))).Label(locales.Copy()).Tooltip(locales.Copy())
 			cp.Children(func() {
 				ui.Icon(icons.Get("copy")).Style(style.FontSize(12), style.TextColor(theme.Accent))
 			})

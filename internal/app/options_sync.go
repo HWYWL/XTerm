@@ -50,15 +50,13 @@ func (a *App) syncStorageFields(s *config.SyncSettings) {
 		}
 	}
 	ui.Field(locales.SyncStorageHost(), func() {
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if selectInput(&chosen, labels).Style(style.Width(260)).Changed() {
+		selectInput(&chosen, labels).Style(style.Width(260)).OnChange(func() {
+			defer touch()
 			id := hosts[indexOfString(labels, chosen)].ID
 			a.changeSettings(func() { a.settings.Sync.StorageHost = id })
 			// The new connection's own password, not the last one's.
 			a.sync.credFor, a.sync.credential, a.sync.loaded = "", "", false
-		}
+		})
 	}).Description(locales.SyncStorageHostHint())
 	a.syncTextField(locales.SyncStorageKey(), "XTerm/", s.StorageKey,
 		func(v string) { a.settings.Sync.StorageKey = v }).Description(locales.SyncStorageKeyHint())
@@ -122,22 +120,18 @@ func (a *App) syncPage() {
 	}
 	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
 		withPw := s.Passwords
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep withPw in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&withPw, locales.SyncIncludePasswords()).Changed() {
+		checkbox(&withPw, locales.SyncIncludePasswords()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.Sync.Passwords = withPw })
-		}
+		})
 		widgets.Muted(locales.SyncIncludePasswordsHint()).Style(style.FontSize(12), style.PaddingStart(18))
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			auto := s.Auto
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep auto in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if checkbox(&auto, locales.SyncAutomatically()).Changed() {
+			checkbox(&auto, locales.SyncAutomatically()).OnChange(func() {
+				defer touch()
 				a.changeSettings(func() { a.settings.Sync.Auto = auto })
 				a.sync.nextCheck = a.sync.lastTry // check at once
-			}
+			})
 			labels := make([]string, len(syncIntervals))
 			chosen := ""
 			for i, m := range syncIntervals {
@@ -146,17 +140,15 @@ func (a *App) syncPage() {
 					chosen = labels[i]
 				}
 			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if selectInput(&chosen, labels).Style(style.Width(160)).Label(locales.SyncAutomatically()).Disabled(!s.Auto).Changed() {
+			selectInput(&chosen, labels).Style(style.Width(160)).Label(locales.SyncAutomatically()).Disabled(!s.Auto).OnChange(func() {
+				defer touch()
 				for i, l := range labels {
 					if l == chosen {
 						m := syncIntervals[i]
 						a.changeSettings(func() { a.settings.Sync.Interval = m })
 					}
 				}
-			}
+			})
 		})
 		widgets.Muted(locales.SyncAutomaticallyHint()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
@@ -248,13 +240,11 @@ func (a *App) syncDoneText() string {
 func (a *App) syncTextField(label, placeholder, value string, set func(string)) ui.Element {
 	return ui.Field(label, func() {
 		v := value
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if textInput(&v).Placeholder(placeholder).Style(style.Width(360)).Label(label).Changed() {
+		textInput(&v).Placeholder(placeholder).Style(style.Width(360)).Label(label).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { set(strings.TrimSpace(v)) })
-		}
-	})
+		})
+	}).Element
 }
 
 // syncCredentialField is the provider's credential, kept in the
@@ -278,32 +268,24 @@ func (a *App) syncSecretInput(label string, value func() string, set func(string
 	show := a.sync.show[label]
 	ui.Row().Style(style.Grow(1), style.Gap(6), style.Align(style.Center)).Children(func() {
 		v := value()
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-		field := textInput(&v).Style(style.Width(320)).Label(label)
+		field := textInput(&v)
 		if !show {
-			field.Password()
+			field.Password(true)
 		}
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if field.Changed() {
+		field.Style(style.Width(320)).Label(label).OnChange(func() {
+			defer touch()
 			set(strings.TrimSpace(v))
-		}
-		eye := ui.Box().Style(style.Width(26), style.Height(26), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.ShowPassword()).Tooltip(locales.ShowPassword())
-		if show {
-			eye.Label(locales.HidePassword()).Tooltip(locales.HidePassword())
-		}
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if eye.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			eye.Background(theme.Text.Alpha(0.07))
-		}
-		eye.Children(func() {
-			name := "eye"
-			if show {
-				name = "eye-off"
-			}
-			ui.Icon(icons.Get(name)).Style(style.FontSize(15), style.TextColor(theme.TextMuted))
 		})
-		// TODO(mygo 1.0): this handler changes a.sync.show, a.sync.show[label], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		eyeLabel := locales.ShowPassword()
+		icon := "eye"
+		if show {
+			eyeLabel = locales.HidePassword()
+			icon = "eye-off"
+		}
+		eye := ui.Box().Style(style.Width(26), style.Height(26), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Hover(style.Background(theme.Text.Alpha(0.07)))).Label(eyeLabel).Tooltip(eyeLabel)
+		eye.Children(func() {
+			ui.Icon(icons.Get(icon)).Style(style.FontSize(15), style.TextColor(theme.TextMuted))
+		})
 		eye.OnClick(func() {
 			defer touch()
 
@@ -311,7 +293,6 @@ func (a *App) syncSecretInput(label string, value func() string, set func(string
 				a.sync.show = map[string]bool{}
 			}
 			a.sync.show[label] = !show
-			a.redraw()
 		})
 	})
 }

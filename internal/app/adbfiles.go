@@ -116,10 +116,12 @@ func (a *App) adbToolbar(s *Session) {
 			a.loadADBFiles(s, adb.CleanDir(f.pathEdit))
 		}).Style(style.Grow(1), style.MinWidth(0))
 
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("arrow-up", locales.ParentFolder()).Clicked() && f.cwd != "" {
-			a.loadADBFiles(s, path.Dir(f.cwd))
-		}
+		widgets.IconButton("arrow-up", locales.ParentFolder()).OnClick(func() {
+			defer touch()
+			if f.cwd != "" {
+				a.loadADBFiles(s, path.Dir(f.cwd))
+			}
+		})
 		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 			defer touch()
 
@@ -144,13 +146,14 @@ func (a *App) adbToolbar(s *Session) {
 		e, one := f.entry(f.chosenNames())
 		dl := widgets.IconButton("download", locales.Download())
 		if !one || e.IsDir() {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			dl.Style(ui.LiveOpacity(0.4))
+			dl = dl.Style(ui.LiveOpacity(0.4))
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if dl.Clicked() && one && !e.IsDir() {
-			a.downloadADB(s, f.cwd, e.Name)
-		}
+		dl.OnClick(func() {
+			defer touch()
+			if one && !e.IsDir() {
+				a.downloadADB(s, f.cwd, e.Name)
+			}
+		})
 		widgets.IconButton("folder-plus", locales.NewFolder()).OnClick(func() {
 			defer touch()
 
@@ -158,13 +161,14 @@ func (a *App) adbToolbar(s *Session) {
 		})
 		del := widgets.IconButton("trash-2", locales.Delete())
 		if f.chosen.Len() == 0 {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			del.Style(ui.LiveOpacity(0.4))
+			del = del.Style(ui.LiveOpacity(0.4))
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if del.Clicked() && f.chosen.Len() > 0 {
-			a.askADBDeleteChosen(s)
-		}
+		del.OnClick(func() {
+			defer touch()
+			if f.chosen.Len() > 0 {
+				a.askADBDeleteChosen(s)
+			}
+		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.loading {
 			ui.Spinner()
@@ -199,27 +203,39 @@ func (a *App) adbFileTable(s *Session) {
 	}, func(t ui.Element) {
 		// F2 renames the row chosen; Delete, or Cmd+Backspace as in
 		// Finder, deletes those chosen.
-		if e, ok := f.entry(f.chosenNames()); ok && f.table.Shortcut(0, ui.KeyF2) {
-			a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
-		}
-		del := f.table.Shortcut(0, ui.KeyDelete)
-		del = f.table.Shortcut(ui.Cmd, ui.KeyBackspace) || del
-		if del && f.chosen.Len() > 0 {
-			a.askADBDeleteChosen(s)
-		}
+		t.OnShortcut(0, ui.KeyF2, func() {
+			defer touch()
+			if e, ok := f.entry(f.chosenNames()); ok {
+				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
+			}
+		})
+		t.OnShortcut(0, ui.KeyDelete, func() {
+			defer touch()
+			if f.chosen.Len() > 0 {
+				a.askADBDeleteChosen(s)
+			}
+		})
+		t.OnShortcut(ui.Cmd, ui.KeyBackspace, func() {
+			defer touch()
+			if f.chosen.Len() > 0 {
+				a.askADBDeleteChosen(s)
+			}
+		})
 		t.ContextMenu(func(m *ui.Menu) {
 			names := f.chosenNames()
 			e, one := f.entry(names)
 			if one {
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 				if e.IsDir() {
 					m.Item(locales.OpenFolder()).OnClick(func() {
 						defer touch()
 
 						a.loadADBFiles(s, path.Join(f.cwd, e.Name))
 					})
-				} else if m.Item(locales.Download()).Chosen() {
-					a.downloadADB(s, f.cwd, e.Name)
+				} else {
+					m.Item(locales.Download()).OnClick(func() {
+						defer touch()
+						a.downloadADB(s, f.cwd, e.Name)
+					})
 				}
 				m.Separator()
 			}
@@ -245,23 +261,29 @@ func (a *App) adbFileTable(s *Session) {
 				a.askNew(s, f.cwd, opCreate)
 			})
 			m.Separator()
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).Chosen() && one {
-				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
-			}
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).Chosen() && len(names) > 0 {
-				a.askADBDeleteChosen(s)
-			}
+			m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).OnClick(func() {
+				defer touch()
+				if one {
+					a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
+				}
+			})
+			m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).OnClick(func() {
+				defer touch()
+				if len(names) > 0 {
+					a.askADBDeleteChosen(s)
+				}
+			})
 			m.Separator()
 			m.Item(locales.Refresh()).OnClick(func() {
 				defer touch()
 
 				a.loadADBFiles(s, f.cwd)
 			})
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if len(names) == 1 && m.Item(locales.CopyPath()).Chosen() {
-				c.WriteClipboard(path.Join(f.cwd, names[0]))
+			if len(names) == 1 {
+				m.Item(locales.CopyPath()).OnClick(func() {
+					defer touch()
+					c.WriteClipboard(path.Join(f.cwd, names[0]))
+				})
 			}
 		})
 	})
@@ -308,15 +330,26 @@ func (a *App) adbTreeMenu(m *ui.Menu, s *Session, dir string) {
 // adbDropZone makes e take files dropped from the system's file manager, to
 // push them into dir, and outlines it while they are over it.
 func (a *App) adbDropZone(e ui.Element, s *Session, dir string) {
-	// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-	if files := e.DroppedFiles(); len(files) > 0 && dir != "" {
-		a.uploadADBFiles(s, dir, files)
+	if dir == "" {
+		return
 	}
-	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
-	if e.FileDragOver() && dir != "" {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		e.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
+	f := s.browserOf()
+	e.OnFileDrop(func(files []string) {
+		defer touch()
+		if len(files) > 0 {
+			a.uploadADBFiles(s, dir, files)
+		}
+	})
+	e.OnFileDragOver(func(over bool) {
+		defer touch()
+		if over {
+			f.dragOverDir = dir
+		} else if f.dragOverDir == dir {
+			f.dragOverDir = ""
+		}
+	})
+	if f.dragOverDir == dir {
+		e.Style(style.BorderWidth(2), style.BorderColor(theme.Accent), style.Background(theme.Accent.Alpha(0.06)))
 	}
 }
 

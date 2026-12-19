@@ -47,7 +47,6 @@ const (
 	popupHistory
 )
 
-// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // cmdBar is a session's command bar.
 type cmdBar struct {
 	text string
@@ -129,24 +128,34 @@ func (a *App) commandBar(s *Session) {
 	b := &s.bar
 	live := barLive(s)
 	row := ui.Row().Key("command-bar").Style(style.Padding(4, 8), style.Gap(6), style.Align(style.Center), style.Background(theme.Background), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0))
-	var input ui.Element
-	var button bool // History clicked
+	var input *ui.TextInputElement
+	toggleHistory := func() {
+		if b.popup == popupHistory {
+			b.popup = popupNone
+		} else {
+			a.openHistory(s)
+		}
+	}
 	row.Children(func() {
 		// The icon says what the bar is for: it has no placeholder, but
 		// for which pane it sends to while the session has several.
 		ui.Icon(icons.Get("terminal")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep b.text in a *ui.Signal and pass it
-		input = textInput(&b.text).Style(style.Grow(1), style.MinWidth(0)).Label(locales.CmdBarLabel()).Disabled(!live)
 		placeholder := ""
 		if s.split() {
 			placeholder = locales.CmdBarFocusedPane()
 		}
+		input = textInput(&b.text)
 		input.Placeholder(placeholder)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		input.Label(locales.CmdBarLabel())
+		input.Disabled(!live)
+		input.Style(style.Grow(1), style.MinWidth(0))
 		if a.historyOn() {
 			// FinalShell's History button, at the bar's end.
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			button = ui.Button(locales.CmdBarHistory()).Style(style.NoShrink(true)).Disabled(!live).Clicked()
+			ui.Button(locales.CmdBarHistory()).Style(style.NoShrink(true)).Disabled(!live).OnClick(func() {
+				defer touch()
+				toggleHistory()
+				input.Focus() // the keys stay the bar's, for the picker
+			})
 		}
 		a.splitButton(s) // the panes' menu (paneview.go)
 	})
@@ -158,32 +167,28 @@ func (a *App) commandBar(s *Session) {
 		defer touch()
 		return a.barKey(s, k)
 	})
+	input.OnFocus(func(on bool) {
+		defer touch()
+		b.focused = on
+	})
 	if b.caretSet {
 		input.SetTextSelection(b.newCaret, b.newCaret)
 		b.caret, b.caretSet = b.newCaret, false
 	} else {
-		// TODO(mygo 1.0): .TextAnchorCaret is not in 1.0: see docs/ui/migration.md
-		_, b.caret = input.TextAnchorCaret()
+		_, b.caret = input.TextSelection()
 	}
 	b.lastText = b.text
 	if b.focus {
-		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-		input.Focus()
+		input.AutoFocus()
 		b.focus = false
 	}
 	b.focused = input.Focused()
 	history := historyKey(runtime.GOOS)
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-	if a.historyOn() && (button || row.Shortcut(history.Mods, history.Key)) {
-		if b.popup == popupHistory {
-			b.popup = popupNone
-		} else {
-			a.openHistory(s)
-		}
-		if button {
-			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-			input.Focus() // the keys stay the bar's, for the picker
-		}
+	if a.historyOn() {
+		row.OnShortcut(history.Mods, history.Key, func() {
+			defer touch()
+			toggleHistory()
+		})
 	}
 	a.barPopover(s, row)
 }
@@ -309,7 +314,6 @@ func (a *App) complete(s *Session, e barEdit, caret int) {
 func (a *App) openPopup(s *Session, p barPopup, start int) {
 	b := &s.bar
 	b.popup, b.start, b.sel, b.field, b.reveal, b.shown = p, start, 0, -1, true, ""
-	// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	b.list = ListState{}
 	if p == popupPaths {
 		b.data.dirs = nil // listed again as the picker opens
@@ -613,25 +617,22 @@ func (a *App) barPopover(s *Session, row ui.Element) {
 	if b.popup == popupHistory {
 		b.cols = 1
 	}
-	open := true
-	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	ui.PopoverBase(row, &open, func(panel ui.Element) {
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .AttachTo is not in 1.0: see docs/ui/migration.md
-		panel.AttachTo(row, style.AnchorTopLeft, style.AnchorBottomLeft).Margin(0, 0, 2, 0).Left(popupInset).
-			Width(panelW).Padding(4).Gap(2).
-			Background(theme.Background).Border(1, theme.Border).Radius(6).
-			Shadow(0, 4, 16, 0, style.RGBA(0, 0, 0, 0.25)).Label(view.title)
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on bool, _ bool) {
+		if on {
+			return
+		}
+		b.popup = popupNone
+		touch()
+	})
+	ui.PopoverBase(row, open, func(panel ui.Element) {
+		panel.Style(
+			style.Margin(0, 0, 2, 0),
+			style.Width(panelW), style.Padding(4), style.Gap(2),
+			style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6),
+			style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 16, Spread: 0, Color: style.RGBA(0, 0, 0, 0.25)}),
+		).Label(view.title)
 		a.popupHeader(s, view)
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case len(view.items) == 0 && view.err != "":
 			ui.Text(view.err).Style(style.TextColor(theme.Danger), style.Padding(6, 8))
@@ -642,10 +643,7 @@ func (a *App) barPopover(s *Session, row ui.Element) {
 		case len(view.items) > 0:
 			a.gridRows(s, view)
 		}
-	})
-	if !open {
-		b.popup = popupNone
-	}
+	}, ui.Placement{Side: ui.SideTop, Align: style.Start, Offset: 2, EdgeMargin: popupInset})
 	b.reveal = false
 }
 
@@ -663,7 +661,6 @@ func (a *App) popupHeader(s *Session, view popupContent) {
 			hint = locales.CmdBarHistoryHint()
 		}
 		ui.Text(hint).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.SingleLine(true), style.NoShrink(true))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.bar.popup == popupHistory && len(view.items) > 0 {
 			clear := ui.Text(locales.CmdBarClearList()).Style(style.FontSize(12), style.TextColor(theme.Accent), style.Cursor(style.CursorPointer), style.NoShrink(true))
 			clear.OnClick(func() {
@@ -689,9 +686,7 @@ func (a *App) gridRows(s *Session, view popupContent) {
 	if b.reveal {
 		b.list.ScrollIntoView(b.sel / cols)
 	}
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 	listView(&b.list, n, func(r int) {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if r == rows {
 			ui.Text(locales.CmdBarMore(view.more)).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.Padding(4, 8))
 			return
@@ -709,22 +704,23 @@ func (a *App) gridCell(s *Session, view popupContent, i int) {
 	b := &s.bar
 	it := view.items[i]
 	on := i == b.sel
-	cell := ui.Row().Style(style.Width(popupCellWidth), style.Gap(6), style.Align(style.Center), style.Padding(3, 6), style.Radius(4))
 	text := theme.Text
 	if it.hidden {
 		text = theme.TextMuted
 	}
+	attrs := []style.Attr{style.Width(popupCellWidth), style.Gap(6), style.Align(style.Center), style.Padding(3, 6), style.Radius(4)}
 	if it.bad {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		cell.Style(ui.LiveOpacity(0.5)).Tooltip(locales.CmdBarControlName())
+		attrs = append(attrs, ui.LiveOpacity(0.5))
 	} else {
-		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-		cell.Cursor(style.CursorPointer)
+		attrs = append(attrs, style.Cursor(style.CursorPointer))
 	}
 	if on {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		cell.Background(theme.Accent)
+		attrs = append(attrs, style.Background(theme.Accent))
 		text = theme.AccentText
+	}
+	cell := ui.Row().Style(attrs...)
+	if it.bad {
+		cell = cell.Tooltip(locales.CmdBarControlName())
 	}
 	cell.Children(func() {
 		if b.popup == popupPaths {
@@ -736,10 +732,12 @@ func (a *App) gridCell(s *Session, view popupContent, i int) {
 		}
 		ui.Text(name).Style(style.TextColor(text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if cell.Clicked() && !it.bad {
-		b.sel = i
-		a.chooseInView(s, view, i)
+	if !it.bad {
+		cell.OnClick(func() {
+			defer touch()
+			b.sel = i
+			a.chooseInView(s, view, i)
+		})
 	}
 }
 
@@ -751,58 +749,50 @@ func (a *App) historyRows(s *Session, view popupContent) {
 	if b.reveal {
 		b.list.ScrollIntoView(n - 1 - b.sel)
 	}
-	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 	listView(&b.list, n, func(r int) {
 		i := n - 1 - r
 		it := view.items[i]
 		on := i == b.sel
-		row := ui.Row().Style(style.Padding(3, 8), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer))
+		attrs := []style.Attr{style.Padding(3, 8), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer)}
 		if on && b.field < 0 {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(theme.Accent)
+			attrs = append(attrs, style.Background(theme.Accent))
 		} else if on {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			row.Background(theme.Selection)
+			attrs = append(attrs, style.Background(theme.Selection))
 		}
-		field := -1 // a field clicked
+		row := ui.Row().Style(attrs...)
+		pick := func(field int) {
+			b.sel, b.field = i, field
+			a.chooseInView(s, view, i)
+		}
 		row.Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !on || b.field < 0 {
-				t := ui.Text(it.name).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Padding(0, 3))
+				tAttrs := []style.Attr{style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Padding(0, 3)}
 				if on {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.AccentText)
+					tAttrs = append(tAttrs, style.TextColor(theme.AccentText))
 				}
+				ui.Text(it.name).Style(tAttrs...)
 				return
 			}
 			// One text a field, the one highlighted in the accent color.
 			rs := []rune(it.name)
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for fi, f := range commandFields(it.name) {
-				t := ui.Text(string(rs[f.start:f.end])).Style(style.SingleLine(true), style.Padding(0, 3), style.Radius(3))
+				tAttrs := []style.Attr{style.SingleLine(true), style.Padding(0, 3), style.Radius(3)}
 				if fi == b.field {
-					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					t.Background(theme.Accent).TextColor(theme.AccentText).Shrink(0)
+					tAttrs = append(tAttrs, style.Background(theme.Accent), style.TextColor(theme.AccentText), style.NoShrink(true))
 				} else {
-					// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Ellipsis is an attribute now: put s.Ellipsis(…) in the element's Style, given a signal or a function of the state
-					t.Ellipsis("…").MinWidth(0)
+					tAttrs = append(tAttrs, style.Ellipsis("…"), style.MinWidth(0))
 				}
-				// TODO(mygo 1.0): this handler changes field, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				t := ui.Text(string(rs[f.start:f.end])).Style(tAttrs...)
 				t.OnClick(func() {
 					defer touch()
-
-					field = fi
+					pick(fi)
 				})
 			}
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if row.Clicked() || field >= 0 {
-			b.sel, b.field = i, field
-			a.chooseInView(s, view, i)
-		}
+		row.OnClick(func() {
+			defer touch()
+			pick(-1)
+		})
 	}).Style(style.MaxHeight(popupMaxHeight))
 }
 
@@ -818,8 +808,7 @@ func (a *App) chooseInView(s *Session, view popupContent, i int) {
 // barFocus gives the terminal, view, the keyboard as the bar asked.
 func (a *App) barFocus(s *Session, view ui.Element) {
 	if s.bar.toTerm {
-		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-		view.Focus()
+		view.AutoFocus()
 		s.bar.toTerm = false
 	}
 }

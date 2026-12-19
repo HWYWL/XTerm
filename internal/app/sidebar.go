@@ -82,12 +82,7 @@ func (a *App) serverView(s *Session) {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if s != nil {
 					// The copy, a button the size of the text.
-					cp := ui.Box().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Cursor(style.CursorPointer)).Label(locales.Copy()).Tooltip(locales.Copy())
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if cp.Hovered() {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						cp.Background(theme.Text.Alpha(0.07))
-					}
+					cp := ui.Box().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Cursor(style.CursorPointer), style.Hover(style.Background(theme.Text.Alpha(0.07)))).Label(locales.Copy()).Tooltip(locales.Copy())
 					cp.Children(func() {
 						ui.Icon(icons.Get("copy")).Style(style.FontSize(12), style.TextColor(theme.Accent))
 					})
@@ -209,8 +204,7 @@ func serverStats(st *monitor.Stats, hidden hiddenParts, net netPicker, local *lo
 		var menu func(m *ui.Menu)
 		if net.choose != nil {
 			menu = func(m *ui.Menu) {
-				// TODO(mygo 1.0): netMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-				netMenu(st, v, net)
+				netMenu(m, st, v, net)
 			}
 		}
 		var rx, tx uint64
@@ -452,23 +446,18 @@ func (a *App) sessionsPage() {
 		a.sessList.Selected = &a.active
 		a.sessList.Label = func(i int) string { return listLabel(a.sessions[i]) }
 		a.sessList.Reorder = a.moveSessions
-		// A row asks to close its session, which closes once the list is
-		// built: closing it in the row would leave the rows after it to
-		// build with fewer sessions than the list was given.
-		var closing *Session
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 		listView(&a.sessList, len(a.sessions), func(i int) {
-			if a.sessionRow(a.sessions[i], i == a.active) {
-				closing = a.sessions[i]
-			}
+			a.sessionRow(a.sessions[i], i == a.active)
 		}).Style(style.Grow(1), style.Padding(0, 4, 4, 4)).Children(func() {
 			if len(a.sessions) == 0 {
 				widgets.Muted(locales.NoSessions()).Style(style.Padding(8, 10))
 			}
 		})
 		a.renameKey()
-		if closing != nil {
-			a.closeSession(closing)
+		if a.sessList.Submitted() && a.active >= 0 && a.active < len(a.sessions) {
+			if s := a.sessions[a.active]; !a.renaming(s) && s.status != statusConnected && s.status != statusConnecting {
+				a.reconnect(s)
+			}
 		}
 	})
 }
@@ -485,33 +474,32 @@ func (a *App) sessionCount() int {
 	return n
 }
 
-// sessionRow is the tab of s. It reports whether the user closed it.
-func (a *App) sessionRow(s *Session, active bool) (closed bool) {
+// sessionRow is the tab of s.
+func (a *App) sessionRow(s *Session, active bool) {
 	if s.isPanelTab() {
-		return a.panelRow(s, active)
+		if a.panelRow(s, active) {
+			a.closeSession(s)
+		}
+		return
 	}
-	row := ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8), style.Radius(5))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hovered := row.Hovered()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	row := ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8), style.Radius(5), style.Hover(style.Background(theme.Text.Alpha(0.05))))
+	hovered := false
 	if s.isNewTab() {
 		row.ContextMenu(func(m *ui.Menu) {
-			// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			m.Item(locales.Close()).Danger().OnClick(func() {
 				defer touch()
 
-				closed = true
+				a.closeSession(s)
 			})
 		})
 		row.Children(func() {
 			// As wide as a status dot, so that the names line up.
 			ui.Box().Style(style.Width(8), style.Height(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(rowSubColor(active)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(icons.Get("app-window")).Style(style.FontSize(13), style.TextColor(rowSubColor(active)))
 			})
-			closed = rowText(locales.NewTab(), locales.NotConnected(), active, hovered) || closed
+			rowText(locales.NewTab(), locales.NotConnected(), active, hovered, func() { a.closeSession(s) })
 		})
-		return closed
+		return
 	}
 	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(locales.Reconnect()).OnClick(func() {
@@ -525,21 +513,26 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 			// In a tab of its own, though a new tab is selected.
 			a.duplicateSession(s)
 		})
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if m.Item(locales.NewConnectionThrough()).Disabled(s.isLocal() || s.isRedis() || s.isDesktop()).Chosen() &&
-			!s.isLocal() && !s.isRedis() && !s.isDesktop() {
-			a.newConnectionThrough(s.Host)
-		}
+		m.Item(locales.NewConnectionThrough()).Disabled(s.isLocal() || s.isRedis() || s.isDesktop()).OnClick(func() {
+			defer touch()
+
+			if !s.isLocal() && !s.isRedis() && !s.isDesktop() {
+				a.newConnectionThrough(s.Host)
+			}
+		})
 		m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).OnClick(func() {
 			defer touch()
 
 			a.disconnectSession(s)
 		})
 		diag := s.status != statusConnected || s.isLocal() || s.isRedis() || s.isDesktop()
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-		if m.Item(locales.DiagTitle()).Disabled(diag).Chosen() && !diag {
-			a.openDiag(s)
-		}
+		m.Item(locales.DiagTitle()).Disabled(diag).OnClick(func() {
+			defer touch()
+
+			if !diag {
+				a.openDiag(s)
+			}
+		})
 		m.Item(locales.RecordFiles()).OnClick(func() {
 			defer touch()
 
@@ -554,17 +547,10 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 		m.Item(locales.Close()).Danger().OnClick(func() {
 			defer touch()
 
-			closed = true
+			a.closeSession(s)
 		})
 	})
-	// RowDoubleClicked, not DoubleClicked: that makes this row clickable,
-	// and the press goes to the innermost clickable element, so the
-	// list's row, which chooses the session, would never see a click.
 	renaming := a.renaming(s)
-	// TODO(mygo 1.0): RowDoubleClicked is gone: the collection's .OnActivate(func(item T) { … }) runs on a double click and on Enter
-	if row.RowDoubleClicked() && !renaming && s.status != statusConnected && s.status != statusConnecting {
-		a.reconnect(s)
-	}
 	if s.name != "" && !renaming {
 		row.Tooltip(renamedTooltip(s))
 	}
@@ -582,43 +568,40 @@ func (a *App) sessionRow(s *Session, active bool) (closed bool) {
 		if renaming {
 			name = func() { a.renameField(active) }
 		}
-		closed = rowLines(name, sub, active, hovered) || closed
+		rowLines(name, sub, active, hovered, func() { a.closeSession(s) })
 	})
-	return closed
 }
 
 // rowText is the name and the line under it of a session row, and its
-// close button, which shows on the selected row and the row hovered. It
-// reports whether the button was clicked.
-func rowText(name, sub string, active, hovered bool) bool {
-	return rowLines(func() { rowName(name, active) }, sub, active, hovered)
+// close button, which shows on the selected row and the row hovered.
+func rowText(name, sub string, active, hovered bool, onClose func()) {
+	rowLines(func() { rowName(name, active) }, sub, active, hovered, onClose)
 }
 
 // rowLines is rowText with its name line built by name: the field of a
 // row being renamed (rename.go).
-func rowLines(name func(), sub string, active, hovered bool) bool {
+func rowLines(name func(), sub string, active, hovered bool, onClose func()) {
 	ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 		name()
-		// TODO(mygo 1.0): .TextColor(rowSubColor(active)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(sub).Style(style.FontSize(11.5), style.SingleLine(true), style.TextColor(rowSubColor(active)))
 	})
-	closeBtn := widgets.IconButton("x", locales.CloseSession()).Style(style.Width(20), style.Height(20))
-	if !hovered && !active {
-		// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
-		closeBtn.Invisible()
-	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return closeBtn.Clicked()
+	closeBtn := widgets.IconButton("x", locales.CloseSession()).Style(style.Width(20), style.Height(20), style.Invisible(!hovered && !active))
+	closeBtn.OnClick(func() {
+		defer touch()
+
+		if onClose != nil {
+			onClose()
+		}
+	})
 }
 
 // rowName is the name line of a session row.
 func rowName(name string, active bool) ui.Element {
-	t := ui.Text(name).Style(style.SingleLine(true))
+	attrs := []style.Attr{style.SingleLine(true)}
 	if active {
-		// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-		t.Bold()
+		attrs = append(attrs, style.FontWeight(style.Bold))
 	}
-	return t
+	return ui.Text(name).Style(attrs...)
 }
 
 func rowSubColor(active bool) style.Color {

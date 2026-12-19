@@ -103,12 +103,11 @@ func (a *App) mousePage() {
 	ui.Column().Style(style.Gap(8)).Children(func() {
 		ui.Text(locales.MouseSelection()).Style(style.FontWeight(style.Bold))
 		on := a.settings.CopyOnSelect
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&on, locales.OptionCopyOnSelect()).Changed() {
+		cb := checkbox(&on, locales.OptionCopyOnSelect())
+		cb.OnChange(func() {
+			defer touch()
 			a.changeTerminalSettings(func() { a.settings.CopyOnSelect = on })
-		}
+		})
 		widgets.Muted(locales.OptionCopyOnSelectNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
@@ -122,16 +121,16 @@ func (a *App) mousePage() {
 				chosen = labels[i]
 			}
 		}
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if selectInput(&chosen, labels).Style(style.Width(320)).Label(locales.MouseRightClick()).Changed() {
+		sel := selectInput(&chosen, labels).Style(style.Width(320)).Label(locales.MouseRightClick())
+		sel.OnChange(func() {
+			defer touch()
 			for i, rc := range rightClicks {
 				if labels[i] == chosen {
+					rc := rc
 					a.changeTerminalSettings(func() { a.settings.RightClick = rc.value })
 				}
 			}
-		}
+		})
 		widgets.Muted(locales.MouseNextConnect()).Style(style.FontSize(12))
 	})
 
@@ -142,12 +141,11 @@ func (a *App) mousePage() {
 			key = "Cmd"
 		}
 		on := !a.settings.NoLinkClick
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&on, locales.OptionOpenLinks(key)).Changed() {
+		cb := checkbox(&on, locales.OptionOpenLinks(key))
+		cb.OnChange(func() {
+			defer touch()
 			a.changeTerminalSettings(func() { a.settings.NoLinkClick = !on })
-		}
+		})
 		widgets.Muted(locales.OptionOpenLinksNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
@@ -156,17 +154,16 @@ func (a *App) mousePage() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			ui.Text(locales.OptionWheelLines())
 			lines := float64(wheelLines(a.settings))
-			// TODO(mygo 1.0): ui.NumberInput takes a signal in 1.0, not a pointer: keep lines in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if numberInput(&lines, 1, maxWheelLines, 1).Style(style.Width(90)).Label(locales.OptionWheelLines()).Changed() {
+			ni := numberInput(&lines, 1, maxWheelLines, 1).Style(style.Width(90)).Label(locales.OptionWheelLines())
+			ni.OnChange(func() {
+				defer touch()
 				a.changeTerminalSettings(func() {
 					a.settings.WheelLines = int(lines)
 					if a.settings.WheelLines == defaultWheelLines {
 						a.settings.WheelLines = 0 // the default, written as nothing
 					}
 				})
-			}
+			})
 		})
 		if mouseGOOS == "windows" {
 			widgets.Muted(locales.OptionWheelLinesWindows()).Style(style.FontSize(12))

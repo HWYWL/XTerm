@@ -196,14 +196,19 @@ func (a *App) openDownload(t *transferJob) {
 func (a *App) downloadsButton() {
 	p := &a.transfers.popover
 	b := widgets.IconButtonBadge("circle-arrow-down", locales.DownloadsButton(), a.transfers.active())
-	// TODO(mygo 1.0): this handler changes p.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 	b.OnClick(func() {
 		defer touch()
 
 		p.open = !p.open
 	})
-	// TODO(mygo 1.0): ui.Popover takes a signal in 1.0, not a pointer: keep p.open in a *ui.Signal and pass it
-	ui.Popover(b, &p.open, func() { a.downloadsBody() })
+	open := ui.NewSignal(p.open)
+	ui.Watch(open.Get, func(on bool, _ bool) {
+		if p.open != on {
+			p.open = on
+			touch()
+		}
+	})
+	ui.Popover(b, open, func(panel ui.Element) { a.downloadsBody() })
 }
 
 // downloadsBody is the popover: the download folder on top, the
@@ -280,11 +285,9 @@ func (a *App) transfersPage() {
 		})
 		widgets.Muted(locales.DownloadFolderNote()).Style(style.FontSize(12))
 		ask := a.settings.AskDownloadDir
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep ask in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&ask, locales.OptionAskDownloadDir()).Changed() {
+		checkbox(&ask, locales.OptionAskDownloadDir()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.AskDownloadDir = ask })
-		}
+		})
 	})
 }

@@ -119,14 +119,12 @@ func (a *App) runCmdHostRow(hosts []*config.Host) {
 	}
 	chosen := labels[i]
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if selectInput(&chosen, labels).Label(locales.RunCmdHost()).Style(style.Width(320)).Changed() {
-			if i := slices.Index(labels, chosen); i >= 0 {
-				a.runCmd.host = hosts[i].ID
+		selectInput(&chosen, labels).Label(locales.RunCmdHost()).Style(style.Width(320)).OnChange(func() {
+			defer touch()
+			if j := slices.Index(labels, chosen); j >= 0 {
+				a.runCmd.host = hosts[j].ID
 			}
-		}
+		})
 		ui.Spacer()
 		label := locales.RunCmdRun()
 		if a.runCmd.busy {

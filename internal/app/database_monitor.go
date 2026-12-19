@@ -98,8 +98,7 @@ func (a *App) dbMonitorTick(s *Session) {
 	if st.monitorNext.IsZero() {
 		st.monitorNext = now.Add(monitorEvery)
 		a.dbLoadMonitor(s)
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(monitorEvery)
+		c.After(monitorEvery, func() { touch() })
 		return
 	}
 	if now.Before(st.monitorNext) {
@@ -107,8 +106,7 @@ func (a *App) dbMonitorTick(s *Session) {
 	}
 	st.monitorNext = now.Add(monitorEvery)
 	a.dbLoadMonitor(s)
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(monitorEvery)
+	c.After(monitorEvery, func() { touch() })
 }
 
 // dbLoadMonitor reads the server's numbers on a goroutine.
@@ -591,14 +589,16 @@ func (a *App) databasePanel(s *Session) {
 			a.hostIcon(s.Host, 16, theme.Text)
 			ui.Text(s.Host.Title()).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.MinWidth(0))
 			ui.Spacer()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.monitorBusy {
 				ui.Spinner().Style(style.FontSize(11), style.TextColor(theme.TextMuted))
 			}
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if !noMonitor && widgets.IconButton("refresh-cw", locales.Refresh()).Clicked() {
-				st.monitorNext = time.Now().Add(monitorEvery)
-				a.dbLoadMonitor(s)
+			refresh := widgets.IconButton("refresh-cw", locales.Refresh())
+			if !noMonitor {
+				refresh = refresh.OnClick(func() {
+					defer touch()
+					st.monitorNext = time.Now().Add(monitorEvery)
+					a.dbLoadMonitor(s)
+				})
 			}
 		})
 		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {

@@ -45,7 +45,6 @@ func (s adbSock) key() string {
 	return s.Proto + "|" + s.Local + "|" + s.Remote + "|" + strconv.Itoa(s.PID)
 }
 
-// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // adbNetState is a session's network tab for a device.
 type adbNetState struct {
 	list       []adbSock
@@ -155,13 +154,7 @@ func (a *App) adbNetworkTab() {
 			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.filter in a *ui.Signal and pass it
 			searchField(&st.filter).Placeholder(locales.NetFilter()).
 				Label(locales.NetFilter()).Style(style.Width(300), style.Shrink(1), style.MinWidth(120))
-			listen := st.listenOnly
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep listen in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if checkbox(&listen, locales.AdbNetListenOnly()).Style(style.FontSize(11)).Changed() {
-				st.listenOnly = listen
-			}
+			checkbox(&st.listenOnly, locales.AdbNetListenOnly()).Style(style.FontSize(11))
 			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 				defer touch()
 
@@ -217,9 +210,12 @@ func (a *App) adbNetworkTab() {
 
 					c.WriteClipboard(x.Local)
 				})
-				// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-				if x.Remote != "" && m.Item(locales.AdbNetCopyRemote()).Chosen() {
-					c.WriteClipboard(x.Remote)
+				if x.Remote != "" {
+					m.Item(locales.AdbNetCopyRemote()).OnClick(func() {
+						defer touch()
+
+						c.WriteClipboard(x.Remote)
+					})
 				}
 			})
 		} else {

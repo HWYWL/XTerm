@@ -11,8 +11,6 @@ import (
 	"finallyshell/internal/ai"
 	"finallyshell/internal/config"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // The AI tab of a session's panel asks an OpenAI-compatible service about

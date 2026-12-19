@@ -19,7 +19,7 @@ func (a *App) rdpPage(ed *connEditor, errs map[editorField]string, input func(ui
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Style())
 			})
 			ui.Field(locales.FieldHost(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
@@ -37,12 +37,12 @@ func (a *App) rdpPage(ed *connEditor, errs map[editorField]string, input func(ui
 		ui.Fieldset(locales.SectionAuth(), func() {
 			ui.Field(locales.FieldUser(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.user in a *ui.Signal and pass it
-				input(textInput(&ed.user))
+				input(textInput(&ed.user).Style())
 			}).Error(errs[fieldUser])
 			a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
 			ui.Field(locales.FieldDomain(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.domain in a *ui.Signal and pass it
-				input(textInput(&ed.domain).Placeholder("CORP"))
+				input(textInput(&ed.domain).Placeholder("CORP").Style())
 			}).Description(locales.RdpLoginHint())
 			a.rememberField(&ed.remember, false)
 		})
@@ -50,14 +50,12 @@ func (a *App) rdpPage(ed *connEditor, errs map[editorField]string, input func(ui
 			ui.Field("", func() {
 				options := resolutionOptions(ed.rdpWidth, ed.rdpHeight)
 				choice := resolutionLabelOf(ed.rdpWidth, ed.rdpHeight)
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if selectInput(&choice, options).Style(style.Width(150)).Changed() {
+				selectInput(&choice, options).Style(style.Width(150)).OnChange(func() {
+					defer touch()
 					if w, h, ok := resolutionOf(choice); ok {
 						ed.rdpWidth, ed.rdpHeight = strconv.Itoa(w), strconv.Itoa(h)
 					}
-				}
+				})
 			}).Error(errs[fieldDesktopSize])
 		})
 	})
@@ -70,7 +68,7 @@ func (a *App) vncPage(ed *connEditor, errs map[editorField]string, input func(ui
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Style())
 			})
 			ui.Field(locales.FieldHost(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
@@ -148,8 +146,10 @@ func screensField(p *string) {
 		v = "1"
 	}
 	ui.Field(locales.FieldScreens(), func() {
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-		selectInput(&v, []string{"1", "2", "3", "4"}).Style(style.Width(80))
+		selectInput(&v, []string{"1", "2", "3", "4"}).Style(style.Width(80)).OnChange(func() {
+			defer touch()
+			*p = v
+		})
 	})
 	*p = v
 }

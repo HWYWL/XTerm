@@ -193,26 +193,21 @@ func (a *App) leftTabBar() {
 		// and shrink together when more pages come.
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, p := range pages {
-			pill := ui.Row().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(22), style.Padding(0, theme.Space(1)), style.Radius(11), style.BorderWidth(1), style.BorderColor(theme.Border), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer))
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			switch {
-			case p == page:
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				pill.Background(theme.Background)
-			case pill.Hovered():
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				pill.Background(theme.SurfaceHover)
+			pillAttrs := []style.Attr{style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(22), style.Padding(0, theme.Space(1)), style.Radius(11), style.BorderWidth(1), style.BorderColor(theme.Border), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)}
+			if p == page {
+				pillAttrs = append(pillAttrs, style.Background(theme.Background))
+			} else {
+				pillAttrs = append(pillAttrs, style.Hover(style.Background(theme.SurfaceHover)))
 			}
+			pill := ui.Row().Style(pillAttrs...)
 			pill.Children(func() {
-				t := ui.Text(labels[i]).Style(style.FontSize(11), style.SingleLine(true), style.MinWidth(0))
+				textAttrs := []style.Attr{style.FontSize(11), style.SingleLine(true), style.MinWidth(0)}
 				if p == page {
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.Text).FontWeight(600)
+					textAttrs = append(textAttrs, style.TextColor(theme.Text), style.FontWeight(style.Semibold))
 				} else {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.TextMuted)
+					textAttrs = append(textAttrs, style.TextColor(theme.TextMuted))
 				}
+				ui.Text(labels[i]).Style(textAttrs...)
 			})
 			pill.OnClick(func() {
 				defer touch()
@@ -286,26 +281,25 @@ func (a *App) connectionPage() {
 	m := &a.connTree
 	var later []func() // what changes the tree, once it is built
 	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(4), style.Padding(0, 4, 4, 4)).Children(func() {
-		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep m.query in a *ui.Signal and pass it
-		search := searchField(&m.query).Placeholder(locales.SearchConnections()).Label(locales.SearchConnections()).
-			Style(style.Width(style.Fill), style.Margin(0, 2))
+		search := searchField(&m.query).Placeholder(locales.SearchConnections()).
+			OnSubmit(func() {
+				defer touch()
+
+				a.connectFound(m)
+			}).
+			Style(style.Width(style.Fill), style.Margin(0, 2)).
+			Label(locales.SearchConnections())
 		if a.left.focusSearch {
-			// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-			search.Focus()
+			search.AutoFocus()
 			a.left.focusSearch = false
 		}
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if search.Changed() {
-			a.searchChanged(m)
-		}
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		if search.Shortcut(0, ui.KeyDown) {
-			m.focus = true
-		}
-		search.OnSubmit(func() {
+		search.OnChange(func() {
 			defer touch()
-
-			a.connectFound(m)
+			a.searchChanged(m)
+		})
+		search.OnShortcut(0, ui.KeyDown, func() {
+			defer touch()
+			m.focus = true
 		})
 		a.connTreeView(m, &later)
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -327,10 +321,8 @@ func (a *App) connTreeView(m *managerState, later *[]func()) {
 	choose := a.treeFrame(m, t)
 	over := managerItem{}
 	drop := a.treeDropZone(m, later, &over)
-	// TODO(mygo 1.0): ui.OutlineRow is ui.TreeRow in 1.0, the row function's second argument
-	var prefix ui.OutlineRow
-	m.tree.Prefix = func(r ui.OutlineRow) { prefix = r }
-	// TODO(mygo 1.0): ui.Outline is ui.Tree in 1.0: ui.Tree(roots, key, children, func(it T, r ui.TreeRow) { … }); what is open is .Expanded(set), a *ui.Set of keys
+	var prefix OutlineRow
+	m.tree.Prefix = func(r OutlineRow) { prefix = r }
 	tree := outlineView(&m.tree, t.roots(), t.children, func(it managerItem) {
 		a.connTreeRow(m, it, prefix, drop, later)
 	}).Style(style.Grow(1), style.MinHeight(0))
@@ -347,10 +339,9 @@ func (a *App) connTreeView(m *managerState, later *[]func()) {
 	a.finishTree(m, tree, choose, later)
 }
 
-// TODO(mygo 1.0): ui.OutlineRow is ui.TreeRow in 1.0, the row function's second argument
 // connTreeRow is the row of it, a folder or a host, as deep and open as
 // r says.
-func (a *App) connTreeRow(m *managerState, it managerItem, r ui.OutlineRow, drop func(ui.Element, managerItem, string), later *[]func()) {
+func (a *App) connTreeRow(m *managerState, it managerItem, r OutlineRow, drop func(ui.Element, managerItem, string), later *[]func()) {
 	var f *config.Folder
 	var h *config.Host
 	into := ""
@@ -369,11 +360,11 @@ func (a *App) connTreeRow(m *managerState, it managerItem, r ui.OutlineRow, drop
 	if m.isChosen(it) {
 		color, muted = theme.AccentText, theme.AccentText.Alpha(0.75)
 	}
-	row := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(5), style.Align(style.Center), style.Padding(4, 8, 4, 4), style.Radius(4))
+	rowAttrs := []style.Attr{style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(5), style.Align(style.Center), style.Padding(4, 8, 4, 4), style.Radius(4)}
 	if it == m.over {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(theme.Accent.Alpha(0.14))
+		rowAttrs = append(rowAttrs, style.Background(theme.Accent.Alpha(0.14)))
 	}
+	row := ui.Row().Style(rowAttrs...)
 	drop(row, it, into)
 	// A list choosing one row does not choose it on a right-click: the
 	// menu acts on the row it was opened on, chosen for it.
@@ -389,14 +380,13 @@ func (a *App) connTreeRow(m *managerState, it managerItem, r ui.OutlineRow, drop
 		row.Tooltip(hostTooltip(h))
 	}
 	row.Children(func() {
-		if r.Depth > 0 {
-			// TODO(mygo 1.0): .Width(float32(r.Depth) * connIndent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(float32(r.Depth)*connIndent), style.NoShrink(true))
+		if r.Depth() > 0 {
+			ui.Box().Style(style.Width(float32(r.Depth())*connIndent), style.NoShrink(true))
 		}
-		arrow := r.Arrow().Size(16, 16).Center()
-		if r.Branch {
+		arrow := r.Arrow().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center))
+		if r.HasChildren() {
 			icon := "chevron-right"
-			if r.Open {
+			if r.Expanded() {
 				icon = "chevron-down"
 			}
 			arrow.Children(func() {

@@ -52,6 +52,10 @@ type browserState struct {
 	treeRow  int
 	subdirs  map[string][]string // the directories in each loaded directory
 	treeBusy map[string]bool
+
+	// dragOverDir is the folder a file drag is over, for outlining it
+	// while files are dropped on it.
+	dragOverDir string
 }
 
 // browserDir lists a folder of the panel's files, folders first and then
@@ -238,8 +242,7 @@ func (a *App) loadSubdirsInto(f *browserState, read browserDir, ctx context.Cont
 // target, its menu — and open lists a folder.
 func (a *App) folderTree(f *browserState, loadSub func(dir string), row func(ui.Element, string), open func(string)) {
 	f.tree.List.Selected = &f.treeRow
-	// TODO(mygo 1.0): ui.Outline is ui.Tree in 1.0: ui.Tree(roots, key, children, func(it T, r ui.TreeRow) { … }); what is open is .Expanded(set), a *ui.Set of keys
-	tree := outlineView(&f.tree, []string{"/"}, func(dir string) []string {
+	outlineView(&f.tree, []string{"/"}, func(dir string) []string {
 		subs, loaded := f.subdirs[dir]
 		if !loaded {
 			if f.tree.Open.Has(dir) {
@@ -253,6 +256,12 @@ func (a *App) folderTree(f *browserState, loadSub func(dir string), row func(ui.
 		return subs
 	}, func(dir string) {
 		line := ui.Row().Style(style.Gap(5), style.Grow(1), style.Radius(4))
+		line.OnClick(func() {
+			defer touch()
+			if dir != f.cwd {
+				open(dir)
+			}
+		})
 		row(line, dir)
 		line.Children(func() {
 			name := path.Base(dir)
@@ -261,17 +270,10 @@ func (a *App) folderTree(f *browserState, loadSub func(dir string), row func(ui.
 			a.fileIcon(name, true, f.tree.Open.Has(dir), false)
 			t := ui.Text(name).Style(style.SingleLine(true))
 			if dir == f.cwd {
-				// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-				t.Bold()
+				t = t.Style(style.FontWeight(style.Bold))
 			}
 		})
 	}).Style(style.Width(style.Fill), style.Height(style.Fill))
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if tree.Changed() {
-		if dir := f.tree.Item(f.treeRow); dir != "" && dir != f.cwd {
-			open(dir)
-		}
-	}
 }
 
 // browserTable draws the panel's table, in the order chosen, and hands
@@ -288,23 +290,27 @@ func (a *App) browserTable(f *browserState, columns []ui.TableColumn, zone ui.El
 	f.table.Selection = &f.chosen
 	f.table.Key = func(i int) any { return entries[i].Name }
 	f.table.Label = func(i int) string { return entries[i].Name }
-	// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
-	over := zone.FileDragOver() && f.cwd != ""
+	zone.OnFileDragOver(func(over bool) {
+		defer touch()
+		if over {
+			f.dragOverDir = f.cwd
+		} else if f.dragOverDir == f.cwd {
+			f.dragOverDir = ""
+		}
+	})
+	over := f.dragOverDir == f.cwd && f.cwd != ""
 	zone.Children(func() {
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 		t := tableView(&f.table, columns, len(entries), func(row, col int) {
 			e := entries[row]
 			a.fileCell(e, col, f.chosen.Has(e.Name))
 		}).Style(style.Grow(1))
 		// A double click or Enter opens a folder, or a file.
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if t.Submitted() && f.row >= 0 && f.row < len(entries) {
+		if f.table.Submitted() && f.row >= 0 && f.row < len(entries) {
 			submit(entries[f.row])
 		}
 		if decorate != nil {
 			decorate(t)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if over {
 			ui.Text(locales.DropToUpload(f.cwd)).Style(style.Padding(6, 12), style.Radius(6), style.Background(theme.Accent), style.TextColor(theme.AccentText), style.Attach(
 
@@ -322,18 +328,18 @@ func (a *App) fileCell(e remotefs.Entry, col int, chosen bool) {
 		// the accent.
 		ui.Row().Style(style.Gap(6)).Children(func() {
 			a.entryIcon(e)
-			name := ui.Text(e.Name).Style(style.SingleLine(true))
+			nameStyle := []style.Attr{style.SingleLine(true)}
 			if e.Broken && !chosen {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				name.TextColor(theme.Danger)
+				nameStyle = append(nameStyle, style.TextColor(theme.Danger))
 			}
+			ui.Text(e.Name).Style(nameStyle...)
 			if e.Target != "" {
 				// As ls -l shows it; cut before the name.
-				target := ui.Text("→ "+e.Target).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				targetStyle := []style.Attr{style.SingleLine(true), style.Shrink(1), style.MinWidth(0)}
 				if !chosen {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					target.TextColor(theme.TextMuted)
+					targetStyle = append(targetStyle, style.TextColor(theme.TextMuted))
 				}
+				ui.Text("→ " + e.Target).Style(targetStyle...)
 			}
 		})
 	case 1:

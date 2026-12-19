@@ -100,13 +100,11 @@ func (a *App) highlightEditor() {
 		ui.Row().Style(s.Gap(6)).Children(func() {
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, col := range highlightColors {
-				// TODO(mygo 1.0): .Background(highlightColor(col)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				sw := ui.Box().Style(s.Width(18), s.Height(18), s.Radius(4), s.Background(highlightColor(col)), s.Cursor(s.CursorPointer)).Role(ui.RoleButton).Label(col)
+				attrs := []s.Attr{s.Width(18), s.Height(18), s.Radius(4), s.Background(highlightColor(col)), s.Cursor(s.CursorPointer)}
 				if d.Color == col {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					sw.Border(2, theme.Text)
+					attrs = append(attrs, s.BorderWidth(2), s.BorderColor(theme.Text))
 				}
-				// TODO(mygo 1.0): this handler changes d.Color, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				sw := ui.Box().Style(attrs...).Role(ui.RoleButton).Label(col)
 				sw.OnClick(func() {
 					defer touch()
 
@@ -118,23 +116,25 @@ func (a *App) highlightEditor() {
 			widgets.Muted(locales.HighlightInvalid()).Style(s.FontSize(12))
 		}
 		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if !a.hlNew && ui.Button(locales.Delete()).Clicked() {
-				a.deleteHighlightRule(d.ID)
-				return
+			if !a.hlNew {
+				ui.Button(locales.Delete()).OnClick(func() {
+					defer touch()
+
+					a.deleteHighlightRule(d.ID)
+				})
 			}
-			// TODO(mygo 1.0): this handler changes a.hlOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Cancel()).OnClick(func() {
 				defer touch()
 
 				a.hlOpen = false
 			})
-			save := ui.PrimaryButton(locales.Save()).Disabled(invalid)
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if !invalid && save.Clicked() {
-				a.saveHighlightDraft()
-			}
+			ui.PrimaryButton(locales.Save()).Disabled(invalid).OnClick(func() {
+				defer touch()
+
+				if !invalid {
+					a.saveHighlightDraft()
+				}
+			})
 		})
 	})
 }

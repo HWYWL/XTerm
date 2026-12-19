@@ -341,14 +341,12 @@ func (a *App) importSourceRow(st *importState) {
 			names[i] = s.name()
 		}
 		chosen := st.source.name()
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if selectInput(&chosen, names).Label(locales.ImportFrom()).Style(style.Width(200)).Changed() {
+		selectInput(&chosen, names).Label(locales.ImportFrom()).Style(style.Width(200)).OnChange(func() {
+			defer touch()
 			if i := slices.Index(names, chosen); i >= 0 {
 				a.chooseImportSource(st, a.importSources[i])
 			}
-		}
+		})
 		path := st.path
 		if st.src != nil {
 			path = st.src.Path
@@ -441,11 +439,10 @@ func (a *App) importTable(st *importState, statuses []importStatus) {
 		switch cols[col].ID {
 		case "check":
 			checked := r.checked && !s.skipped()
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep checked in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if checkbox(&checked, "").Label(h.Title()).Disabled(s.skipped()).Changed() {
+			checkbox(&checked, "").Label(h.Title()).Disabled(s.skipped()).OnChange(func() {
+				defer touch()
 				r.checked = checked
-			}
+			})
 		case "name":
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				a.hostIcon(h, 14, color)
@@ -495,9 +492,13 @@ func (a *App) importTable(st *importState, statuses []importStatus) {
 		}
 	})
 	// Enter, a double click or Space checks the row chosen, or unchecks it.
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if st.row >= 0 && st.row < len(st.rows) && !statuses[st.row].skipped() &&
-		(table.Submitted() || st.list.Shortcut(0, ui.KeySpace)) {
+	table.OnShortcut(0, ui.KeySpace, func() {
+		defer touch()
+		if st.row >= 0 && st.row < len(st.rows) && !statuses[st.row].skipped() {
+			st.rows[st.row].checked = !st.rows[st.row].checked
+		}
+	})
+	if st.row >= 0 && st.row < len(st.rows) && !statuses[st.row].skipped() && st.list.Submitted() {
 		st.rows[st.row].checked = !st.rows[st.row].checked
 	}
 }

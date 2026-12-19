@@ -44,11 +44,11 @@ func (a *App) shortcutsPageView() {
 	if optionAsAltShown {
 		ui.Column().Style(s.Gap(4), s.Padding(0, 0, 6, 0)).Children(func() {
 			on := a.settings.OptionAsAlt
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if checkbox(&on, locales.OptionAsAlt()).Changed() {
+			checkbox(&on, locales.OptionAsAlt()).OnChange(func() {
+				defer touch()
+
 				a.changeSettings(func() { a.settings.OptionAsAlt = on })
-			}
+			})
 			widgets.Muted(locales.OptionAsAltNote()).Style(s.FontSize(12), s.PaddingStart(18))
 		})
 	}
@@ -60,28 +60,27 @@ func (a *App) shortcutsPageView() {
 	p.list.Selected = &p.row
 	p.list.Label = func(i int) string { return shortcutActions[i].title() }
 	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	table := tableView(&p.list, cols, len(shortcutActions), func(row, col int) {
+	tableView(&p.list, cols, len(shortcutActions), func(row, col int) {
 		act := &shortcutActions[row]
 		switch col {
 		case 0:
 			ui.Text(act.title()).Style(s.SingleLine(true))
 		case 1:
-			t := ui.Text(a.shortcutLabel(act.id)).Style(s.SingleLine(true))
+			attrs := []s.Attr{s.SingleLine(true)}
 			if *act.field(&a.settings.Shortcuts) != "" {
-				// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-				t.Bold() // the user's
+				attrs = append(attrs, s.FontWeight(s.Bold)) // the user's
 			}
+			ui.Text(a.shortcutLabel(act.id)).Style(attrs...)
 		case 2:
-			t := ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(s.SingleLine(true))
+			attrs := []s.Attr{s.SingleLine(true)}
 			if row != p.row {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				t.TextColor(theme.TextMuted)
+				attrs = append(attrs, s.TextColor(theme.TextMuted))
 			}
+			ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(attrs...)
 		}
 	}).Style(s.Height(328))
 	chosen := p.row >= 0 && p.row < len(shortcutActions)
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if table.Submitted() && chosen {
+	if p.list.Submitted() && chosen {
 		a.startCapture(shortcutActions[p.row].id)
 	}
 	ui.Row().Style(s.Gap(8)).Children(func() {
@@ -135,13 +134,12 @@ func (a *App) captureDialog() {
 			if cp.taken {
 				text = cp.key.label(goos, act.digits)
 			}
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			field := ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border), s.Background(theme.Surface)).
+			field := ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border), s.Background(theme.Surface), s.Focused(s.BorderWidth(2), s.BorderColor(theme.Accent))).
 				Focusable().AutoFocus().Label(locales.ShortcutCaptureTitle(act.title())).
-				HandleInput(func(ev ui.InputEvent) bool {
+				OnKey(func(ev ui.KeyEvent) bool {
 					// Escape alone closes the dialog; the modifiers alone
 					// wait for a key.
-					if ev.Kind != ui.InputKeyDown || ev.Key == ui.KeyUnknown || ev.Key == ui.KeyEscape && ev.Mods == 0 {
+					if ev.Key == ui.KeyUnknown || ev.Key == ui.KeyEscape && ev.Mods == 0 {
 						return false
 					}
 					k := keyCombo{ev.Mods, ev.Key}
@@ -149,18 +147,15 @@ func (a *App) captureDialog() {
 						k.Key = ui.Key1
 					}
 					cp.key, cp.taken = k, true
+					touch()
 					return true
 				})
-			if field.Focused() {
-				// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				field.Border(2, theme.Accent)
-			}
 			field.Children(func() {
-				t := ui.Text(text).Style(s.FontSize(16))
+				attrs := []s.Attr{s.FontSize(16)}
 				if !cp.taken {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t.TextColor(theme.TextMuted)
+					attrs = append(attrs, s.TextColor(theme.TextMuted))
 				}
+				ui.Text(text).Style(attrs...)
 			})
 			problem := keyOK
 			if cp.taken {

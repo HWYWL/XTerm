@@ -99,7 +99,6 @@ func (a *App) procAPI() processAPI {
 	return a.processes.api
 }
 
-// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // procState is a session's Processes tab: the list, its filter, sort
 // and choice, and the processes opened in tabs below it.
 type procState struct {
@@ -125,7 +124,6 @@ type procState struct {
 	tab  int
 }
 
-// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // procTab is a process opened below the list.
 type procTab struct {
 	pid   int
@@ -259,10 +257,8 @@ func (a *App) processPanel() {
 			a.procList(s)
 			return
 		}
-		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.processes.listPct in a *ui.Signal and pass it
-		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
 		split := splitPanes(&a.processes.listPct, true, true, func() { a.procList(s) }, func() { a.procDetails(s) }).
-			SplitReset(defaultProcListPct).Style(style.Grow(1))
+			Reset(defaultProcListPct).Style(style.Grow(1))
 		a.splitMoved(split, &a.processes.listPct, procListLimits)
 	})
 }
@@ -270,9 +266,7 @@ func (a *App) processPanel() {
 func (a *App) procToolbar(s *Session) {
 	ps := &s.procs
 	ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep ps.filter in a *ui.Signal and pass it
 		searchField(&ps.filter).Placeholder(locales.ProcFilter()).Label(locales.ProcFilter()).Style(style.Width(320), style.Shrink(1), style.MinWidth(120))
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case !execAllowed(s.Host):
 			widgets.Muted(locales.MonitorOff())
@@ -322,7 +316,6 @@ func (a *App) procList(s *Session) {
 		}
 	}
 	connected := s.status == statusConnected
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 	t := tableView(&ps.table, procColumns(), len(view), func(row, col int) {
 		p := view[row]
 		switch col {
@@ -343,14 +336,12 @@ func (a *App) procList(s *Session) {
 		}
 	}).Style(style.Grow(1)).Label(locales.TabProcesses())
 	if !connected {
-		// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-		t.Style(ui.LiveOpacity(0.5)) // the last list, from before the connection ended
+		t = t.Style(ui.LiveOpacity(0.5)) // the last list, from before the connection ended
 	}
 	if ps.row >= 0 && ps.row < len(view) {
 		ps.pid = view[ps.row].PID
 	}
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if t.Submitted() && ps.row >= 0 && ps.row < len(view) {
+	if ps.table.Submitted() && ps.row >= 0 && ps.row < len(view) {
 		a.openProcDialog(s, view[ps.row])
 	}
 }
@@ -377,24 +368,30 @@ func (a *App) procMenu(m *ui.Menu, s *Session, p monitor.Process) {
 		c.WriteClipboard(p.Args)
 	})
 	m.Separator()
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if m.Item(locales.ProcOpenDetails()).Disabled(!connected).Chosen() && connected {
-		a.openProcDialog(s, p)
-	}
+	m.Item(locales.ProcOpenDetails()).Disabled(!connected).OnClick(func() {
+		defer touch()
+		if connected {
+			a.openProcDialog(s, p)
+		}
+	})
 	m.Separator()
 	m.Submenu(locales.ProcSendSignal(), func(m *ui.Menu) {
 		for _, sig := range monitor.Signals {
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item("SIG"+sig).ID(sig).Trailing(signalShort(sig)).Subtitle(signalText(sig)).
-				Disabled(!connected).Chosen() && connected {
-				a.askSignal(s, p, sig, false)
-			}
+			m.Item("SIG" + sig).ID(sig).Trailing(signalShort(sig)).Subtitle(signalText(sig)).
+				Disabled(!connected).OnClick(func() {
+				defer touch()
+				if connected {
+					a.askSignal(s, p, sig, false)
+				}
+			})
 		}
 	})
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if m.Item(locales.ProcKill()).Danger().Disabled(!connected).Chosen() && connected {
-		a.askSignal(s, p, "TERM", true)
-	}
+	m.Item(locales.ProcKill()).Danger().Disabled(!connected).OnClick(func() {
+		defer touch()
+		if connected {
+			a.askSignal(s, p, "TERM", true)
+		}
+	})
 	m.Separator()
 	m.Item(locales.Refresh()).OnClick(func() {
 		defer touch()
@@ -531,45 +528,34 @@ func (a *App) closeProcTab(s *Session, i int) {
 func (a *App) procDetails(s *Session) {
 	ps := &s.procs
 	ps.tab = min(max(ps.tab, 0), len(ps.tabs)-1)
-	closed := -1
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Row().Style(style.Background(colors.sidebar), style.BorderColor(colors.line), style.Padding(0, 4, 0, 4), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): ui.TabsBase takes a signal in 1.0, not a pointer: keep ps.tab in a *ui.Signal and pass it
 			tabs := tabsBase(&ps.tab)
-			// TODO(mygo 1.0): .Clip is an attribute now: put s.Overflow(s.Clip) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-			tabs.List.Grow(1).MinWidth(0).Clip().Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			tabs.List.Style(style.Grow(1), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
 				for i, t := range ps.tabs {
-					// TODO(mygo 1.0): .Tab() takes no index in 1.0: the first call makes tab 0, the next tab 1, so call it in their order (it was i)
-					// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .AlignItems is an attribute now: put s.Align(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Row is an attribute now: put s.Direction(s.Horizontal) in the element's Style, given a signal or a function of the state
-					tab := tabs.Tab().Row().Gap(6).AlignItems(style.Center).Padding(5, 6, 4, 10).
-						MinWidth(0).Shrink(1).Tooltip(t.title()).BorderWidth(0, 1, 0, 0).BorderColor(colors.line)
+					i, t := i, t
 					selected := i == ps.tab
-					if selected {
-						tab.Background(theme.Background)
+					attrs := []style.Attr{
+						style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(5, 6, 4, 10),
+						style.MinWidth(0), style.Shrink(1), style.BorderWidth(0, 1, 0, 0), style.BorderColor(colors.line),
 					}
-					hovered := tab.Hovered()
+					if selected {
+						attrs = append(attrs, style.Background(theme.Background))
+					}
+					tab := tabs.Tab().Style(attrs...).Tooltip(t.title())
 					tab.Children(func() {
 						if selected {
 							ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Height(2), style.Background(theme.Accent))
 						}
-						name := ui.Text(t.title()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5))
+						nameAttrs := []style.Attr{style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.FontSize(12.5)}
 						if !selected {
-							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-							name.TextColor(theme.TextMuted)
+							nameAttrs = append(nameAttrs, style.TextColor(theme.TextMuted))
 						}
-						if procTabClose(hovered || selected) {
-							closed = i
-						}
+						ui.Text(t.title()).Style(nameAttrs...)
+						procTabClose(selected, func() {
+							defer touch()
+							a.closeProcTab(s, i)
+						})
 					})
 				}
 			})
@@ -581,36 +567,24 @@ func (a *App) procDetails(s *Session) {
 			a.procTabView(s, t)
 		}
 	})
-	if closed >= 0 {
-		a.closeProcTab(s, closed)
-	}
 }
 
-// procTabClose is the × of a process's tab, shown while the pointer is
-// over the tab or it is chosen; it tells whether it was clicked.
-func procTabClose(show bool) bool {
+// procTabClose is the × of a process's tab, shown while the tab is
+// chosen or the pointer is over it; onClose runs when it is clicked.
+func procTabClose(show bool, onClose func()) {
 	label := locales.Close()
-	b := ui.Box().Key("close").Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true)).Role(ui.RoleButton).Label(label).Tooltip(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	over := b.Hovered()
-	if over {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(theme.Text.Alpha(0.08))
-	}
+	b := ui.Box().Key("close").Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.NoShrink(true), style.Hover(style.Background(theme.Text.Alpha(0.08)))).Role(ui.RoleButton).Label(label).Tooltip(label)
 	b.Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if show || over {
+		if show {
 			ui.Icon(icons.Get("x")).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
 		}
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return b.Clicked()
+	b.OnClick(onClose)
 }
 
 func (a *App) procTabView(s *Session, t *procTab) {
 	connected := s.status == statusConnected
 	ui.Column().Key(t).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case t.loading && t.d.PID == 0:
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(10)).Children(func() {
@@ -621,17 +595,17 @@ func (a *App) procTabView(s *Session, t *procTab) {
 		case t.err != nil && t.d.PID == 0:
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
 				ui.Text(procDetailsError(t)).Style(style.TextColor(theme.Danger), style.Shrink(1), style.MinWidth(0))
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if connected && ui.Button(locales.Retry()).Clicked() {
-					a.readProcTab(s, t)
+				if connected {
+					ui.Button(locales.Retry()).OnClick(func() {
+						defer touch()
+						a.readProcTab(s, t)
+					})
 				}
 			})
 			return
 		}
-		// TODO(mygo 1.0): ui.SplitPercent takes a signal in 1.0, not a pointer: keep a.processes.fieldsPct in a *ui.Signal and pass it
-		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
 		split := splitPanes(&a.processes.fieldsPct, false, true, func() { a.procFields(t) }, func() { a.procEnv(t) }).
-			SplitReset(defaultProcFieldsPct).Style(style.Grow(1))
+			Reset(defaultProcFieldsPct).Style(style.Grow(1))
 		a.splitMoved(split, &a.processes.fieldsPct, procFieldsLimits)
 	})
 }
@@ -666,7 +640,6 @@ func procFields(t *procTab) []procField {
 func (a *App) procTabTools(s *Session, t *procTab) {
 	c := ui.Current()
 	ui.Row().Key(t).Style(style.Gap(4), style.Align(style.Center), style.Padding(0, 4, 0, 4), style.NoShrink(true)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if t.loading {
 			ui.Spinner().Label(locales.ReadingServerInfo())
 		} else if t.err != nil && t.d.PID != 0 {
@@ -674,21 +647,24 @@ func (a *App) procTabTools(s *Session, t *procTab) {
 			msg := procDetailsError(t)
 			ui.Text(msg).Style(style.TextColor(theme.Danger), style.FontSize(12), style.SingleLine(true), style.MaxWidth(320)).Tooltip(msg)
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("copy", locales.Copy()).Clicked() && t.d.PID != 0 {
-			c.WriteClipboard(procDetailsSummary(t))
-		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("refresh-cw", locales.Refresh()).Clicked() && s.status == statusConnected {
-			a.readProcTab(s, t)
-		}
+		widgets.IconButton("copy", locales.Copy()).OnClick(func() {
+			defer touch()
+			if t.d.PID != 0 {
+				c.WriteClipboard(procDetailsSummary(t))
+			}
+		})
+		widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+			defer touch()
+			if s.status == statusConnected {
+				a.readProcTab(s, t)
+			}
+		})
 	})
 }
 
 func (a *App) procFields(t *procTab) {
 	scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Padding(8, 10, 8, 10), style.Gap(6)).Children(func() {
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, f := range procFields(t) {
 				ui.Row().Key(i).Style(style.Gap(10), style.Align(style.Start)).Children(func() {
 					widgets.Muted(f.label).Style(style.Width(120), style.NoShrink(true))
@@ -739,11 +715,12 @@ func (a *App) procEnv(t *procTab) {
 				widgets.Muted(strconv.Itoa(len(env)))
 			}
 			ui.Spacer()
-			cp := widgets.IconButton("copy", locales.EnvCopyAll())
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if cp.Clicked() && len(env) > 0 {
-				c.WriteClipboard(envText(env))
-			}
+			widgets.IconButton("copy", locales.EnvCopyAll()).OnClick(func() {
+				defer touch()
+				if len(env) > 0 {
+					c.WriteClipboard(envText(env))
+				}
+			})
 		})
 		t.env.Selected = &t.envRow
 		t.env.Label = func(i int) string { return env[i].Name }
@@ -769,7 +746,6 @@ func (a *App) procEnv(t *procTab) {
 				c.WriteClipboard(envText(env))
 			})
 		}
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 		tableView(&t.env, envColumns(), len(env), func(row, col int) {
 			v := env[row]
 			if col == 0 {
@@ -904,16 +880,22 @@ func (a *App) signalDialogs() {
 	if d == nil {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() { a.signalDialogView(d) })
 	// Closed, or its session is gone.
-	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
+	if d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
+		a.closeSignalDialog()
+		return
+	}
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on bool, _ bool) {
+		if on {
+			return
+		}
 		if a.processes.dlg == d {
 			a.closeSignalDialog()
 		}
-	}
+		touch()
+	})
+	ui.Dialog(open, func(panel ui.Element) { a.signalDialogView(d) })
 }
 
 func (a *App) signalDialogView(d *signalDialog) {
@@ -931,12 +913,10 @@ func (a *App) signalDialogView(d *signalDialog) {
 		}
 		ui.Text(title).Style(style.FontSize(16), style.FontWeight(style.Bold))
 		ui.Text(body)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.err != nil && !d.gone {
 			ui.Text(signalErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.busy {
 				ui.Spinner()
 				if d.waiting {
@@ -944,7 +924,6 @@ func (a *App) signalDialogView(d *signalDialog) {
 				}
 			}
 			ui.Spacer()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.gone {
 				ui.PrimaryButton(locales.Close()).OnClick(func() {
 					defer touch()
@@ -958,11 +937,12 @@ func (a *App) signalDialogView(d *signalDialog) {
 
 				a.closeSignalDialog()
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.PrimaryButton(ok).Disabled(d.busy).Clicked() && a.processes.dlg == d {
-				a.sendSignal(d)
-			}
+			ui.PrimaryButton(ok).Disabled(d.busy).OnClick(func() {
+				defer touch()
+				if a.processes.dlg == d {
+					a.sendSignal(d)
+				}
+			})
 		})
 	})
 }

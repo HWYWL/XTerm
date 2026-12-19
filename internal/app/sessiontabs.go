@@ -32,29 +32,22 @@ const sessionTabMaxWidth = 180
 // do, and the wheel over them scrolls them (sessionTabsWheel).
 func (a *App) sessionTabs() {
 	top, bottom := glassTone()
-	// TODO(mygo 1.0): .Gradient(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, ui.GradientFill(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	bar := ui.Row().Style(style.Height(sessionTabBarHeight), style.Padding(0, 6, 0, 6), style.Gap(2), style.Align(style.Center), style.Radius(sessionTabRadius), style.BorderWidth(1), style.BorderColor(colors.frame), style.Overflow(style.Clip), ui.GradientFill(ui.LinearGradient{From: top, To: bottom, Angle: 180})).
 		ContextMenu(a.sidebarMenu)
-	// What the tabs change runs once the row is built: closing a tab in
-	// the tab would leave the tabs after it to build with fewer sessions
-	// than the row was given.
-	var closing *Session
-	var after func()
 	bar.Children(func() {
 		// The button that hides the left side, and shows it again.
 		a.sidebarButton()
-		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-		scrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
-			TrackScroll(&a.tabsScroll).HandleInput(a.sessionTabsWheel).Children(func() {
+		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
+			TrackScroll(a.sessionTabsState()).OnScroll(a.sessionTabsWheel).Children(func() {
 			ui.Row().Style(style.Gap(4), style.NoShrink(true), style.Align(style.Center)).Children(func() {
 				for i, s := range a.sessions {
-					if a.sessionTab(i, s, &after) {
-						closing = s
-					}
+					a.sessionTab(i, s)
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if len(a.sessions) > 0 && widgets.IconButton("plus", locales.NewTabBeside()).Clicked() {
-					a.newTabBeside()
+				if len(a.sessions) > 0 {
+					widgets.IconButton("plus", locales.NewTabBeside()).OnClick(func() {
+						defer touch()
+						a.newTabBeside()
+					})
 				}
 			})
 		})
@@ -76,15 +69,17 @@ func (a *App) sessionTabs() {
 		}
 		// Light or dark: the icon says what the click gives, and the
 		// choice is kept with the appearance setting.
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 		if a.dark {
 			headerButton("sun", locales.AppearanceLight()).OnClick(func() {
 				defer touch()
 
 				a.toggleAppearance()
 			})
-		} else if headerButton("moon", locales.AppearanceDark()).Clicked() {
-			a.toggleAppearance()
+		} else {
+			headerButton("moon", locales.AppearanceDark()).OnClick(func() {
+				defer touch()
+				a.toggleAppearance()
+			})
 		}
 		headerButton("settings", locales.Options()).OnClick(func() {
 			defer touch()
@@ -92,33 +87,21 @@ func (a *App) sessionTabs() {
 			a.openOptions()
 		})
 	})
-	if closing != nil {
-		a.closeSession(closing)
-	}
-	if after != nil {
-		after()
-	}
 }
 
-// sessionTab is the tab of s, at index i of the sessions. It reports
-// whether the user closed it, and sets after to what its context menu
-// chose, which runs once the row is built.
-func (a *App) sessionTab(i int, s *Session, after *func()) (closed bool) {
+// sessionTab is the tab of s, at index i of the sessions.
+func (a *App) sessionTab(i int, s *Session) {
 	active := i == a.active
 	// Each tab in a pill of its own, its corners round as its height, so
 	// that the tabs show their bounds apart.
-	tab := ui.Row().Key(s.ID).Style(style.Gap(6), style.Padding(0, 8), style.Height(24), style.Radius(12), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer), style.BorderWidth(1), style.BorderColor(theme.Border)).Role(ui.RoleTab).Label(listLabel(s)).
-		AccessSelected(active)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	switch {
-	case active:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		tab.Background(theme.Background)
-	case tab.Hovered():
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		tab.Background(theme.SurfaceHover)
+	tabAttrs := []style.Attr{style.Gap(6), style.Padding(0, 8), style.Height(24), style.Radius(12), style.Align(style.Center), style.NoShrink(true), style.Cursor(style.CursorPointer), style.BorderWidth(1), style.BorderColor(theme.Border)}
+	if active {
+		tabAttrs = append(tabAttrs, style.Background(theme.Background))
+	} else {
+		tabAttrs = append(tabAttrs, style.Hover(style.Background(theme.SurfaceHover)))
 	}
-	// TODO(mygo 1.0): this handler changes a.active, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+	tab := ui.Row().Key(s.ID).Style(tabAttrs...).Role(ui.RoleTab).Label(listLabel(s)).
+		AccessSelected(active)
 	tab.OnClick(func() {
 		defer touch()
 
@@ -127,36 +110,29 @@ func (a *App) sessionTab(i int, s *Session, after *func()) (closed bool) {
 			a.setLeftPage(leftSessions)
 		}
 	})
-	a.tabMenu(tab, s, &closed, after)
+	a.tabMenu(tab, s)
 	tab.Children(func() {
 		tabMark(s, active)
-		name := ui.Text(listLabel(s)).Style(style.SingleLine(true), style.MaxWidth(sessionTabMaxWidth), style.Ellipsis("…"))
+		nameAttrs := []style.Attr{style.SingleLine(true), style.MaxWidth(sessionTabMaxWidth), style.Ellipsis("…")}
 		if active {
-			// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-			name.Bold()
+			nameAttrs = append(nameAttrs, style.FontWeight(style.Bold))
 		}
+		ui.Text(listLabel(s)).Style(nameAttrs...)
 		// As on the rows of the session list, the close button shows on
-		// the selected tab and on the one hovered.
-		closeBtn := widgets.IconButton("x", locales.CloseSession()).Style(style.Width(18), style.Height(18))
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if !active && !tab.Hovered() {
-			// TODO(mygo 1.0): .Invisible is an attribute now: put s.Invisible(true) in the element's Style, given a signal or a function of the state
-			closeBtn.Invisible()
-		}
-		// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		// the selected tab.
+		closeBtn := widgets.IconButton("x", locales.CloseSession()).Style(style.Width(18), style.Height(18), style.Invisible(!active))
 		closeBtn.OnClick(func() {
 			defer touch()
 
-			closed = true
+			a.closeSession(s)
 		})
 	})
-	return closed
 }
 
 // tabMenu is the context menu of s's tab, as FinalShell's: duplicate the
 // tab, connect it or every tab, disconnect it, close it, close the other
 // tabs or all of them.
-func (a *App) tabMenu(tab ui.Element, s *Session, closed *bool, after *func()) {
+func (a *App) tabMenu(tab ui.Element, s *Session) {
 	tab.ContextMenu(func(m *ui.Menu) {
 		m.Item(locales.DuplicateTab()).Disabled(!canDuplicate(s)).OnClick(func() {
 			defer touch()
@@ -169,12 +145,11 @@ func (a *App) tabMenu(tab ui.Element, s *Session, closed *bool, after *func()) {
 
 			a.reconnect(s)
 		})
-		// TODO(mygo 1.0): this handler changes *after, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.ConnectAll()).Disabled(!a.anyTabToConnect()).OnClick(func() {
 			defer touch()
 
 			tabs := slices.Clone(a.sessions)
-			*after = func() { a.connectTabs(tabs) }
+			a.connectTabs(tabs)
 		})
 		m.Separator()
 		m.Item(locales.Disconnect()).Disabled(s.status != statusConnected && s.status != statusConnecting).OnClick(func() {
@@ -183,22 +158,21 @@ func (a *App) tabMenu(tab ui.Element, s *Session, closed *bool, after *func()) {
 			a.disconnectSession(s)
 		})
 		m.Separator()
-		// TODO(mygo 1.0): this handler changes *closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(locales.Close()).Danger().OnClick(func() {
 			defer touch()
 
-			*closed = true
+			a.closeSession(s)
 		})
 		m.Separator()
 		m.Item(locales.CloseOtherTabs()).Disabled(s.isPanelTab() || len(a.sessions) < 2).OnClick(func() {
 			defer touch()
 
-			*after = func() { a.closeOtherTabs(s) }
+			a.closeOtherTabs(s)
 		})
 		m.Item(locales.CloseAllTabs()).OnClick(func() {
 			defer touch()
 
-			*after = func() { a.closeAllTabs() }
+			a.closeAllTabs()
 		})
 	})
 }
@@ -341,15 +315,28 @@ func (a *App) closeAllTabs() {
 	}
 }
 
+// sessionTabsStates keeps the scroll state of each window's session tabs
+// in MyGo 1.0's ScrollState.
+var sessionTabsStates = map[*App]*ui.ScrollState{}
+
+// sessionTabsState is the scroll state of the session tabs.
+func (a *App) sessionTabsState() *ui.ScrollState {
+	st := sessionTabsStates[a]
+	if st == nil {
+		st = ui.NewScrollState()
+		sessionTabsStates[a] = st
+	}
+	return st
+}
+
 // sessionTabsWheel has the vertical wheel, or a vertical swipe of a
 // touchpad, over the session tabs scroll them sideways while they do not
 // fit: down toward the last tab, as tabsWheel does for the bottom panel's.
-func (a *App) sessionTabsWheel(ev ui.InputEvent) bool {
-	s := &a.tabsScroll
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if ev.Kind != ui.InputScroll || ev.DX != 0 || ev.DY == 0 || s.MaxX <= 0 || ev.Mods&ui.Ctrl != 0 {
+func (a *App) sessionTabsWheel(ev ui.ScrollEvent) bool {
+	s := a.sessionTabsState()
+	if ev.DX != 0 || ev.DY == 0 || s.MaxX() <= 0 || ev.Mods&ui.Ctrl != 0 {
 		return false
 	}
-	s.X = min(max(s.X+ev.DY, 0), s.MaxX)
+	s.ScrollTo(min(max(s.X()+ev.DY, 0), s.MaxX()), 0)
 	return true
 }

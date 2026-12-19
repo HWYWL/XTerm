@@ -87,7 +87,11 @@ func (a *App) passwordView() {
 		}
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.pwText in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		submit := textInput(&a.pwText).Password(true).AutoFocus().Submitted()
+		textInput(&a.pwText).Password(true).OnSubmit(func() {
+			defer touch()
+
+			a.passwordEntered()
+		}).AutoFocus()
 		ui.Column().Style(style.Gap(4)).Children(func() {
 			a.rememberBox(&a.pwRemember, need.passphrase)
 			widgets.Muted(a.rememberNote(a.pwRemember)).Style(style.FontSize(12))
@@ -103,12 +107,9 @@ func (a *App) passwordView() {
 			ui.PrimaryButton(locales.Connect()).OnClick(func() {
 				defer touch()
 
-				submit = true
+				a.passwordEntered()
 			})
 		})
-		if submit {
-			a.passwordEntered()
-		}
 	})
 }
 

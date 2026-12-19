@@ -208,17 +208,20 @@ func (a *App) objectTransferRow(s *Session, t *objectTransfer) {
 			ui.Icon(icons.Get(icon)).Style(style.FontSize(11), style.TextColor(color))
 			ui.Text(t.name).Style(style.FontSize(11.5), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(t.where)
 			ui.Spacer()
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if t.running() {
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-				if widgets.IconButton("x", locales.Cancel()).Clicked() {
+				widgets.IconButton("x", locales.Cancel()).OnClick(func() {
+					defer touch()
+
 					if t.cancel != nil {
 						t.cancel()
 					}
-					return
-				}
-			} else if widgets.IconButton("x", locales.ObjectClear()).Clicked() {
-				t.removed = true
+				})
+			} else {
+				widgets.IconButton("x", locales.ObjectClear()).OnClick(func() {
+					defer touch()
+
+					t.removed = true
+				})
 			}
 		})
 		ui.Box().Style(style.Width(style.Fill), style.Height(5), style.Radius(3), style.Background(colors.line), style.Overflow(style.Clip)).Children(func() {
@@ -233,14 +236,11 @@ func (a *App) objectTransferRow(s *Session, t *objectTransfer) {
 		if t.err != nil {
 			text = describeError(t.err)
 		}
-		line := ui.Text(text).Style(style.FontSize(10.5), style.SingleLine(true)).Tooltip(text)
+		lineColor := theme.TextMuted
 		if t.err != nil {
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			line.TextColor(theme.Danger)
-		} else {
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			line.TextColor(theme.TextMuted)
+			lineColor = theme.Danger
 		}
+		ui.Text(text).Style(style.FontSize(10.5), style.SingleLine(true), style.TextColor(lineColor)).Tooltip(text)
 	})
 }
 

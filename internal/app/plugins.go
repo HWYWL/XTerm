@@ -436,18 +436,18 @@ func (a *App) pluginChip(id, name string, n int) {
 // the pin and the switch.
 func (a *App) pluginTile(p pluginDef) {
 	on := a.plugins.isOn(p.id)
-	tile := ui.Column().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(108), style.Padding(10, 12, 8, 12), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border))
+	tileAttrs := []style.Attr{style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(108), style.Padding(10, 12, 8, 12), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border)}
 	if on {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		tile.Border(1, theme.Accent.Alpha(0.5))
+		tileAttrs = append(tileAttrs, style.BorderWidth(1), style.BorderColor(theme.Accent.Alpha(0.5)))
 	}
+	tile := ui.Column().Style(tileAttrs...)
 	tile.Children(func() {
 		canOpen := on && p.kind == pluginOpen
-		head := ui.Row().Style(style.Gap(8), style.Align(style.Start), style.Grow(1), style.MinHeight(0))
+		headAttrs := []style.Attr{style.Gap(8), style.Align(style.Start), style.Grow(1), style.MinHeight(0)}
 		if canOpen {
-			// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-			head.Cursor(style.CursorPointer)
+			headAttrs = append(headAttrs, style.Cursor(style.CursorPointer))
 		}
+		head := ui.Row().Style(headAttrs...)
 		head.Children(func() {
 			color := theme.TextMuted
 			if on {
@@ -455,17 +455,19 @@ func (a *App) pluginTile(p pluginDef) {
 			}
 			ui.Icon(icons.Get(p.icon)).Style(style.FontSize(20), style.TextColor(color), style.NoShrink(true))
 			ui.Column().Style(style.Gap(2), style.Grow(1), style.MinWidth(0)).Children(func() {
-				name := ui.Text(p.name()).Style(style.FontSize(12), style.SingleLine(true), style.MinWidth(0))
+				nameAttrs := []style.Attr{style.FontSize(12), style.SingleLine(true), style.MinWidth(0)}
 				if on {
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-					name.FontWeight(600)
+					nameAttrs = append(nameAttrs, style.FontWeight(style.Semibold))
 				}
+				ui.Text(p.name()).Style(nameAttrs...)
 				ui.Text(p.desc()).Style(style.FontSize(10), style.TextColor(theme.TextMuted), style.MaxLines(2), style.Ellipsis("…"))
 			})
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if canOpen && head.Clicked() {
-			a.openPlugin(p.id)
+		if canOpen {
+			head.OnClick(func() {
+				defer touch()
+				a.openPlugin(p.id)
+			})
 		}
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 			// The switch's own state is read back below: the widget writes
@@ -497,12 +499,11 @@ func (a *App) pluginTile(p pluginDef) {
 				})
 			}
 			switched := on
-			// TODO(mygo 1.0): ui.Switch takes a signal in 1.0, not a pointer: keep switched in a *ui.Signal and pass it
-			// TODO(mygo 1.0): ui.Switch takes a label in 1.0, as Checkbox does: switchToggle(on, "Label")
-			switchToggle(&switched).Label(p.name()).Style(style.NoShrink(true))
-			if switched != on {
+			sw := switchToggle(&switched).Label(p.name()).Style(style.NoShrink(true))
+			sw.OnChange(func() {
+				defer touch()
 				a.setPlugin(p.id, switched)
-			}
+			})
 		})
 	})
 }

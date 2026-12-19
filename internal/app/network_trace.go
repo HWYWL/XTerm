@@ -103,14 +103,18 @@ func (a *App) traceTools(s *Session, t *netTab) {
 		case tr.r.Tool != "":
 			widgets.Muted(traceToolText(tr.r)).Style(style.FontSize(12), style.SingleLine(true))
 		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("copy", locales.Copy()).Clicked() && len(tr.r.Hops) > 0 {
-			c.WriteClipboard(a.traceText(tr))
-		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		if widgets.IconButton("refresh-cw", locales.TraceAgain()).Clicked() && canTrace(s) {
-			a.runTrace(s, tr)
-		}
+		widgets.IconButton("copy", locales.Copy()).OnClick(func() {
+			defer touch()
+			if len(tr.r.Hops) > 0 {
+				c.WriteClipboard(a.traceText(tr))
+			}
+		})
+		widgets.IconButton("refresh-cw", locales.TraceAgain()).OnClick(func() {
+			defer touch()
+			if canTrace(s) {
+				a.runTrace(s, tr)
+			}
+		})
 	})
 }
 
@@ -183,9 +187,11 @@ func (a *App) traceView(s *Session, t *netTab) {
 		case r.Done && r.Err != nil:
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 10)).Children(func() {
 				ui.Text(traceErrorText(r.Err)).Style(style.TextColor(theme.Danger), style.Shrink(1), style.MinWidth(0))
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if canTrace(s) && !errors.Is(r.Err, monitor.ErrNoTraceTool) && ui.Button(locales.Retry()).Clicked() {
-					a.runTrace(s, tr)
+				if canTrace(s) && !errors.Is(r.Err, monitor.ErrNoTraceTool) {
+					ui.Button(locales.Retry()).OnClick(func() {
+						defer touch()
+						a.runTrace(s, tr)
+					})
 				}
 			})
 			if len(r.Hops) == 0 {
@@ -212,10 +218,12 @@ func (a *App) traceView(s *Session, t *netTab) {
 				c.WriteClipboard(hops[row].IP)
 			})
 			m.Separator()
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if m.Item(locales.TraceRoute()).Disabled(!canTrace(s)).Chosen() && canTrace(s) {
-				a.startTrace(s, hops[row].IP)
-			}
+			m.Item(locales.TraceRoute()).Disabled(!canTrace(s)).OnClick(func() {
+				defer touch()
+				if canTrace(s) {
+					a.startTrace(s, hops[row].IP)
+				}
+			})
 		}
 		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 		tableView(&tr.table, cols, len(hops), func(row, col int) {
@@ -312,10 +320,11 @@ type traceDialog struct {
 	s      *Session
 	target string
 	bad    bool // what was typed cannot be traced
+	open   bool
 }
 
 func (a *App) openTraceDialog(s *Session, target string) {
-	a.network.dlg = &traceDialog{s: s, target: target}
+	a.network.dlg = &traceDialog{s: s, target: target, open: true}
 }
 
 // traceDialogs draws the trace dialog while it is open, as a modal of
@@ -325,56 +334,53 @@ func (a *App) traceDialogs() {
 	if d == nil {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() {
+	if !d.open {
+		a.network.dlg = nil
+		return
+	}
+	submit := func() {
+		target := strings.TrimSpace(d.target)
+		if !monitor.ValidTraceTarget(target) {
+			d.bad = true
+			return
+		}
+		d.open = false
+		if a.network.dlg == d {
+			a.network.dlg = nil
+		}
+		if canTrace(d.s) && slices.Contains(a.sessions, d.s) {
+			a.startTrace(d.s, target)
+		}
+	}
+	modal(&d.open, func() {
 		ui.Column().Style(style.Width(380), style.Gap(12)).Children(func() {
 			ui.Text(locales.TraceRouteTo()).Style(style.FontSize(16), style.FontWeight(style.Bold))
-			go1 := false
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.target in a *ui.Signal and pass it
-			f := textInput(&d.target).Placeholder(locales.TracePlaceholder()).Label(locales.TracePlaceholder()).AutoFocus()
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if f.Changed() {
+			f := textInput(&d.target).Placeholder(locales.TracePlaceholder())
+			f.OnChange(func() {
+				defer touch()
 				d.bad = false
-			}
-			// TODO(mygo 1.0): this handler changes go1, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			})
 			f.OnSubmit(func() {
 				defer touch()
-
-				go1 = true
+				submit()
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			f.Label(locales.TracePlaceholder()).AutoFocus()
 			if d.bad {
 				ui.Text(locales.TraceInvalid()).Style(style.TextColor(theme.Danger))
 			}
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(locales.Cancel()).OnClick(func() {
 					defer touch()
-
-					open = false
+					d.open = false
 				})
 				ui.PrimaryButton(locales.TraceRoute()).OnClick(func() {
 					defer touch()
-
-					go1 = true
+					submit()
 				})
 			})
-			if go1 {
-				target := strings.TrimSpace(d.target)
-				if !monitor.ValidTraceTarget(target) {
-					d.bad = true
-					return
-				}
-				open = false
-				if canTrace(d.s) && slices.Contains(a.sessions, d.s) {
-					a.startTrace(d.s, target)
-				}
-			}
 		})
 	})
-	if !open || !slices.Contains(a.sessions, d.s) {
+	if !d.open || !slices.Contains(a.sessions, d.s) {
 		if a.network.dlg == d {
 			a.network.dlg = nil
 		}

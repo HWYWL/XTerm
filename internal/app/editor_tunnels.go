@@ -136,19 +136,18 @@ func (a *App) tunnelsPage(ed *connEditor) {
 				}
 			})
 		case 2:
-			text := ui.Text(tunnelTarget(t)).Style(style.SingleLine(true))
+			attrs := []style.Attr{style.SingleLine(true)}
 			if t.Kind == config.TunnelDynamic {
-				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-				text.TextColor(muted)
+				attrs = append(attrs, style.TextColor(muted))
 			}
+			ui.Text(tunnelTarget(t)).Style(attrs...)
 		case 3:
 			on := t.Enabled()
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if checkbox(&on, "").Label(locales.TunnelStartWithSession()).Changed() {
+			cb := checkbox(&on, "").Label(locales.TunnelStartWithSession())
+			cb.OnChange(func() {
+				defer touch()
 				te.list[row].Disabled = !on
-			}
+			})
 		}
 	}).Style(style.Height(220), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6))
 	table.Children(func() {
@@ -156,8 +155,7 @@ func (a *App) tunnelsPage(ed *connEditor) {
 			widgets.Muted(locales.TunnelsEmpty()).Style(style.Padding(36, 12))
 		}
 	})
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if table.Submitted() && te.row >= 0 {
+	if te.table.Submitted() && te.row >= 0 {
 		te.open(te.row)
 	}
 	chosen := te.row >= 0 && te.row < len(list)
@@ -167,17 +165,19 @@ func (a *App) tunnelsPage(ed *connEditor) {
 
 			te.open(-1)
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Button(locales.TunnelEdit()).Disabled(!chosen).Clicked() && chosen {
-			te.open(te.row)
-		}
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ui.Button(locales.TunnelRemove()).Disabled(!chosen).Clicked() && chosen {
-			te.list = slices.Delete(te.list, te.row, te.row+1)
-			te.row = min(te.row, len(te.list)-1)
-		}
+		ui.Button(locales.TunnelEdit()).Disabled(!chosen).OnClick(func() {
+			defer touch()
+			if chosen {
+				te.open(te.row)
+			}
+		})
+		ui.Button(locales.TunnelRemove()).Disabled(!chosen).OnClick(func() {
+			defer touch()
+			if chosen {
+				te.list = slices.Delete(te.list, te.row, te.row+1)
+				te.row = min(te.row, len(te.list)-1)
+			}
+		})
 	})
 	widgets.Muted(locales.TerminalNextConnect()).Style(style.FontSize(12))
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep te.dialog in a *ui.Signal and pass it
@@ -328,7 +328,6 @@ func publicWarning(k config.TunnelKind) string {
 // dialogView is the dialog that adds or changes a tunnel. Enter is OK,
 // and Escape, as a click outside, Cancel.
 func (te *tunnelEditor) dialogView() {
-	c := ui.Current()
 	f := &te.form
 	var errs map[tunnelField]string
 	if f.checked {
@@ -336,13 +335,10 @@ func (te *tunnelEditor) dialogView() {
 	}
 	// Enter where no field takes it, and in a text input, which takes it as
 	// submitting: the editor's Enter waits while the dialog shows.
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	submit := c.Shortcut(0, ui.KeyEnter)
-	input := func(e ui.Element) ui.Element {
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		submit = e.Submitted() || submit
-		return e
-	}
+	ui.Shortcut(0, ui.KeyEnter, func() {
+		defer touch()
+		te.saveDialog()
+	})
 	title := locales.TunnelNew()
 	if te.editing >= 0 {
 		title = locales.TunnelChange()
@@ -357,16 +353,17 @@ func (te *tunnelEditor) dialogView() {
 					labels[i] = tunnelKindLabel(k)
 				}
 				chosen := tunnelKindLabel(f.kind)
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if selectInput(&chosen, labels).Style(style.Width(200)).Changed() {
+				sel := selectInput(&chosen, labels).Style(style.Width(200))
+				sel.OnChange(func() {
+					defer touch()
 					f.kind = kinds[max(0, slices.Index(labels, chosen))]
-				}
+				})
 			}).Description(kindHint(f.kind))
 			ui.Field(locales.FieldListenPort(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.listenPort in a *ui.Signal and pass it
-				input(textInput(&f.listenPort).Style(style.Width(90)).AutoFocus())
+				textInput(&f.listenPort).OnSubmit(func() {
+					defer touch()
+					te.saveDialog()
+				}).Style(style.Width(90)).AutoFocus()
 			}).Error(errs[fieldListenPort])
 			loopback := locales.TunnelLoopbackNote()
 			if remoteSide(f.kind) {
@@ -376,63 +373,60 @@ func (te *tunnelEditor) dialogView() {
 				loopback = ""
 			}
 			ui.Field("", func() {
-				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep f.public in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if checkbox(&f.public, locales.TunnelOtherHosts()).Changed() && f.public && strings.TrimSpace(f.listenHost) == "" {
-					f.listenHost = "0.0.0.0"
-				}
+				cb := checkbox(&f.public, locales.TunnelOtherHosts())
+				cb.OnChange(func() {
+					defer touch()
+					if f.public && strings.TrimSpace(f.listenHost) == "" {
+						f.listenHost = "0.0.0.0"
+					}
+				})
 			}).Description(loopback)
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if f.public {
 				ui.Field(locales.FieldListenAddr(), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.listenHost in a *ui.Signal and pass it
-					input(textInput(&f.listenHost).Style(style.Width(200)))
+					textInput(&f.listenHost).OnSubmit(func() {
+						defer touch()
+						te.saveDialog()
+					}).Style(style.Width(200))
 				}).Error(errs[fieldListenHost])
-				// TODO(mygo 1.0): .Background(theme.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(style.Gap(8), style.Padding(8, 10), style.Radius(6), style.Background(theme.Warning.Alpha(0.12))).Children(func() {
 					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(15), style.TextColor(theme.Warning))
 					ui.Text(publicWarning(f.kind)).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
 				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if f.kind != config.TunnelDynamic {
 				placeholder := locales.TargetHostPlaceholderLocal()
 				if remoteSide(f.kind) {
 					placeholder = locales.TargetHostPlaceholderRemote()
 				}
 				ui.Field(locales.FieldTargetHost(), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.targetHost in a *ui.Signal and pass it
-					input(textInput(&f.targetHost).Placeholder(placeholder))
+					textInput(&f.targetHost).Placeholder(placeholder).OnSubmit(func() {
+						defer touch()
+						te.saveDialog()
+					})
 				}).Error(errs[fieldTargetHost])
 				ui.Field(locales.FieldTargetPort(), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.targetPort in a *ui.Signal and pass it
-					input(textInput(&f.targetPort).Style(style.Width(90)))
+					textInput(&f.targetPort).OnSubmit(func() {
+						defer touch()
+						te.saveDialog()
+					}).Style(style.Width(90))
 				}).Error(errs[fieldTargetPort])
 			}
 			ui.Field("", func() {
-				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep f.enabled in a *ui.Signal and pass it
 				checkbox(&f.enabled, locales.TunnelStartWithSession())
 			})
 		})
 		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-			// TODO(mygo 1.0): this handler changes te.dialog, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Cancel()).OnClick(func() {
 				defer touch()
 
 				te.dialog = false
 			})
-			// TODO(mygo 1.0): this handler changes submit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.PrimaryButton(locales.Ok()).OnClick(func() {
 				defer touch()
-
-				submit = true
+				te.saveDialog()
 			})
 		})
 	})
-	if submit {
-		te.saveDialog()
-	}
 }
 
 // kindHint says what a tunnel of kind does.

@@ -217,11 +217,11 @@ func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected bool) {
 			}
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				widgets.StatusDot(color)
-				st := ui.Text(text).Style(style.MaxLines(2), style.Shrink(1), style.MinWidth(0)).Tooltip(text)
+				textStyle := []style.Attr{style.MaxLines(2), style.Shrink(1), style.MinWidth(0)}
 				if run.err != nil && !run.starting {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					st.TextColor(theme.Danger)
+					textStyle = append(textStyle, style.TextColor(theme.Danger))
 				}
+				ui.Text(text).Style(textStyle...).Tooltip(text)
 			})
 			if run.fwd != nil {
 				if err := run.fwd.DialErr(); err != nil {
@@ -243,16 +243,19 @@ func (a *App) tunnelCell(s *Session, run *tunnelRun, col int, connected bool) {
 			ui.Text(locales.TunnelTraffic(formatSize(st.Up), formatSize(st.Down))).Style(style.SingleLine(true))
 		}
 	case 6:
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if run.fwd != nil || run.starting {
 			ui.Button(locales.TunnelStop()).OnClick(func() {
 				defer touch()
 
 				run.stop()
 			})
-		} else if ui.Button(locales.TunnelStart()).Disabled(!connected).Clicked() && connected {
-			a.startTunnel(s, run)
+		} else {
+			ui.Button(locales.TunnelStart()).Disabled(!connected).OnClick(func() {
+				defer touch()
+				if connected {
+					a.startTunnel(s, run)
+				}
+			})
 		}
 	}
 }

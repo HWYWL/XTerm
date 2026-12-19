@@ -24,13 +24,16 @@ type commandAction struct {
 
 // commandPaletteShortcut opens it: Cmd+Shift+P on macOS, Ctrl+Shift+P
 // elsewhere, as editors do.
-func commandPaletteShortcut() bool {
-	c := ui.Current()
+func (a *App) commandPaletteShortcut() {
+	mods := ui.Ctrl | ui.Shift
 	if runtime.GOOS == "darwin" {
-		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-		return c.Shortcut(ui.Super|ui.Shift, ui.KeyP)
+		mods = ui.Super | ui.Shift
 	}
-	return c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyP)
+	ui.Shortcut(mods, ui.KeyP, func() {
+		defer touch()
+		a.cmd.open = !a.cmd.open
+		a.cmd.query = ""
+	})
 }
 
 // commandActions are what the palette offers: a few actions, then every
@@ -81,9 +84,7 @@ func (a *App) commandPaletteView() {
 		Children(func() {
 			ui.Column().Style(style.Width(560), style.MaxWidth(style.Percent(92)), style.Padding(10), style.Gap(8), style.Radius(10), style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Border), style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 24, Spread: 0, Color: style.RGBA(0, 0, 0, 0.28)})).
 				Children(func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.cmd.query in a *ui.Signal and pass it
-					field := textInput(&a.cmd.query).Placeholder(locales.CommandSearch()).Label(locales.CommandPalette()).AutoFocus()
-					// TODO(mygo 1.0): this handler changes a.cmd.open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					field := textInput(&a.cmd.query).Placeholder(locales.CommandSearch())
 					field.OnSubmit(func() {
 						defer touch()
 
@@ -92,6 +93,8 @@ func (a *App) commandPaletteView() {
 							shown[0].run()
 						}
 					})
+					field.Label(locales.CommandPalette())
+					field.AutoFocus()
 					if len(shown) == 0 {
 						ui.Text(locales.CommandNoMatch()).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.Padding(8, 4))
 						return
@@ -100,12 +103,7 @@ func (a *App) commandPaletteView() {
 						if i >= 8 {
 							break
 						}
-						row := ui.Row().Style(style.Height(28), style.Padding(0, 8), style.Radius(6), style.Gap(8), style.Align(style.Center), style.Cursor(style.CursorPointer)).Role(ui.RoleButton).Label(action.label)
-						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-						if row.Hovered() {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							row.Background(theme.SurfaceHover)
-						}
+						row := ui.Row().Style(style.Height(28), style.Padding(0, 8), style.Radius(6), style.Gap(8), style.Align(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(theme.SurfaceHover))).Role(ui.RoleButton).Label(action.label)
 						row.Children(func() {
 							ui.Text(action.label).Style(style.FontSize(12), style.SingleLine(true))
 						})

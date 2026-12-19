@@ -19,8 +19,7 @@ func (a *App) wslPage(ed *connEditor, errs map[editorField]string, input func(ui
 	ui.Form(func() {
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(textInput(&ed.name).Placeholder(locales.FieldWSLNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldWSLNamePlaceholder()).Element)
 			})
 			ui.Field(locales.FieldWSLDistro(), func() {
 				options := []string{locales.WslDefaultDistro()}
@@ -39,28 +38,28 @@ func (a *App) wslPage(ed *connEditor, errs map[editorField]string, input func(ui
 					choice = options[0]
 				}
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-					// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
-					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if selectInput(&choice, options).Style(s.Width(220)).Changed() {
+					selectInput(&choice, options).Style(s.Width(220)).OnChange(func() {
+						defer touch()
+
 						if choice == locales.WslDefaultDistro() {
 							ed.wslDistro = ""
 						} else {
 							ed.wslDistro = choice
 						}
-					}
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+					})
 					if ed.wslLoading {
 						ui.Row().Style(s.Gap(6), s.Height(28)).Children(func() {
 							ui.Spinner().Style(s.FontSize(14), s.TextColor(theme.TextMuted))
 							ui.Text(locales.WslScanning()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 						})
-					} else if ui.Button(locales.WslRefresh()).Clicked() {
-						a.loadWSLDistros(ed)
+					} else {
+						ui.Button(locales.WslRefresh()).OnClick(func() {
+							defer touch()
+
+							a.loadWSLDistros(ed)
+						})
 					}
 				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if !wsl.Supported() {
 					ui.Text(locales.WslNotInstalled()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 				} else if len(ed.wslDistros) == 0 {
@@ -68,19 +67,15 @@ func (a *App) wslPage(ed *connEditor, errs map[editorField]string, input func(ui
 				}
 			}).Description(locales.WslHint())
 			ui.Field(locales.FieldUser(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.wslUser in a *ui.Signal and pass it
-				input(textInput(&ed.wslUser).Placeholder(locales.FieldWSLUserPlaceholder()))
+				input(textInput(&ed.wslUser).Placeholder(locales.FieldWSLUserPlaceholder()).Element)
 			}).Description(locales.WslUserHint()).Error(errs[fieldWSLUser])
 			ui.Field(locales.FieldWSLDirectory(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.wslDir in a *ui.Signal and pass it
-				input(textInput(&ed.wslDir).Placeholder("/home/me"))
+				input(textInput(&ed.wslDir).Placeholder("/home/me").Element)
 			}).Description(locales.WslDirectoryHint()).Error(errs[fieldWSLDir])
 			ui.Field(locales.FieldWSLCommand(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.wslCommand in a *ui.Signal and pass it
-				input(textInput(&ed.wslCommand).Placeholder(locales.FieldWSLCommandPlaceholder()))
+				input(textInput(&ed.wslCommand).Placeholder(locales.FieldWSLCommandPlaceholder()).Element)
 			}).Description(locales.WslCommandHint())
 			ui.Field(locales.FieldNotes(), func() {
-				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
 				textArea(&ed.notes).Lines(2, 4)
 			})
 		})

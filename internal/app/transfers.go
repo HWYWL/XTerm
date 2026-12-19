@@ -529,15 +529,21 @@ func (a *App) transferRow(t *transferJob) {
 				a.cancelTransfer(t)
 			})
 		case t.state == transferFailed || t.state == transferCanceled:
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if a.canRetryOverSFTP(t) && smallButton(locales.RetryOverSftp()).Clicked() {
-				a.retryOverSFTP(t)
+			if a.canRetryOverSFTP(t) {
+				smallButton(locales.RetryOverSftp()).OnClick(func() {
+					defer touch()
+
+					a.retryOverSFTP(t)
+				})
 			}
 			ok := a.canRetry(t)
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if widgets.IconButton("rotate-cw", locales.Retry()).Disabled(!ok).Clicked() && ok {
-				a.retry(t)
-			}
+			widgets.IconButton("rotate-cw", locales.Retry()).Disabled(!ok).OnClick(func() {
+				defer touch()
+
+				if ok {
+					a.retry(t)
+				}
+			})
 		case t.state == transferDone && t.local != "":
 			widgets.IconButton("external-link", locales.OpenFile()).OnClick(func() {
 				defer touch()

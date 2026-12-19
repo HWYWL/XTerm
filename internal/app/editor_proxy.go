@@ -198,31 +198,26 @@ func (a *App) proxyPage(ed *connEditor, errs map[editorField]string, input func(
 					chosen = labels[i]
 				}
 			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if selectInput(&chosen, labels).Style(s.Width(220)).Changed() {
+			sel := selectInput(&chosen, labels).Style(s.Width(220))
+			sel.OnChange(func() {
+				defer touch()
 				for i, l := range labels {
 					if l == chosen {
 						pf.setKind(kinds[i])
 					}
 				}
-			}
+			})
 		}).Description(proxyKindHint(pf.kind))
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch pf.kind {
 		case config.ProxySOCKS5, config.ProxyHTTP:
 			ui.Field(locales.FieldHost(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pf.addr in a *ui.Signal and pass it
-				input(textInput(&pf.addr).Placeholder(locales.FieldHostPlaceholder()))
+				input(textInput(&pf.addr).Placeholder(locales.FieldHostPlaceholder()).Element)
 			}).Error(errs[fieldProxyAddr])
 			ui.Field(locales.FieldPort(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pf.port in a *ui.Signal and pass it
 				input(textInput(&pf.port).Style(s.Width(90)))
 			}).Error(errs[fieldProxyPort])
 			ui.Field(locales.FieldUser(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pf.user in a *ui.Signal and pass it
-				input(textInput(&pf.user).Placeholder(locales.ProxyUserPlaceholder()))
+				input(textInput(&pf.user).Placeholder(locales.ProxyUserPlaceholder()).Element)
 			})
 			if strings.TrimSpace(pf.user) != "" {
 				a.passwordField(ed, "proxy-password", locales.FieldPassword(), &pf.password, input).
@@ -245,15 +240,15 @@ func (a *App) proxyPage(ed *connEditor, errs map[editorField]string, input func(
 				}
 			}
 			ui.Field(locales.FieldJumpHost(), func() {
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if selectInput(&chosen, labels).Style(s.Width(320)).Changed() {
+				sel := selectInput(&chosen, labels).Style(s.Width(320))
+				sel.OnChange(func() {
+					defer touch()
 					for _, ch := range choices {
 						if ch.label == chosen {
 							pf.jump = ch.id
 						}
 					}
-				}
+				})
 			}).Error(errs[fieldJumpHost]).Description(locales.JumpHostNote())
 		}
 	})
@@ -282,10 +277,9 @@ func (a *App) jumpPage(ed *connEditor, errs map[editorField]string) {
 					chosen = ch.label
 				}
 			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if selectInput(&chosen, labels).Style(s.Width(320)).Changed() {
+			sel := selectInput(&chosen, labels).Style(s.Width(320))
+			sel.OnChange(func() {
+				defer touch()
 				id := ""
 				for _, ch := range choices {
 					if ch.label == chosen {
@@ -293,7 +287,7 @@ func (a *App) jumpPage(ed *connEditor, errs map[editorField]string) {
 					}
 				}
 				pf.setJump(id)
-			}
+			})
 		}).Error(errs[fieldJumpHost]).Description(locales.JumpHostNote())
 	})
 	if pf.kind == config.ProxySOCKS5 || pf.kind == config.ProxyHTTP {

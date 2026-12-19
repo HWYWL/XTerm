@@ -105,21 +105,24 @@ func (a *App) splitMoved(split ui.Element, size *float32, l splitLimits) {
 		return
 	}
 	a.layoutDirty, a.layoutAt = true, c.Now()
-	// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-	c.After(layoutSaveDelay)
+	c.After(layoutSaveDelay, func() { touch() })
 }
 
-// clampSplit keeps the panes of split at least l's sizes when the user
-// moved its divider, and reports the move.
+// splitLast remembers the size each split had when its view was last
+// made, so that a drag that changed it is noticed on the next build.
+var splitLast = map[*float32]float32{}
+
+// clampSplit keeps the panes of split at least l's sizes, and reports
+// whether the user moved its divider.
 func clampSplit(split ui.Element, size *float32, l splitLimits) bool {
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if !split.Changed() {
-		return false
-	}
 	b := split.Bounds()
 	room := b.W - 1 // less the divider's line
 	if l.vertical {
 		room = b.H - 1
+	}
+	moved := false
+	if prev, ok := splitLast[size]; ok && prev != *size {
+		moved = true
 	}
 	if room > 0 {
 		v := *size
@@ -133,10 +136,14 @@ func clampSplit(split ui.Element, size *float32, l splitLimits) bool {
 			if l.percent {
 				clamped = clamped * 100 / room
 			}
-			*size = clamped
+			if clamped != *size {
+				*size = clamped
+				moved = true
+			}
 		}
 	}
-	return true
+	splitLast[size] = *size
+	return moved
 }
 
 // endSplit lays out start and end side by side, end at the end, with a
@@ -175,8 +182,7 @@ func (a *App) saveLayoutAtRest() {
 		return
 	}
 	if wait := layoutSaveDelay - c.Now().Sub(a.layoutAt); wait > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
-		c.After(wait)
+		c.After(wait, func() { touch() })
 		return
 	}
 	a.saveLayout()

@@ -194,10 +194,12 @@ func (a *App) startEmpty(tab *Session) {
 
 				a.startNewConnection()
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if a.pluginOn(pluginManager) && ui.Button(locales.ConnectionManager()).Clicked() {
-				a.showManager(false)
+			if a.pluginOn(pluginManager) {
+				ui.Button(locales.ConnectionManager()).OnClick(func() {
+					defer touch()
+
+					a.showManager(false)
+				})
 			}
 			localButton().OnClick(func() {
 				defer touch()
@@ -232,39 +234,56 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 	if st.row >= 0 && rows[st.row].host == nil {
 		st.row++ // a header: the host under it
 	}
-	var connect *config.Host
-	var local bool // Local terminal clicked
 	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 		ui.Text(locales.QuickConnect()).Style(style.FontSize(16), style.FontWeight(style.Bold), style.Grow(1))
-		// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.query in a *ui.Signal and pass it
-		search := searchField(&st.query).Placeholder(locales.SearchHosts()).Label(locales.SearchHosts()).Style(style.Width(300)).AutoFocus()
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if search.Changed() {
-			rows = quickRows(quickHosts(a.hosts, st.query))
-			hostAt = hostRows(rows)
+		search := searchField(&st.query).Placeholder(locales.SearchHosts()).OnSubmit(func() {
+			defer touch()
+
+			rows := quickRows(quickHosts(a.hosts, st.query))
+			hostAt := hostRows(rows)
+			if len(hostAt) == 0 {
+				return
+			}
+			if h := rows[hostAt[max(slices.Index(hostAt, st.row), 0)]].host; h != nil {
+				a.openSessionIn(tab, h)
+			}
+		}).Label(locales.SearchHosts()).Style(style.Width(300)).AutoFocus()
+		search.OnChange(func() {
+			defer touch()
+
+			rows := quickRows(quickHosts(a.hosts, st.query))
+			hostAt := hostRows(rows)
 			st.row = -1
 			if st.query != "" && len(hostAt) > 0 {
 				st.row = hostAt[0]
 			}
-		}
+		})
 		if len(hostAt) == 0 {
 			return
 		}
 		// Up and Down choose a host from the search, past the headers;
 		// Enter connects it, or the first.
-		at := slices.Index(hostAt, st.row)
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		switch {
-		case search.Shortcut(0, ui.KeyDown):
-			st.row = hostAt[min(at+1, len(hostAt)-1)]
-		case search.Shortcut(0, ui.KeyUp):
-			st.row = hostAt[max(at-1, 0)]
-		}
-		// TODO(mygo 1.0): this handler changes connect, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-		search.OnSubmit(func() {
+		search.OnShortcut(0, ui.KeyDown, func() {
 			defer touch()
 
-			connect = rows[hostAt[max(slices.Index(hostAt, st.row), 0)]].host
+			rows := quickRows(quickHosts(a.hosts, st.query))
+			hostAt := hostRows(rows)
+			if len(hostAt) == 0 {
+				return
+			}
+			at := slices.Index(hostAt, st.row)
+			st.row = hostAt[min(at+1, len(hostAt)-1)]
+		})
+		search.OnShortcut(0, ui.KeyUp, func() {
+			defer touch()
+
+			rows := quickRows(quickHosts(a.hosts, st.query))
+			hostAt := hostRows(rows)
+			if len(hostAt) == 0 {
+				return
+			}
+			at := slices.Index(hostAt, st.row)
+			st.row = hostAt[max(at-1, 0)]
 		})
 	})
 	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6), style.Overflow(style.Clip)).Children(func() {
@@ -286,10 +305,8 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			return rows[i].host.Title()
 		}
 		st.list.Header = func(i int) bool { return rows[i].host == nil }
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		list := listView(&st.list, len(rows), func(i int) {
+		listView(&st.list, len(rows), func(i int) {
 			h := rows[i].host
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if h == nil {
 				ui.Text(rows[i].header.String()).Style(style.FontSize(12), style.FontWeight(style.Bold), style.TextColor(theme.TextMuted), style.Padding(8, 12, 4, 12), style.Background(theme.Background))
 				return
@@ -302,7 +319,7 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			row.OnClick(func() {
 				defer touch()
 
-				connect = h
+				a.openSessionIn(tab, h)
 			})
 			row.Children(func() {
 				ui.Row().Style(style.Gap(8), style.Grow(3), style.Basis(0), style.MinWidth(0), style.Align(style.Center)).Children(func() {
@@ -322,9 +339,9 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 				widgets.Muted(locales.NoMatchingHosts()).Style(style.Padding(12, 10))
 			}
 		})
-		// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-		if list.Submitted() && st.row >= 0 && st.row < len(rows) && rows[st.row].host != nil {
-			connect = rows[st.row].host
+		if st.list.Submitted() && st.row >= 0 && st.row < len(rows) && rows[st.row].host != nil {
+			a.openSessionIn(tab, rows[st.row].host)
+			a.redraw()
 		}
 	})
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
@@ -334,20 +351,19 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			a.clearRecents()
 		})
 		widgets.Muted(locales.WelcomeHint(a.shortcutLabel(scManager))).Style(style.FontSize(12), style.Grow(1), style.TextAlign(style.End))
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		local = localButton().Clicked()
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if a.pluginOn(pluginManager) && ui.Button(locales.ConnectionManager()).Clicked() {
-			a.openManager()
+		localButton().OnClick(func() {
+			defer touch()
+
+			a.openLocal(tab)
+		})
+		if a.pluginOn(pluginManager) {
+			ui.Button(locales.ConnectionManager()).OnClick(func() {
+				defer touch()
+
+				a.openManager()
+			})
 		}
 	})
-	switch {
-	case connect != nil:
-		a.openSessionIn(tab, connect)
-	case local:
-		a.openLocal(tab)
-	}
 }
 
 // quickColumns lays out the columns of a quick connect row, past the

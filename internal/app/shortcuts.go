@@ -513,96 +513,108 @@ func (a *App) keyOptions(o *terminal.Options) {
 
 // shortcuts takes the window's keys, which come before the terminal's.
 func (a *App) shortcuts() {
-	c := ui.Current()
-	if commandPaletteShortcut() {
+	togglePalette := func() {
+		defer touch()
 		a.cmd.open = !a.cmd.open
 		a.cmd.query = ""
-		return
+	}
+	if runtime.GOOS == "darwin" {
+		ui.Shortcut(ui.Super|ui.Shift, ui.KeyP, togglePalette)
+	} else {
+		ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyP, togglePalette)
 	}
 	// Ctrl+F is the console's find key here, as in editors: the configured
 	// shortcut stays Ctrl+Shift+F for shells, which use Ctrl+F themselves.
-	// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-	if c.Shortcut(ui.Ctrl, ui.KeyF) && !a.cmd.open {
-		if s := a.current(); s != nil && s.term() != nil && !s.isRedis() {
-			a.openFind()
+	ui.Shortcut(ui.Ctrl, ui.KeyF, func() {
+		defer touch()
+		if a.cmd.open {
 			return
 		}
-	}
-	if a.cmd.open && c.Shortcut(0, ui.KeyEscape) {
-		a.cmd.open = false
-		return
-	}
-	pressed := func(id shortcutID) bool {
-		k := a.shortcut(id)
-		return !k.none() && c.Shortcut(k.Mods, k.Key)
+		if s := a.current(); s != nil && s.term() != nil && !s.isRedis() {
+			a.openFind()
+		}
+	})
+	pressed := func(id shortcutID, run func()) {
+		if k := a.shortcut(id); !k.none() {
+			ui.Shortcut(k.Mods, k.Key, func() {
+				defer touch()
+				run()
+			})
+		}
 	}
 	cur := a.current()
 	split := cur != nil && cur.split() && !cur.isPanelTab()
-	switch {
-	case pressed(scManager):
+	pressed(scManager, func() {
 		if a.pluginOn(pluginManager) { // no entry while the plugin is off
 			a.openManager()
 		}
-	case pressed(scNewTab):
-		a.NewTab()
-	case pressed(scNextTab):
-		a.cycle(1)
-	case pressed(scPreviousTab):
-		a.cycle(-1)
-	case pressed(scCloseTab):
-		a.closeCurrent() // its focused pane first, while it has several
-	case pressed(scFind):
-		a.openFind()
-	case pressed(scFullScreen) && (a.fullScreen.on || !a.current().isPanelTab()):
+	})
+	pressed(scNewTab, a.NewTab)
+	pressed(scNextTab, func() { a.cycle(1) })
+	pressed(scPreviousTab, func() { a.cycle(-1) })
+	pressed(scCloseTab, a.closeCurrent) // its focused pane first, while it has several
+	pressed(scFind, a.openFind)
+	pressed(scFullScreen, func() {
 		// A panel row has no terminal to show alone; it leaves full screen.
-		a.setFullScreen(!a.fullScreen.on)
-	case a.commandBarOn() && pressed(scFocusBar):
-		a.toggleBarFocus()
-	case pressed(scLeftPanel):
-		a.switchLeftPanel()
-	case pressed(scSidebar) && !a.fullScreen.on:
+		if a.fullScreen.on || cur == nil || !cur.isPanelTab() {
+			a.setFullScreen(!a.fullScreen.on)
+		}
+	})
+	if a.commandBarOn() {
+		pressed(scFocusBar, a.toggleBarFocus)
+	}
+	pressed(scLeftPanel, a.switchLeftPanel)
+	if !a.fullScreen.on {
 		// The row of session tabs that holds the button shows everywhere
 		// but in full screen.
-		a.toggleSidebar()
-	case pressed(scBottomPanel) && !a.fullScreen.on && !a.current().isPanelTab():
-		// Only where the panel under the terminal shows.
-		a.toggleBottomPanel()
+		pressed(scSidebar, a.toggleSidebar)
+		if cur == nil || !cur.isPanelTab() {
+			// Only where the panel under the terminal shows.
+			pressed(scBottomPanel, a.toggleBottomPanel)
+		}
+	}
 	// The panes' keys take their keys only where they act, so that the
 	// shell keeps them elsewhere: Alt and the arrows on Linux and Windows
 	// reach the shell of a session that is not split.
-	case canSplit(cur) && pressed(scSplitRight):
-		a.splitPane(cur, splitRight)
-	case canSplit(cur) && pressed(scSplitDown):
-		a.splitPane(cur, splitDown)
-	case split && pressed(scZoomPane):
-		a.toggleZoom(cur)
-	case split && pressed(scFocusPaneLeft):
-		a.movePaneFocus(cur, paneLeft)
-	case split && pressed(scFocusPaneRight):
-		a.movePaneFocus(cur, paneRight)
-	case split && pressed(scFocusPaneUp):
-		a.movePaneFocus(cur, paneUp)
-	case split && pressed(scFocusPaneDown):
-		a.movePaneFocus(cur, paneDown)
-	case split && pressed(scMovePaneLeft):
-		a.swapPane(cur, paneLeft)
-	case split && pressed(scMovePaneRight):
-		a.swapPane(cur, paneRight)
-	case split && pressed(scMovePaneUp):
-		a.swapPane(cur, paneUp)
-	case split && pressed(scMovePaneDown):
-		a.swapPane(cur, paneDown)
-	case a.fullScreen.on && !a.terminalLive() && (cur == nil || !cur.isDesktop()) && c.Shortcut(0, ui.KeyEscape):
+	if canSplit(cur) {
+		pressed(scSplitRight, func() { a.splitPane(cur, splitRight) })
+		pressed(scSplitDown, func() { a.splitPane(cur, splitDown) })
+	}
+	if split {
+		pressed(scZoomPane, func() { a.toggleZoom(cur) })
+		pressed(scFocusPaneLeft, func() { a.movePaneFocus(cur, paneLeft) })
+		pressed(scFocusPaneRight, func() { a.movePaneFocus(cur, paneRight) })
+		pressed(scFocusPaneUp, func() { a.movePaneFocus(cur, paneUp) })
+		pressed(scFocusPaneDown, func() { a.movePaneFocus(cur, paneDown) })
+		pressed(scMovePaneLeft, func() { a.swapPane(cur, paneLeft) })
+		pressed(scMovePaneRight, func() { a.swapPane(cur, paneRight) })
+		pressed(scMovePaneUp, func() { a.swapPane(cur, paneUp) })
+		pressed(scMovePaneDown, func() { a.swapPane(cur, paneDown) })
+	}
+	if a.fullScreen.on && !a.terminalLive() && (cur == nil || !cur.isDesktop()) {
 		// Esc is the shell's while it runs, as vi's, and the desktop's:
 		// it leaves full screen only where neither takes it.
-		a.setFullScreen(false)
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer touch()
+			a.setFullScreen(false)
+		})
 	}
 	if k := a.shortcut(scSwitchTab); !k.none() {
 		for i, d := range digitKeys {
-			if c.Shortcut(k.Mods, d) && i < len(a.sessions) {
-				a.active = i
-			}
+			i, d := i, d
+			ui.Shortcut(k.Mods, d, func() {
+				defer touch()
+				if i < len(a.sessions) {
+					a.active = i
+				}
+			})
 		}
+	}
+	if a.cmd.open {
+		ui.Shortcut(0, ui.KeyEscape, func() {
+			defer touch()
+			a.cmd.open = false
+		})
 	}
 }
 
@@ -613,8 +625,10 @@ func (a *App) reconnectShortcut(el ui.Element, s *Session) {
 	if s.isNewTab() || s.status == statusConnected || s.status == statusConnecting || s.findOpen() {
 		return
 	}
-	// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-	if k := a.shortcut(scReconnect); !k.none() && el.Shortcut(k.Mods, k.Key) {
-		a.reconnect(s)
+	if k := a.shortcut(scReconnect); !k.none() {
+		el.OnShortcut(k.Mods, k.Key, func() {
+			defer touch()
+			a.reconnect(s)
+		})
 	}
 }

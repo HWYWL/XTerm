@@ -166,15 +166,17 @@ func (a *App) recordMenu(m *ui.Menu, s *Session) {
 	if s.isLocal() || s.isRedis() || s.isDesktop() || s.status != statusConnected {
 		return
 	}
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if a.recording(s) {
 		m.Item(locales.RecordStop()).OnClick(func() {
 			defer touch()
 
 			a.stopRecording(s, locales.RecordStoppedByUser())
 		})
-	} else if m.Item(locales.RecordStart()).Chosen() {
-		a.startRecording(s)
+	} else {
+		m.Item(locales.RecordStart()).OnClick(func() {
+			defer touch()
+			a.startRecording(s)
+		})
 	}
 	m.Item(locales.RecordFiles()).OnClick(func() {
 		defer touch()
@@ -225,13 +227,7 @@ func (a *App) recFilesDialog() {
 	if !f.open {
 		return
 	}
-	open := true
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() { a.recFilesView() })
-	if !open {
-		f.open = false
-	}
+	modal(&f.open, func() { a.recFilesView() })
 }
 
 func (a *App) recFilesView() {
@@ -302,12 +298,10 @@ func (a *App) recFilesView() {
 func (a *App) recordPage() {
 	ui.Column().Style(style.Gap(8)).Children(func() {
 		on := a.settings.RecordAuto
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if checkbox(&on, locales.RecordAuto()).Changed() {
+		checkbox(&on, locales.RecordAuto()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.RecordAuto = on })
-		}
+		})
 		widgets.Muted(locales.RecordAutoNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 	ui.Column().Style(style.Gap(8), style.Padding(12, 0, 0, 0)).Children(func() {

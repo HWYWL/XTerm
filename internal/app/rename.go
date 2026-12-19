@@ -84,20 +84,39 @@ func (a *App) renameMenu(m *ui.Menu, s *Session) {
 
 		a.startRename(s)
 	})
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-	if s.name != "" && m.Item(locales.ResetName()).Chosen() {
-		a.endRename(false)
-		s.name = ""
+	if s.name != "" {
+		m.Item(locales.ResetName()).OnClick(func() {
+			defer touch()
+			a.endRename(false)
+			s.name = ""
+		})
 	}
 }
 
 // renameKey renames the selected session with F2 while the session list
 // has the keyboard focus. The terminal keeps F2 for its programs.
 func (a *App) renameKey() {
-	if a.sessList.Shortcut(0, ui.KeyF2) && a.rename.s == nil {
-		if s := a.current(); s != nil {
-			a.startRename(s)
+	if a.rename.s != nil {
+		return
+	}
+	l := a.sessList.list
+	if l == nil {
+		return
+	}
+	l.OnShortcut(0, ui.KeyF2, func() {
+		defer touch()
+		if a.rename.s == nil {
+			if s := a.current(); s != nil {
+				a.startRename(s)
+			}
 		}
+	})
+}
+
+// focusSessionList gives the session list the keyboard again.
+func (a *App) focusSessionList() {
+	if a.sessList.list != nil {
+		a.sessList.list.Focus()
 	}
 }
 
@@ -118,39 +137,47 @@ func renamedTooltip(s *Session) string {
 func (a *App) renameField(active bool) {
 	r := &a.rename
 	pad := float32(2)
-	// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep r.text in a *ui.Signal and pass it
-	// TODO(mygo 1.0): .Margin(-pad*2 - 1) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	in := ui.TextInputBase(&r.text).Style(style.Width(style.Fill), style.MinWidth(0), style.Padding(pad, pad*2), style.Margin(-pad-1, -pad*2-1), style.Radius(4), style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Accent), style.TextColor(theme.Text)).
-		Label(locales.Rename())
+	attrs := []style.Attr{
+		style.Width(style.Fill), style.MinWidth(0), style.Padding(pad, pad*2),
+		style.Margin(-pad-1, -pad*2-1), style.Radius(4),
+		style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Accent),
+		style.TextColor(theme.Text),
+	}
 	if active {
-		// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-		in.Bold()
+		attrs = append(attrs, style.FontWeight(style.Bold))
 	}
+	in := textInput(&r.text)
+	in.Label(locales.Rename())
+	in.Style(attrs...)
 	for _, k := range []ui.Key{ui.KeyUp, ui.KeyDown, ui.KeyPageUp, ui.KeyPageDown} {
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		in.Shortcut(0, k)
+		k := k
+		in.OnShortcut(0, k, func() {})
 	}
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	// TODO(mygo 1.0): PressedOutside() is gone: run the code in .OnPressOutside(func() { … })
-	// TODO(mygo 1.0): FocusLeft() is gone: run the code in .OnFocusLeave(func() { … })
-	switch {
-	case r.fresh:
-		r.fresh = false
-		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
-		in.Focus().SetTextSelection(0, len([]rune(r.text)))
-	case in.Submitted():
+	in.OnShortcut(0, ui.KeyEscape, func() {
+		defer touch()
+		a.endRename(false)
+		a.focusSessionList()
+	})
+	in.OnSubmit(func() {
+		defer touch()
 		a.endRename(true)
-		a.sessList.Focus() // the keys go to the list again, as in Finder
-	case in.Shortcut(0, ui.KeyEscape):
+		a.focusSessionList()
+	})
+	in.OnPressOutside(func() {
+		defer touch()
 		a.endRename(false)
-		a.sessList.Focus()
-	case in.PressedOutside():
-		a.endRename(false)
-	case in.FocusLeft() && !in.FocusWithin():
-		// The focus went elsewhere in the window. The window losing the
-		// keyboard, as the user switches apps, leaves it on the field
-		// (FocusWithin, unlike FocusLeft, does not ask the window), which
-		// keeps it.
-		a.endRename(false)
+	})
+	in.OnFocusLeave(func() {
+		// The window losing the keyboard leaves the focus on the field,
+		// which keeps it; only a move to something else ends renaming.
+		if !in.Focused() {
+			defer touch()
+			a.endRename(false)
+		}
+	})
+	if r.fresh {
+		r.fresh = false
+		in.AutoFocus()
+		in.SetTextSelection(0, len([]rune(r.text)))
 	}
 }

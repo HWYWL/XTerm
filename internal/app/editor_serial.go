@@ -35,8 +35,7 @@ func (a *App) serialPage(ed *connEditor, errs map[editorField]string, input func
 	ui.Form(func() {
 		ui.Fieldset(locales.SectionGeneral(), func() {
 			ui.Field(locales.FieldName(), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.name in a *ui.Signal and pass it
-				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()))
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Style())
 			})
 			ui.Field(locales.FieldSerialPort(), func() {
 				// The ports this computer has, as a list; a port the list
@@ -44,9 +43,7 @@ func (a *App) serialPage(ed *connEditor, errs map[editorField]string, input func
 				// button asks the system again, for a device plugged in
 				// while the editor was open.
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if len(ed.serialPorts) == 0 || ed.serialPortCustom {
-						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.serialPort in a *ui.Signal and pass it
 						input(textInput(&ed.serialPort).Placeholder(locales.FieldSerialPortHint()).AutoFocus())
 					} else {
 						names := append(slices.Clone(ed.serialPorts), locales.FieldSerialPortCustom())
@@ -55,25 +52,26 @@ func (a *App) serialPage(ed *connEditor, errs map[editorField]string, input func
 							chosen = ed.serialPorts[0]
 							ed.serialPort = chosen
 						}
-						// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-						if selectInput(&chosen, names).Style(s.Width(220)).Changed() {
+						sel := selectInput(&chosen, names).Style(s.Width(220))
+						sel.OnChange(func() {
+							defer touch()
 							if chosen == locales.FieldSerialPortCustom() {
 								ed.serialPortCustom, ed.serialPort = true, ""
 							} else {
 								ed.serialPort = chosen
 							}
-						}
+						})
 					}
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if ed.serialRefreshing {
 						ui.Row().Style(s.Gap(6), s.Height(28)).Children(func() {
 							ui.Spinner().Style(s.FontSize(14), s.TextColor(theme.TextMuted))
 							ui.Text(locales.SerialScanning()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 						})
-					} else if ui.Button(locales.Refresh()).Clicked() {
-						a.refreshSerialPorts(ed)
+					} else {
+						ui.Button(locales.Refresh()).OnClick(func() {
+							defer touch()
+							a.refreshSerialPorts(ed)
+						})
 					}
 				})
 			}).Error(errs[fieldSerialPort]).Description(serialPortHint(ed.serialPorts))
@@ -88,12 +86,11 @@ func (a *App) serialPage(ed *connEditor, errs map[editorField]string, input func
 			ui.Field(locales.FieldSerialParity(), func() {
 				names, values := serialParities()
 				chosen := names[slices.Index(values, ed.serialParity)]
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if selectInput(&chosen, names).Style(s.Width(140)).Changed() {
+				sel := selectInput(&chosen, names).Style(s.Width(140))
+				sel.OnChange(func() {
+					defer touch()
 					ed.serialParity = values[slices.Index(names, chosen)]
-				}
+				})
 			})
 			ui.Field(locales.FieldSerialStopBits(), func() {
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep ed.serialStopBits in a *ui.Signal and pass it

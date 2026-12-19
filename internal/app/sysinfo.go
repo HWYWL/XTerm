@@ -113,14 +113,17 @@ func (a *App) sysInfoButton(s *Session) {
 	}
 	enabled := s != nil && s.status == statusConnected
 	b := ui.Button(locales.SystemInfo()).Style(style.FontSize(12), style.Padding(2, 6)).Disabled(!enabled)
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	if b.Clicked() && enabled {
+	b.OnClick(func() {
+		defer touch()
+		if !enabled {
+			return
+		}
 		if p.open {
 			a.closeSysInfo()
 		} else {
 			a.openSysInfo(s)
 		}
-	}
+	})
 }
 
 // sysInfoDialog draws the system info dialog while it is open, as a modal of
@@ -130,33 +133,32 @@ func (a *App) sysInfoDialog() {
 	c := ui.Current()
 	p := &a.sysInfo
 	if !p.open {
+		if p.s != nil || p.cancel != nil || p.loading {
+			a.closeSysInfo()
+		}
 		return
 	}
-	open := true
 	// As tall as the window allows, the cards scrolling inside, as
 	// QuickTerm's panel.
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, h := c.Size()
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	modal(&open, func() {
-		// TODO(mygo 1.0): .Width(min(w-96, 720)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(min(h-120, 640)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
+	modal(&p.open, func() {
 		ui.Column().Style(style.Width(min(w-96, 720)), style.Height(min(h-120, 640))).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Margin(0, 0, 10, 0)).Children(func() {
 				ui.Text(locales.SystemInfo()).Style(style.FontSize(16), style.FontWeight(style.Bold))
 				ui.Spacer()
 				ready := !p.off && !p.loading && p.err == nil && p.s != nil && p.s.status == statusConnected
 				cp := sysInfoBarButton("copy", locales.Copy()).Disabled(!ready)
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if cp.Clicked() && ready {
-					a.copyToClipboard(sysInfoSummary(p.info))
-				}
-				// TODO(mygo 1.0): this handler changes open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				cp.OnClick(func() {
+					defer touch()
+					if !p.off && !p.loading && p.err == nil && p.s != nil && p.s.status == statusConnected {
+						a.copyToClipboard(sysInfoSummary(p.info))
+					}
+				})
 				sysInfoBarButton("x", locales.SysClose()).OnClick(func() {
 					defer touch()
 
-					open = false
+					p.open = false
 				})
 			})
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -171,9 +173,11 @@ func (a *App) sysInfoDialog() {
 			case p.err != nil:
 				ui.Column().Style(style.Gap(8)).Children(func() {
 					ui.Text(locales.SysInfoFailed(describeSysInfoError(p.err))).Style(style.TextColor(theme.Danger)).Selectable()
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-					if p.s != nil && p.s.status == statusConnected && ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).Clicked() {
-						a.openSysInfo(p.s)
+					if p.s != nil && p.s.status == statusConnected {
+						ui.Button(locales.Retry()).Style(style.AlignSelf(style.Start)).OnClick(func() {
+							defer touch()
+							a.openSysInfo(p.s)
+						})
 					}
 				})
 			case p.s == nil || p.s.status != statusConnected:
@@ -185,9 +189,6 @@ func (a *App) sysInfoDialog() {
 			}
 		})
 	})
-	if !open {
-		a.closeSysInfo()
-	}
 }
 
 // sysInfoCards is the dialog's body: the overview, then a card of each
@@ -238,15 +239,14 @@ func sysInfoTable(head []string, weights []float32, rows [][]string) {
 				if i < len(cells) {
 					cell = cells[i]
 				}
-				t := ui.Text(cell).Style(style.FontSize(11), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				attrs := []style.Attr{style.FontSize(11), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")}
 				if w := weights[i]; w > 0 {
-					// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-					t = t.Grow(w)
+					attrs = append(attrs, style.Grow(w))
 				}
 				if header {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					t = t.TextColor(theme.TextMuted)
+					attrs = append(attrs, style.TextColor(theme.TextMuted))
 				}
+				ui.Text(cell).Style(attrs...)
 			}
 		})
 	}

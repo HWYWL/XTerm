@@ -87,22 +87,22 @@ func (a *App) hostKeyRow(e config.KnownHostEntry) {
 			ui.Text(hosts).Style(s.FontSize(12), s.SingleLine(true), s.MinWidth(0))
 			ui.Text(e.KeyType+"  "+e.Fingerprint()).Style(s.FontSize(10), s.TextColor(theme.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 		})
-		// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.hostKeys.pending == e.Line {
 			ui.PrimaryButton(locales.HostKeysConfirm()).OnClick(func() {
 				defer touch()
 
 				a.forgetHostKey(e.Line)
 			})
-			// TODO(mygo 1.0): this handler changes a.hostKeys.pending, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(locales.Cancel()).OnClick(func() {
 				defer touch()
 
 				a.hostKeys.pending = 0
 			})
-		} else if ui.Button(locales.HostKeysDelete()).Clicked() {
-			a.hostKeys.pending = e.Line
+		} else {
+			ui.Button(locales.HostKeysDelete()).OnClick(func() {
+				defer touch()
+				a.hostKeys.pending = e.Line
+			})
 		}
 	})
 }

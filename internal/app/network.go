@@ -279,23 +279,25 @@ func (a *App) networkPanel() {
 		localUnavailable()
 		return
 	}
-	a.pollNetwork(s)
-	a.geoTick()
-	ns := &s.net
-	ui.Column().Key(s.ID).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		if s.status != statusConnected {
-			a.statusBanner(s)
-		}
-		a.netToolbar(s)
-		a.geoBar()
-		if len(ns.tabs) == 0 {
-			a.netList(s)
-			return
-		}
-		split := splitPanes(&a.network.listPct, true, true, func() { a.netList(s) }, func() { a.netTabs(s) }).
-			Reset(defaultNetListPct)
-		split.Style(style.Grow(1))
-		a.splitMoved(split, &a.network.listPct, netListLimits)
+	dataView(func() {
+		a.pollNetwork(s)
+		a.geoTick()
+		ns := &s.net
+		ui.Column().Key(s.ID).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			if s.status != statusConnected {
+				a.statusBanner(s)
+			}
+			a.netToolbar(s)
+			a.geoBar()
+			if len(ns.tabs) == 0 {
+				a.netList(s)
+				return
+			}
+			split := splitPanes(&a.network.listPct, true, true, func() { a.netList(s) }, func() { a.netTabs(s) }).
+				Reset(defaultNetListPct)
+			split.Style(style.Grow(1))
+			a.splitMoved(split, &a.network.listPct, netListLimits)
+		})
 	})
 }
 

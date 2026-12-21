@@ -149,35 +149,35 @@ func (a *App) installAPKs(s *Session, apks []string) {
 	conn := a.adbConn(s)
 	if conn == nil {
 		st.msg, st.failed = locales.AdbInstallNoDevice(), true
-		a.redraw()
+		a.dataChanged()
 		return
 	}
 	st.busy, st.failed, st.msg, st.installed = true, false, "", 0
 	st.sent, st.total = 0, 0
-	a.redraw()
+	a.dataChanged()
 	ctx := adbCtx(s)
 	go func() {
 		apks, cleanup, err := expandAPKs(apks)
 		defer cleanup()
 		if err != nil {
-			a.post(func() {
+			a.postData(func() bool {
 				st.busy = false
 				st.msg, st.failed = locales.AdbInstallFailed(err.Error()), true
-				a.redraw()
+				return true
 			})
 			return
 		}
 		var lastErr string
 		done := 0
 		report := func(sent, total int64) {
-			a.post(func() {
+			a.postData(func() bool {
 				st.sent, st.total = sent, total
-				a.redraw()
+				return true
 			})
 		}
 		if len(apks) > 1 {
 			st.name = fmt.Sprintf(locales.AdbInstallMany(), len(apks))
-			a.post(func() { a.redraw() })
+			a.postData(func() bool { return true })
 			if _, err := installMultipleAPK(conn, ctx, apks, report); err != nil {
 				lastErr = err.Error()
 			} else {
@@ -185,14 +185,14 @@ func (a *App) installAPKs(s *Session, apks []string) {
 			}
 		} else {
 			st.name = path.Base(apks[0])
-			a.post(func() { a.redraw() })
+			a.postData(func() bool { return true })
 			if _, err := installAPK(conn, ctx, apks[0], report); err != nil {
 				lastErr = err.Error()
 			} else {
 				done = 1
 			}
 		}
-		a.post(func() {
+		a.postData(func() bool {
 			st.busy, st.installed = false, done
 			if lastErr != "" {
 				st.msg, st.failed = locales.AdbInstallFailed(lastErr), true
@@ -200,7 +200,7 @@ func (a *App) installAPKs(s *Session, apks []string) {
 				st.msg, st.failed = locales.AdbInstallOK(), false
 				a.loadADBApps(s)
 			}
-			a.redraw()
+			return true
 		})
 	}()
 }

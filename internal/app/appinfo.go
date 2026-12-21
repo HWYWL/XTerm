@@ -140,20 +140,19 @@ func (a *App) fetchAppInfo(s *Session, app adbApp) {
 	st.asking[app.Package] = true
 	key := appInfoKey(app)
 	ctx := adbCtx(s)
-	a.redraw()
 	go func() {
 		appInfoSem <- struct{}{}
 		defer func() { <-appInfoSem }()
 		if info, ok := loadAppInfo(key); ok {
-			a.post(func() {
+			a.postData(func() bool {
 				delete(st.asking, app.Package)
 				st.info[app.Package] = info
-				a.redraw()
+				return true
 			})
 			return
 		}
 		info, err := a.readAppInfo(ctx, conn, app)
-		a.post(func() {
+		a.postData(func() bool {
 			delete(st.asking, app.Package)
 			if err != nil || info == nil {
 				st.failed[app.Package] = true
@@ -161,7 +160,7 @@ func (a *App) fetchAppInfo(s *Session, app adbApp) {
 				st.info[app.Package] = info
 				saveAppInfo(key, info)
 			}
-			a.redraw()
+			return true
 		})
 	}()
 }

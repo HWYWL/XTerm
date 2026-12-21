@@ -106,6 +106,7 @@ func (a *App) adbAppsTab() {
 	}
 	ins := &a.adbInstall
 
+	dataView(func() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(10, 12), style.Gap(8)).Children(func() {
 		zoneAttrs := []style.Attr{style.Gap(10), style.Align(style.Center), style.Padding(6, 10), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border)}
 		if st.dragOver {
@@ -289,6 +290,7 @@ func (a *App) adbAppsTab() {
 		})
 		a.adbAppAskView(st)
 	})
+	})
 }
 
 // askADBApp asks a question before an irreversible action.
@@ -364,7 +366,7 @@ func (a *App) loadADBApps(s *Session) {
 		if err == nil {
 			list = parseADBPackages(out)
 		}
-		a.post(func() {
+		a.postData(func() bool {
 			st.loading = false
 			if err != nil {
 				st.err = err.Error()
@@ -376,7 +378,7 @@ func (a *App) loadADBApps(s *Session) {
 				}
 				a.fetchAppInfos(s)
 			}
-			a.redraw()
+			return true
 		})
 	}()
 }

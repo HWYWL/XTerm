@@ -44,7 +44,10 @@ func (a *App) WatchLocalTraffic() {
 		for range t.C {
 			rx, tx, ok := localCounters()
 			at := time.Now()
-			a.post(func() { a.addLocalTraffic(rx, tx, at, ok) })
+			a.postData(func() bool {
+				a.addLocalTraffic(rx, tx, at, ok)
+				return true
+			})
 		}
 	}()
 }

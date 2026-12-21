@@ -436,14 +436,12 @@ func (a *App) startSerialMeter(s *Session, ctx context.Context) {
 				a.post(func() { a.saveSerialDay() })
 				return
 			case <-t.C:
-				a.post(func() {
+				a.postData(func() bool {
 					if ctx.Err() != nil {
-						return
+						return false
 					}
 					m.sample(time.Now())
-					if a.connSession() == s {
-						a.redraw()
-					}
+					return a.connSession() == s
 				})
 			}
 		}

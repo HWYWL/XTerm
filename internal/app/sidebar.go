@@ -25,28 +25,30 @@ func (a *App) monitorPanel() {
 		s = nil
 	}
 	panel := scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		switch {
-		case s.isRedis():
-			a.redisPanel(s)
-		case s.isDatabase():
-			a.databasePanel(s)
-		case s.isObject():
-			a.objectPanel(s)
-		case s.isSerial():
-			a.serialPanel(s)
-		case s.isTelnet():
-			a.telnetPanel(s)
-		case s.isADB():
-			a.adbPanel(s)
-		case s.isDesktop():
-			a.desktopPanel(s)
-		case s.isWSL():
-			a.serverView(s)
-		case s.isLocal():
-			a.localMonitor()
-		default:
-			a.serverView(s)
-		}
+		dataView(func() {
+			switch {
+			case s.isRedis():
+				a.redisPanel(s)
+			case s.isDatabase():
+				a.databasePanel(s)
+			case s.isObject():
+				a.objectPanel(s)
+			case s.isSerial():
+				a.serialPanel(s)
+			case s.isTelnet():
+				a.telnetPanel(s)
+			case s.isADB():
+				a.adbPanel(s)
+			case s.isDesktop():
+				a.desktopPanel(s)
+			case s.isWSL():
+				a.serverView(s)
+			case s.isLocal():
+				a.localMonitor()
+			default:
+				a.serverView(s)
+			}
+		})
 	})
 	// The parts the menu shows are the SSH page's: a Redis page has its own,
 	// and a desktop none.

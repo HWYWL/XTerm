@@ -128,112 +128,114 @@ func (a *App) adbProcessesTab() {
 		widgets.Muted(locales.AdbInstallNoDevice()).Style(style.FontSize(12))
 		return
 	}
-	st.seen = true
-	a.pollADBProcs(s)
-	view := st.shown()
-	// The process chosen stays chosen across a read, when it is still there.
-	st.row = -1
-	if st.pid != 0 {
-		st.row = slices.IndexFunc(view, func(p adbProc) bool { return p.PID == st.pid })
-	}
+	dataView(func() {
+		st.seen = true
+		a.pollADBProcs(s)
+		view := st.shown()
+		// The process chosen stays chosen across a read, when it is still there.
+		st.row = -1
+		if st.pid != 0 {
+			st.row = slices.IndexFunc(view, func(p adbProc) bool { return p.PID == st.pid })
+		}
 
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.filter in a *ui.Signal and pass it
-			searchField(&st.filter).Placeholder(locales.ProcFilter()).
-				Label(locales.ProcFilter()).Style(style.Width(300), style.Shrink(1), style.MinWidth(120))
-			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
-				defer touch()
-
-				select {
-				case st.wake <- struct{}{}:
-				default:
-				}
-			})
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			switch {
-			case st.loading && !st.loaded:
-				ui.Spinner()
-				widgets.Muted(locales.ProcReading()).Style(style.FontSize(11))
-			case st.err != "":
-				ui.Text(locales.AdbProcFailed(st.err)).Style(style.TextColor(theme.Danger), style.FontSize(11), style.Shrink(1), style.MinWidth(0))
-			default:
-				n, shown := len(st.list), len(view)
-				text := locales.ProcCount(n)
-				if shown != n {
-					text = locales.ProcCountFiltered(shown, n)
-				}
-				widgets.Muted(text).Style(style.FontSize(11))
-			}
-			ui.Spacer()
-		})
-		st.table.Selected = &st.row
-		st.table.Sort = &st.sort
-		st.table.KeepOffset = true
-		st.table.Key = func(i int) any { return view[i].PID }
-		st.table.Label = func(i int) string { return view[i].Name }
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		t := tableView(&st.table, adbProcColumns(), len(view), func(row, col int) {
-			p := view[row]
-			switch col {
-			case 0:
-				ui.Text(strconv.Itoa(p.PID))
-			case 1:
-				ui.Text(p.User).Style(style.SingleLine(true))
-			case 2:
-				ui.Text(formatBytes(float64(p.RSS)))
-			case 3:
-				ui.Text(p.State)
-			case 4:
-				ui.Text(p.Name).Style(style.SingleLine(true))
-			}
-		}).Style(style.Grow(1))
-		if st.row >= 0 && st.row < len(view) {
-			st.pid = view[st.row].PID
-			p := view[st.row]
-			t.ContextMenu(func(m *ui.Menu) {
-				if p.PID > 1 {
-					m.Item(locales.AdbProcKill()).OnClick(func() {
-						defer touch()
-
-						a.askADBKill(s, p, false)
-					})
-					m.Item(locales.AdbProcKillForce()).OnClick(func() {
-						defer touch()
-
-						a.askADBKill(s, p, true)
-					})
-					m.Separator()
-				}
-				m.Item(locales.AdbProcCopyPID()).OnClick(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.filter in a *ui.Signal and pass it
+				searchField(&st.filter).Placeholder(locales.ProcFilter()).
+					Label(locales.ProcFilter()).Style(style.Width(300), style.Shrink(1), style.MinWidth(120))
+				widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
 					defer touch()
 
-					c.WriteClipboard(strconv.Itoa(p.PID))
+					select {
+					case st.wake <- struct{}{}:
+					default:
+					}
+				})
+				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				switch {
+				case st.loading && !st.loaded:
+					ui.Spinner()
+					widgets.Muted(locales.ProcReading()).Style(style.FontSize(11))
+				case st.err != "":
+					ui.Text(locales.AdbProcFailed(st.err)).Style(style.TextColor(theme.Danger), style.FontSize(11), style.Shrink(1), style.MinWidth(0))
+				default:
+					n, shown := len(st.list), len(view)
+					text := locales.ProcCount(n)
+					if shown != n {
+						text = locales.ProcCountFiltered(shown, n)
+					}
+					widgets.Muted(text).Style(style.FontSize(11))
+				}
+				ui.Spacer()
+			})
+			st.table.Selected = &st.row
+			st.table.Sort = &st.sort
+			st.table.KeepOffset = true
+			st.table.Key = func(i int) any { return view[i].PID }
+			st.table.Label = func(i int) string { return view[i].Name }
+			// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+			t := tableView(&st.table, adbProcColumns(), len(view), func(row, col int) {
+				p := view[row]
+				switch col {
+				case 0:
+					ui.Text(strconv.Itoa(p.PID))
+				case 1:
+					ui.Text(p.User).Style(style.SingleLine(true))
+				case 2:
+					ui.Text(formatBytes(float64(p.RSS)))
+				case 3:
+					ui.Text(p.State)
+				case 4:
+					ui.Text(p.Name).Style(style.SingleLine(true))
+				}
+			}).Style(style.Grow(1))
+			if st.row >= 0 && st.row < len(view) {
+				st.pid = view[st.row].PID
+				p := view[st.row]
+				t.ContextMenu(func(m *ui.Menu) {
+					if p.PID > 1 {
+						m.Item(locales.AdbProcKill()).OnClick(func() {
+							defer touch()
+
+							a.askADBKill(s, p, false)
+						})
+						m.Item(locales.AdbProcKillForce()).OnClick(func() {
+							defer touch()
+
+							a.askADBKill(s, p, true)
+						})
+						m.Separator()
+					}
+					m.Item(locales.AdbProcCopyPID()).OnClick(func() {
+						defer touch()
+
+						c.WriteClipboard(strconv.Itoa(p.PID))
+					})
+				})
+			} else {
+				st.pid = 0
+			}
+			if len(view) == 0 && !st.loading && st.err == "" {
+				widgets.Muted(locales.AdbProcNone()).Style(style.Padding(12, 14))
+			}
+			ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center)).Children(func() {
+				p, one := adbProc{}, false
+				if st.row >= 0 && st.row < len(view) {
+					p, one = view[st.row], true
+				}
+				ui.Button(locales.AdbProcKill()).Disabled(!one || p.PID <= 1).OnClick(func() {
+					defer touch()
+
+					a.askADBKill(s, p, false)
+				})
+				ui.Button(locales.AdbProcKillForce()).Disabled(!one || p.PID <= 1).OnClick(func() {
+					defer touch()
+
+					a.askADBKill(s, p, true)
 				})
 			})
-		} else {
-			st.pid = 0
-		}
-		if len(view) == 0 && !st.loading && st.err == "" {
-			widgets.Muted(locales.AdbProcNone()).Style(style.Padding(12, 14))
-		}
-		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center)).Children(func() {
-			p, one := adbProc{}, false
-			if st.row >= 0 && st.row < len(view) {
-				p, one = view[st.row], true
-			}
-			ui.Button(locales.AdbProcKill()).Disabled(!one || p.PID <= 1).OnClick(func() {
-				defer touch()
-
-				a.askADBKill(s, p, false)
-			})
-			ui.Button(locales.AdbProcKillForce()).Disabled(!one || p.PID <= 1).OnClick(func() {
-				defer touch()
-
-				a.askADBKill(s, p, true)
-			})
+			a.adbKillAskView(s, st)
 		})
-		a.adbKillAskView(s, st)
 	})
 }
 
@@ -255,9 +257,9 @@ func (a *App) pollADBProcs(s *Session) {
 	st.started, st.loading = true, true
 	ctx := adbCtx(s)
 	go func() {
-		defer a.post(func() {
+		defer a.postData(func() bool {
 			st.started, st.loading = false, false
-			a.redraw()
+			return true
 		})
 		for {
 			conn := a.adbConn(s)
@@ -269,14 +271,14 @@ func (a *App) pollADBProcs(s *Session) {
 			if err == nil {
 				list, err = parseADBProcs(out)
 			}
-			a.post(func() {
+			a.postData(func() bool {
 				st.loading = false
 				if err != nil {
 					st.err = err.Error()
 				} else {
 					st.list, st.loaded, st.err = list, true, ""
 				}
-				a.redraw()
+				return true
 			})
 			select {
 			case <-time.After(adbProcRefresh):

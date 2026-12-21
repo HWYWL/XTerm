@@ -333,10 +333,11 @@ func (a *App) run(t *transferJob) {
 	report := func(done int64, file string) {
 		if now := time.Now(); now.Sub(last) >= 150*time.Millisecond {
 			last = now
-			a.post(func() {
+			a.postData(func() bool {
 				t.progress(done, now)
 				t.current = file
 				a.showTransfers()
+				return true
 			})
 		}
 	}
@@ -391,11 +392,13 @@ func (a *App) copyFiles(ctx context.Context, t *transferJob, report remotefs.Arc
 	// wait for the total.
 	go func() {
 		if total, err := t.measure(ctx); err == nil {
-			a.post(func() {
+			a.postData(func() bool {
 				if t.state == transferRunning && t.total < 0 {
 					t.total = total
 					a.showTransfers()
+					return true
 				}
+				return false
 			})
 		}
 	}()
@@ -447,25 +450,27 @@ func (a *App) clearFinished() {
 // whichever tab is shown, a local terminal's too. Each row acts on its
 // own transfer's session (transferRow), never on the tab shown.
 func (a *App) transferPanel() {
-	q := &a.transfers
-	ui.Column().Style(style.Grow(1)).Children(func() {
-		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			ui.Spacer()
-			ui.Button(locales.ClearFinished()).Disabled(len(q.jobs) == a.transfers.active()).OnClick(func() {
-				defer touch()
+	dataView(func() {
+		q := &a.transfers
+		ui.Column().Style(style.Grow(1)).Children(func() {
+			ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Spacer()
+				ui.Button(locales.ClearFinished()).Disabled(len(q.jobs) == a.transfers.active()).OnClick(func() {
+					defer touch()
 
-				a.clearFinished()
+					a.clearFinished()
+				})
 			})
-		})
-		jobs := q.jobs
-		q.list.Key = func(i int) any { return jobs[i].id }
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		listView(&q.list, len(jobs), func(i int) {
-			a.transferRow(jobs[i])
-		}).Style(style.Grow(1)).Children(func() {
-			if len(jobs) == 0 {
-				widgets.Muted(locales.TransfersEmpty()).Style(style.Padding(12))
-			}
+			jobs := q.jobs
+			q.list.Key = func(i int) any { return jobs[i].id }
+			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: listView(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+			listView(&q.list, len(jobs), func(i int) {
+				a.transferRow(jobs[i])
+			}).Style(style.Grow(1)).Children(func() {
+				if len(jobs) == 0 {
+					widgets.Muted(locales.TransfersEmpty()).Style(style.Padding(12))
+				}
+			})
 		})
 	})
 }

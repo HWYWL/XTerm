@@ -59,7 +59,12 @@ func (a *App) startTunnel(s *Session, run *tunnelRun) {
 	run.starting, run.err = true, nil
 	// The tunnel tells of changes to its stats, and of stopping, from its
 	// goroutines: posted, the windows draw them.
-	notify := func() { a.post(run.refresh) }
+	notify := func() {
+		a.postData(func() bool {
+			run.refresh()
+			return true
+		})
+	}
 	go func() {
 		fwd, err := sshx.StartTunnel(client, spec, notify)
 		a.post(func() {
@@ -162,32 +167,34 @@ func (a *App) tunnelPanel() {
 		localUnavailable()
 		return
 	}
-	ts := &s.tunnels
-	connected := s.status == statusConnected && s.client != nil
-	ui.Column().Key(s.ID).Style(style.Grow(1)).Children(func() {
-		ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			switch {
-			case !connected:
-				widgets.Muted(locales.TunnelsOffline()).Style(style.Grow(1))
-			case len(ts.runs) == 0:
-				widgets.Muted(locales.TunnelsNone()).Style(style.Grow(1))
-			default:
-				ui.Spacer()
-			}
-			ui.Button(locales.TunnelsConfigure()).OnClick(func() {
-				defer touch()
+	dataView(func() {
+		ts := &s.tunnels
+		connected := s.status == statusConnected && s.client != nil
+		ui.Column().Key(s.ID).Style(style.Grow(1)).Children(func() {
+			ui.Row().Style(style.Padding(4, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				switch {
+				case !connected:
+					widgets.Muted(locales.TunnelsOffline()).Style(style.Grow(1))
+				case len(ts.runs) == 0:
+					widgets.Muted(locales.TunnelsNone()).Style(style.Grow(1))
+				default:
+					ui.Spacer()
+				}
+				ui.Button(locales.TunnelsConfigure()).OnClick(func() {
+					defer touch()
 
-				a.editTunnels(s.Host)
+					a.editTunnels(s.Host)
+				})
 			})
+			runs := ts.runs
+			ts.table.Key = func(i int) any { return runs[i] }
+			ts.table.Label = func(i int) string { return tunnelKindLabel(runs[i].spec.Kind) + " " + runs[i].spec.ListenAddr() }
+			// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+			tableView(&ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
+				a.tunnelCell(s, runs[row], col, connected)
+			}).Style(style.Grow(1))
 		})
-		runs := ts.runs
-		ts.table.Key = func(i int) any { return runs[i] }
-		ts.table.Label = func(i int) string { return tunnelKindLabel(runs[i].spec.Kind) + " " + runs[i].spec.ListenAddr() }
-		// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-		tableView(&ts.table, tunnelStatusColumns(), len(runs), func(row, col int) {
-			a.tunnelCell(s, runs[row], col, connected)
-		}).Style(style.Grow(1))
 	})
 }
 

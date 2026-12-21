@@ -246,15 +246,13 @@ func (a *App) startADBMeter(s *Session, ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				a.post(func() {
+				a.postData(func() bool {
 					if ctx.Err() != nil {
-						return
+						return false
 					}
 					m.sample(time.Now())
 					m.maybePollDevice(ctx)
-					if a.connSession() == s {
-						a.redraw()
-					}
+					return a.connSession() == s
 				})
 			}
 		}

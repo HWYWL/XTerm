@@ -432,6 +432,22 @@ func (a *App) post(fn func()) {
 	})
 }
 
+// postData runs fn on the UI thread and redraws only the parts of the
+// window that show live data (DataView), not the whole view: making the
+// whole view again would remake the terminal's view and flash it every
+// time the data refreshes. fn returns whether anything shown changed.
+func (a *App) postData(fn func() bool) {
+	a.plat.Post(func() {
+		if fn() {
+			uikit.TouchData()
+		}
+	})
+}
+
+// dataChanged redraws the live data parts, as postData does, for a timer
+// or a meter that changed the data on the UI thread.
+func (a *App) dataChanged() { uikit.TouchData() }
+
 func (a *App) current() *Session {
 	if a.active >= 0 && a.active < len(a.sessions) {
 		return a.sessions[a.active]
@@ -440,7 +456,7 @@ func (a *App) current() *Session {
 }
 
 // View builds the window.
-func (a *App) View() { dynamicView(a.viewBody) }
+func (a *App) View() { dynamicView(a.viewBody, a.stopUnseenPolls) }
 
 // viewBody is the body of View, made again whenever touch runs.
 func (a *App) viewBody() {

@@ -98,7 +98,7 @@ func (a *App) dbMonitorTick(s *Session) {
 	if st.monitorNext.IsZero() {
 		st.monitorNext = now.Add(monitorEvery)
 		a.dbLoadMonitor(s)
-		c.After(monitorEvery, func() { touch() })
+		c.After(monitorEvery, a.dataChanged)
 		return
 	}
 	if now.Before(st.monitorNext) {
@@ -106,7 +106,7 @@ func (a *App) dbMonitorTick(s *Session) {
 	}
 	st.monitorNext = now.Add(monitorEvery)
 	a.dbLoadMonitor(s)
-	c.After(monitorEvery, func() { touch() })
+	c.After(monitorEvery, a.dataChanged)
 }
 
 // dbLoadMonitor reads the server's numbers on a goroutine.
@@ -131,16 +131,15 @@ func (a *App) dbLoadMonitor(s *Session) {
 		} else {
 			m, err = dbReadMonitor(ctx, db, dialect, prev)
 		}
-		a.post(func() {
+		a.postData(func() bool {
 			if (client != nil && st.mongo != client) || (client == nil && s.db != db) {
 				st.monitorBusy = false
-				return
+				return false
 			}
 			st.monitorBusy = false
 			if err != nil {
 				st.monitorErr = err.Error()
-				a.redraw()
-				return
+				return true
 			}
 			st.monitorErr = ""
 			st.monitor = m
@@ -158,7 +157,7 @@ func (a *App) dbLoadMonitor(s *Session) {
 			if len(st.monitorHistory) > 40 {
 				st.monitorHistory = st.monitorHistory[len(st.monitorHistory)-40:]
 			}
-			a.redraw()
+			return true
 		})
 	}()
 }

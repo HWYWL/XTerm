@@ -506,3 +506,62 @@ func chooseMenuItem(tt *ui.Tester, path ...string) error {
 	}
 	return tt.Click(path[len(path)-1])
 }
+
+// TestDataRefreshKeepsTerminal: live data refreshing, as the monitor's
+// stats and this computer's traffic do every two seconds, remakes only
+// the parts that show the data, not the whole view: remaking the whole
+// view would tear the terminal's view down and flash it.
+func TestDataRefreshKeepsTerminal(t *testing.T) {
+	a, p := testApp(t)
+	s := demoSession(a, "web-1", "45.56.78.90")
+	a.active = 0
+	a.setLeftPage(leftSystem) // the monitor's page, which shows the live data
+	done := make(chan struct{})
+	defer close(done)
+	term, err := terminal.New(terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termThemeDark})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	s.setTerm(term)
+	term.Feed([]byte("hello\r\n"))
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
+	p.tt = tt
+	frame(tt)
+	remakes := tt.Remakes()
+	if len(remakes) == 0 {
+		t.Skip("no remake log in this build")
+	}
+	// The whole view's remake is the one that made the most nodes.
+	whole, most := "", -1
+	for _, r := range remakes {
+		if r.Made > most {
+			whole, most = r.At, r.Made
+		}
+	}
+	n := len(tt.Remakes())
+	a.postData(func() bool {
+		s.stats.CPU = 50
+		return true
+	})
+	select {
+	case fn := <-p.posts:
+		fn()
+	case <-time.After(time.Second):
+		t.Fatal("the data refresh was not posted")
+	}
+	tt.Frame()
+	tt.Frame()
+	fresh := tt.Remakes()[n:]
+	if len(fresh) == 0 {
+		t.Fatalf("the data refresh remade nothing (the monitor did not show the new stats)")
+	}
+	for _, r := range fresh {
+		if r.At == whole {
+			t.Errorf("a data refresh remade the whole view at %s (%d nodes)", r.At, r.Made)
+		}
+	}
+	if !tt.HasText("50%") {
+		t.Errorf("the monitor shows no new CPU reading; texts %q", tt.Texts())
+	}
+}

@@ -246,21 +246,23 @@ func (a *App) processPanel() {
 		localUnavailable()
 		return
 	}
-	ps := &s.procs
-	a.pollProcesses(s)
-	ui.Column().Key(s.ID).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
-		if s.status != statusConnected {
-			a.statusBanner(s)
-		}
-		a.procToolbar(s)
-		if len(ps.tabs) == 0 {
-			a.procList(s)
-			return
-		}
-		split := splitPanes(&a.processes.listPct, true, true, func() { a.procList(s) }, func() { a.procDetails(s) }).
-			Reset(defaultProcListPct)
-		split.Style(style.Grow(1))
-		a.splitMoved(split, &a.processes.listPct, procListLimits)
+	dataView(func() {
+		ps := &s.procs
+		a.pollProcesses(s)
+		ui.Column().Key(s.ID).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			if s.status != statusConnected {
+				a.statusBanner(s)
+			}
+			a.procToolbar(s)
+			if len(ps.tabs) == 0 {
+				a.procList(s)
+				return
+			}
+			split := splitPanes(&a.processes.listPct, true, true, func() { a.procList(s) }, func() { a.procDetails(s) }).
+				Reset(defaultProcListPct)
+			split.Style(style.Grow(1))
+			a.splitMoved(split, &a.processes.listPct, procListLimits)
+		})
 	})
 }
 

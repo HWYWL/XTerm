@@ -41,9 +41,14 @@ func Touch() {
 // shows: making it again would drop a drag or close the menu. What asked
 // for the remake runs once both are done.
 type windowTouch struct {
-	down, pending  bool
-	scheduled      bool
-	update         func()
+	down, pending bool
+	scheduled     bool
+	update        func()
+
+	// The remake of the parts that show live data (DataView) waits the
+	// same way, apart from the whole view's.
+	dataPending bool
+	dataUpdate  func()
 }
 
 var windowTouches = map[*ui.Context]*windowTouch{}
@@ -77,25 +82,92 @@ func HoldUpdate(c *ui.Context, update func()) {
 	update()
 }
 
+// HoldDataUpdate runs update now, or once the pointer lets go and no
+// drawn menu shows, as HoldUpdate does for the parts that show live data.
+func HoldDataUpdate(c *ui.Context, update func()) {
+	st := windowTouchOf(c)
+	st.dataUpdate = update
+	if st.down || c.PopoverMenuOpen() {
+		st.dataPending = true
+		return
+	}
+	update()
+}
+
 // FlushUpdate runs a held update once the pointer is up and no drawn
 // menu shows, in the next frame after the event's handlers ran: a drop's
 // takes the pointer's release first.
 func FlushUpdate(c *ui.Context) {
 	st := windowTouches[c]
-	if st == nil || !st.pending || st.scheduled {
+	if st == nil || (!st.pending && !st.dataPending) || st.scheduled {
 		return
 	}
 	st.scheduled = true
 	c.Post(func() {
 		st.scheduled = false
-		if !st.pending || st.down || c.PopoverMenuOpen() {
+		if st.down || c.PopoverMenuOpen() {
 			return
 		}
-		st.pending = false
-		if st.update != nil {
-			st.update()
+		whole := st.pending
+		if st.pending {
+			st.pending = false
+			if st.update != nil {
+				st.update()
+			}
+		}
+		// A remake of the whole view made the data parts again already.
+		if st.dataPending {
+			st.dataPending = false
+			if !whole && st.dataUpdate != nil {
+				st.dataUpdate()
+			}
 		}
 	})
+}
+
+// dataSignals are the data revision signals of the windows made by
+// dynamicView, which DataView follows.
+var dataSignals = map[*ui.Context]*ui.Signal[int]{}
+
+// BeginWindowData registers rev as the data revision signal of window c.
+func BeginWindowData(c *ui.Context, rev *ui.Signal[int]) { dataSignals[c] = rev }
+
+// ForgetWindowData forgets window c's data revision signal.
+func ForgetWindowData(c *ui.Context) { delete(dataSignals, c) }
+
+// DataView makes fn, and makes it again whenever TouchData runs, without
+// making the window around it again: for the parts of a view that show
+// live data, whose refresh must not remake the terminal's view.
+func DataView(fn func()) {
+	rev := dataSignals[ui.Current()]
+	if rev == nil {
+		fn()
+		return
+	}
+	ui.DynamicOn(rev.Get, func(int) { fn() })
+}
+
+var dataListeners []func()
+
+// OnDataTouch adds fn to run when TouchData runs, and returns its remover.
+func OnDataTouch(fn func()) func() {
+	id := len(dataListeners)
+	dataListeners = append(dataListeners, fn)
+	return func() {
+		if id < len(dataListeners) {
+			dataListeners[id] = nil
+		}
+	}
+}
+
+// TouchData marks the live data parts of every open window as needing to
+// be made again, without making the whole view anew.
+func TouchData() {
+	for _, fn := range dataListeners {
+		if fn != nil {
+			fn()
+		}
+	}
 }
 
 // ObservePointer has el watch the pointer's presses and releases, so that

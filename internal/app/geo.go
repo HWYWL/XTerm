@@ -129,16 +129,17 @@ func (a *App) loadGeo(v6 bool) {
 	go func() {
 		geo.CleanParts(filepath.Dir(path))
 		db, err := geo.Load(path, sum)
-		a.post(func() {
+		a.postData(func() bool {
 			a.geo.loading[i] = false
 			if err != nil {
 				a.geo.missing[i] = true
-				return
+				return true
 			}
 			if v6 && a.settings.GeoLocationsV6 != config.GeoOn {
-				return // turned off while it loaded
+				return true // turned off while it loaded
 			}
 			a.geo.db[i], a.geo.missing[i] = db, false
+			return true
 		})
 	}()
 }
@@ -167,25 +168,26 @@ func (a *App) downloadGeo(v6 bool) {
 	client, dir := a.geo.client, config.GeoDir()
 	go func() {
 		err := geo.Download(ctx, client, f, dir, func(done, total int64) {
-			a.post(func() { d.done, d.total = done, total })
+			a.postData(func() bool { d.done, d.total = done, total; return true })
 		})
 		cancel()
-		a.post(func() {
+		a.postData(func() bool {
 			if a.geo.dl != d {
-				return
+				return false
 			}
 			if err != nil {
 				if errors.Is(err, context.Canceled) {
 					a.geo.dl = nil
-					return
+					return true
 				}
 				d.err = err
-				return
+				return true
 			}
 			a.geo.dl = nil
 			i := v6Index(v6)
 			a.geo.missing[i], a.geo.notNow[i], a.geo.sizeKnown = false, false, false
 			a.loadGeo(v6)
+			return true
 		})
 	}()
 }
@@ -419,9 +421,9 @@ func (a *App) kickOnline() {
 			}
 			cache.Save()
 		}
-		a.post(func() {
+		a.postData(func() bool {
 			if g.stopLook == nil {
-				return // turned off meanwhile
+				return false // turned off meanwhile
 			}
 			g.looking, g.stopLook, g.cache = false, nil, cache
 			if err != nil {
@@ -432,9 +434,10 @@ func (a *App) kickOnline() {
 					}
 				}
 				g.retryAt = time.Now().Add(30 * time.Second)
-				return
+				return true
 			}
 			a.kickOnline()
+			return true
 		})
 	}()
 }

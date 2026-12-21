@@ -21,6 +21,29 @@ import (
 // touch (or a.redraw or a.post, which do), the view is made again, and
 // focus and caret survive as MyGo carries them across a remake.
 
+// dataView is uikit.DataView with the per-build site counters, so that
+// the state keyed by siteKey (scroll offsets, text fields, lists) stays
+// the same from one remake of a data part to the next.
+func dataView(fn func()) {
+	uikit.DataView(func() {
+		if buildDepth > 0 {
+			// Made as part of the view being made: the outer build's
+			// counters are the ones it counts with.
+			fn()
+			return
+		}
+		buildDepth++
+		buildOcc = map[string]int{}
+		buildPost = buildPost[:0]
+		fn()
+		for i := len(buildPost) - 1; i >= 0; i-- {
+			buildPost[i]()
+		}
+		buildPost = buildPost[:0]
+		buildDepth--
+	})
+}
+
 // touch marks every open window as needing to be made again.
 func touch() { uikit.Touch() }
 
@@ -31,25 +54,47 @@ var (
 )
 
 // dynamicView makes fn as the window's root view, and again whenever
-// touch runs or the window is resized.
-func dynamicView(fn func()) {
+// touch runs or the window is resized. onData, if not nil, runs after a
+// data part of the view was made again (DataView), as stopUnseenPolls is
+// after the whole view.
+func dynamicView(fn func(), onData func()) {
 	var prevFocus map[string]bool
 	buildDepth++
 	buildOcc = map[string]int{}
 	buildPost = buildPost[:0]
 	c := ui.Current()
 	rev := ui.NewSignal(0)
+	// dataRev follows the parts of the view that show live data: making
+	// them again leaves the terminal's view alone, where making the whole
+	// view again would tear the terminal down and flash it.
+	dataRev := ui.NewSignal(0)
+	uikit.BeginWindowData(c, dataRev)
 	// Touch runs in whichever window's handler asked: post the remake to
 	// each window, so that it is made and laid out in its own frame.
 	// While the pointer holds a button or a drawn menu shows the view
 	// waits: making it again would drop the drag or close the menu.
 	update := func() { rev.Update(func(n int) int { return n + 1 }) }
 	uikit.BeginWindow(c, update)
-	ui.OnCleanup(func() { uikit.ForgetWindow(c); delete(modalHosts, c) })
+	ui.OnCleanup(func() {
+		uikit.ForgetWindow(c)
+		uikit.ForgetWindowData(c)
+		delete(modalHosts, c)
+	})
 	off := uikit.OnTouch(func() {
 		c.Post(func() { uikit.HoldUpdate(c, update) })
 	})
 	ui.OnCleanup(off)
+	offData := uikit.OnDataTouch(func() {
+		c.Post(func() {
+			uikit.HoldDataUpdate(c, func() {
+				dataRev.Update(func(n int) int { return n + 1 })
+				if onData != nil {
+					onData()
+				}
+			})
+		})
+	})
+	ui.OnCleanup(offData)
 	ui.Watch(func() bool { return c.PopoverMenuOpen() }, func(open, _ bool) {
 		if !open {
 			uikit.FlushUpdate(c)

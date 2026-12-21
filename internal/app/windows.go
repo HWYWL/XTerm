@@ -140,7 +140,7 @@ func (a *App) openWindow(spec WindowSpec, view func()) {
 				ui.Text(title()).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
 				ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 			})
-		})
+		}, nil)
 	}, func() {
 		delete(a.windows, kind)
 		if closed != nil {

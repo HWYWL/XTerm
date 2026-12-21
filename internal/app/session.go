@@ -400,10 +400,12 @@ func (a *App) connect(s *Session, secret string) {
 		// channels turn it off.
 		if spec.exec {
 			go monitor.Run(ctx, client, monitor.Interval, func(st monitor.Stats) {
-				a.post(func() {
-					if ctx.Err() == nil {
-						s.stats = st
+				a.postData(func() bool {
+					if ctx.Err() != nil {
+						return false
 					}
+					s.stats = st
+					return true
 				})
 			})
 		}

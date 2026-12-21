@@ -31,7 +31,12 @@ func (a *App) fontPage() {
 		ui.Field(locales.FontFamily(), func() {
 			family := s.TermFontFamily
 			sig := ui.NewSignal(family)
-			ui.Autocomplete(sig, a.monoFamilies()).Placeholder(locales.FontFamilyPlaceholder()).Style(style.Width(300)).OnChange(func() {
+			in := ui.Autocomplete(sig, a.monoFamilies()).Placeholder(locales.FontFamilyPlaceholder())
+			in.OnTextKey(func(k ui.TextKey) bool {
+				return k.Key == ui.KeyEscape && k.Mods == 0
+			})
+			in.Style(style.Width(300))
+			in.OnChange(func() {
 				defer touch()
 				a.changeTerminalSettings(func() { a.settings.TermFontFamily = strings.TrimSpace(sig.Peek()) })
 			})

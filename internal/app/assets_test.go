@@ -142,17 +142,17 @@ func TestAssetsWindow(t *testing.T) {
 
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.PluginAssetsName()); err != nil {
 		t.Fatalf("no assets icon on the row: %v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.windowOpen(WindowAssets) {
 		t.Fatalf("no assets window; windows %v", p.windows)
 	}
 
 	w := p.show(t, WindowAssets)
-	w.Frame()
+	frame(w)
 	for _, s := range []string{
 		locales.AssetsTotal(), locales.AssetsOnline(), locales.AssetsProtocols(), locales.AssetsHealth(),
 		locales.AssetsSessions(), locales.AssetsActivity(), locales.AssetsHeatNote(), locales.AssetsEmpty(),
@@ -170,7 +170,7 @@ func TestAssetsWindow(t *testing.T) {
 	if err := w.Click(locales.AssetsRange30d()); err != nil {
 		t.Fatal(err)
 	}
-	w.Frame()
+	frame(w)
 	if a.assetRange != assetRange30d {
 		t.Errorf("range %q", a.assetRange)
 	}

@@ -316,7 +316,7 @@ func TestSSHNetwork(t *testing.T) {
 	s.net.filter = port
 	p.until(t, "the row alone", func() bool { return len(s.net.shown()) >= 1 && tt.HasText("127.0.0.1") })
 	a.openNetTab(s, row)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("ESTAB") || tt.HasText("Location") {
 		t.Errorf("connections: %q", tt.Texts())
 	}
@@ -325,7 +325,7 @@ func TestSSHNetwork(t *testing.T) {
 	a.startTrace(s, "127.0.0.1")
 	tr := s.net.tabs[s.net.tab].trace
 	p.until(t, "the trace", func() bool { return !tr.running })
-	tt.Frame()
+	frame(tt)
 	switch r := tr.r; {
 	case r.NoNextTrace && r.Tool == "":
 		if !errors.Is(r.Err, monitor.ErrNoTraceTool) || !tt.HasText(monitor.NextTraceInstall) {

@@ -13,7 +13,7 @@ func TestPerfWindow(t *testing.T) {
 	a, p := testApp(t)
 	a.openPlugin(pluginPerf)
 	w := p.show(t, WindowPerf)
-	w.Frame()
+	frame(w)
 	for _, s := range []string{
 		locales.PerfNote(), locales.PerfGoroutines(), locales.PerfHeap(), locales.PerfSys(),
 		locales.PerfCPU(), locales.PerfGC(), locales.PerfNextGC(), locales.PerfPause(), locales.PerfUptime(),
@@ -34,7 +34,7 @@ func TestPerfWindow(t *testing.T) {
 	if len(a.perf.samples) != perfSamples {
 		t.Errorf("samples %d", len(a.perf.samples))
 	}
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.PerfGoroutineTrend()) {
 		t.Errorf("the window went; texts %q", w.Texts())
 	}
@@ -46,7 +46,7 @@ func TestPerfColumnsLineUp(t *testing.T) {
 	a, p := testApp(t)
 	a.openPlugin(pluginPerf)
 	w := p.show(t, WindowPerf)
-	w.Frame()
+	frame(w)
 	labels := []string{
 		locales.PerfGoroutines(), locales.PerfHeap(), locales.PerfSys(), locales.PerfCPU(),
 		locales.PerfGC(), locales.PerfNextGC(), locales.PerfPause(), locales.PerfUptime(),

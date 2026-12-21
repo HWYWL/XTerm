@@ -47,7 +47,7 @@ func TestSymlinksInFilePanel(t *testing.T) {
 	tt := ui.NewTester(a.View, float32(1280), float32(1000))
 	tt.SetScale(2)
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	waitIconTheme(t, a, p, tt)
 
 	for _, want := range []string{"bin", "→ usr/bin", "→ boot/initrd.img-6.8.0-45-generic", "→ /boot/vmlinuz-6.8.0-45-generic", "14.2 MB", "Broken link", "Link", "Folder"} {
@@ -67,7 +67,7 @@ func TestSymlinksInFilePanel(t *testing.T) {
 	x, y := r.X+r.W/2, r.Y+r.H/2
 	tt.ClickAt(ui.Point{X: x, Y: y})
 	tt.ClickAt(ui.Point{X: x, Y: y})
-	tt.Frame()
+	frame(tt)
 	if len(a.fe.tabs) != 0 {
 		t.Errorf("a double click opened the broken link: %d tabs", len(a.fe.tabs))
 	}
@@ -78,7 +78,7 @@ func TestSymlinksInFilePanel(t *testing.T) {
 	}
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"失效的链接", "链接", "文件夹", "→ usr/lib"} {
 		if !tt.HasText(want) {
 			t.Errorf("Chinese: missing %q; texts %q", want, tt.Texts())

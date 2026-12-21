@@ -22,13 +22,13 @@ func moveRight(t *testing.T, tt *ui.Tester) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.MovePanelRight()) || slices.Contains(m, locales.MovePanelBottom()) {
+	if m := menuLabels(tt); !slices.Contains(m, locales.MovePanelRight()) || slices.Contains(m, locales.MovePanelBottom()) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelRight()); err != nil {
+	if err := chooseMenuItem(tt, locales.MovePanelRight()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 }
 
 // The tab row's context menu moves the panel to the right of the
@@ -55,18 +55,18 @@ func TestPanelOnRight(t *testing.T) {
 	}
 	saveShot(t, tt, "panel-right-processes-en.png")
 	a.bottomTab = tabFiles
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	saveShot(t, tt, "panel-right-files-en.png")
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "panel-right-files-zh.png")
 	a.bottomTab = tabProcesses
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "panel-right-processes-zh.png")
 	p.SetLocale("en")
-	tt.Frame()
+	frame(tt)
 
 	// Restored at the next start.
 	if b := New(p); !b.panelOnRight() {
@@ -77,13 +77,13 @@ func TestPanelOnRight(t *testing.T) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.MovePanelBottom()) || slices.Contains(m, locales.MovePanelRight()) {
+	if m := menuLabels(tt); !slices.Contains(m, locales.MovePanelBottom()) || slices.Contains(m, locales.MovePanelRight()) {
 		t.Fatalf("menu on the right %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
+	if err := chooseMenuItem(tt, locales.MovePanelBottom()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.panelOnRight() || config.LoadSettings().BottomPanelSide != "" {
 		t.Fatalf("side %q, saved %q", a.bottomSide, config.LoadSettings().BottomPanelSide)
 	}
@@ -97,7 +97,7 @@ func TestPanelOnRight(t *testing.T) {
 func TestRightPanelWidth(t *testing.T) {
 	a, p, tt, _, _ := panelApp(t)
 	a.setPanelOnRight(true)
-	tt.Frame()
+	frame(tt)
 	const y = 400
 	// handle is the middle of the divider's handle, found from inside the
 	// column.
@@ -113,7 +113,7 @@ func TestRightPanelWidth(t *testing.T) {
 			tt.MoveTo(ui.Point{X: x + by*i/4, Y: y})
 		}
 		tt.Release(ui.Point{X: x + by, Y: y})
-		tt.Frame()
+		frame(tt)
 	}
 	drag(-100)
 	if a.rightWidth != defaultRightWidth+100 {
@@ -141,16 +141,15 @@ func TestRightPanelWidth(t *testing.T) {
 
 	// A double click puts the default back.
 	x := handle()
-	tt.ClickAt(ui.Point{X: x, Y: y})
-	tt.ClickAt(ui.Point{X: x, Y: y})
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: x, Y: y})
+	frame(tt)
 	if a.rightWidth != defaultRightWidth {
 		t.Errorf("width %v after a double click, want %v", a.rightWidth, defaultRightWidth)
 	}
 
 	// A wider window gives the room to the terminal.
 	tt.Resize(float32(1600), float32(820))
-	tt.Frame()
+	frame(tt)
 	if r, ok := tt.Find(locales.TabFiles()); !ok || r.X < 1600-defaultRightWidth || r.X > 1600-defaultRightWidth+40 {
 		t.Errorf("Files tab at %+v in a wider window", r)
 	}
@@ -166,12 +165,12 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	a, p, tt, web, _ := panelApp(t)
 	a.setLeftPage(leftSystem) // the monitor's page, for its process list
 	a.setPanelOnRight(true)
-	tt.Frame()
+	frame(tt)
 	cols0, rows0 := web.term().Size()
 	if err := tt.Click(locales.HidePanel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden || !config.LoadSettings().BottomPanelHidden {
 		t.Fatal("not hidden")
 	}
@@ -188,15 +187,15 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	}
 	saveShot(t, tt, "panel-right-hidden-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "panel-right-hidden-zh.png")
 	p.SetLocale("en")
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click(locales.ShowPanel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden || !tt.HasText(locales.TabFiles()) {
 		t.Fatalf("hidden %v after Show panel", a.bottomHidden)
 	}
@@ -204,7 +203,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	// The shortcut.
 	k := a.shortcut(scBottomPanel)
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden || tt.HasText(locales.TabFiles()) {
 		t.Fatal("the shortcut did not hide the panel on the right")
 	}
@@ -212,7 +211,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	// Opening a tab shows it.
 	a.bottomTab = tabFiles
 	a.openProcesses()
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden || a.bottomTab != tabProcesses || !a.panelOnRight() {
 		t.Errorf("after the monitor's click: hidden %v, tab %d, side %q", a.bottomHidden, a.bottomTab, a.bottomSide)
 	}
@@ -220,14 +219,14 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	// The strip's menu moves the hidden panel to the bottom, still
 	// collapsed.
 	a.setBottomPanelHidden(true)
-	tt.Frame()
+	frame(tt)
 	if err := tt.RightClick(locales.ShowPanel()); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.MovePanelBottom()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, locales.MovePanelBottom()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
-	tt.Frame()
+	frame(tt)
 	if a.panelOnRight() || !a.bottomHidden {
 		t.Errorf("side %q, hidden %v", a.bottomSide, a.bottomHidden)
 	}
@@ -239,7 +238,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	a.setPanelOnRight(true)
 	a.setBottomPanelHidden(false)
 	a.openPanelTab(web, tabNetwork)
-	tt.Frame()
+	frame(tt)
 	if r, ok := tt.Find(locales.BackToTerminal()); !ok || r.Y > 40+2*cardGap {
 		t.Errorf("the panel row's tab row at %+v, %v", r, ok)
 	}
@@ -250,7 +249,7 @@ func TestPanelHiddenOnRight(t *testing.T) {
 	// Full screen shows the terminal alone.
 	a.active = 0
 	a.setFullScreen(true)
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(locales.TabFiles()) || tt.HasText(locales.ShowPanel()) {
 		t.Errorf("the panel in full screen; texts %q", tt.Texts())
 	}
@@ -265,7 +264,7 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 		a.setPanelOnRight(true)
 		a.openProcTab(s, s.procs.shown()[0]) // java
 		p.until(t, "the details", func() bool { return !s.procs.tabs[0].loading })
-		tt.Frame()
+		frame(tt)
 		saveShot(t, tt, fmt.Sprintf("panel-right-proc-details-%v-en.png", width))
 		// The toolbar keeps its button in the column.
 		if r, ok := tt.Find(locales.Refresh()); !ok || r.X+r.W > winW {
@@ -296,8 +295,8 @@ func TestPanelOnRightTabDividers(t *testing.T) {
 		b.rightWidth = width
 		b.setPanelOnRight(true)
 		b.openNetTab(ns, netGroup(t, ns, "0.0.0.0:80"))
-		nt.Frame()
-		nt.Frame()
+		frame(nt)
+		frame(nt)
 		saveShot(t, nt, fmt.Sprintf("panel-right-network-%v-en.png", width))
 		testTabDividers(t, b, nt, []tabDivider{{
 			name: "list", vertical: true, size: &b.network.listPct, def: defaultNetListPct,
@@ -319,7 +318,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	a, _, tt, _, _ := panelApp(t)
 	a.rightWidth = rightLimits.first
 	a.setPanelOnRight(true)
-	tt.Frame()
+	frame(tt)
 	hide, ok := tt.Find(locales.HidePanel())
 	if !ok {
 		t.Fatal("no Hide panel button")
@@ -336,8 +335,8 @@ func TestPanelTabsWheel(t *testing.T) {
 	// The label's width, all of it in view at the bottom.
 	full := func() float32 {
 		a.setPanelOnRight(false)
-		tt.Frame()
-		defer func() { a.setPanelOnRight(true); tt.Frame() }()
+		frame(tt)
+		defer func() { a.setPanelOnRight(true); frame(tt) }()
 		return last().W
 	}()
 	if r := last(); r.W >= full || a.panelTabsScroll.MaxX() <= 0 {
@@ -349,7 +348,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	y := hide.Y + hide.H/2
 	tt.Wheel(ui.Point{X: files.X + files.W/2, Y: y}, 0, 120, false, 0)
 	tt.Advance(time.Second)
-	tt.Frame()
+	frame(tt)
 	if r := last(); !near(r.W, full) || r.X+r.W > hide.X {
 		t.Errorf("Commands at %+v after the wheel (%v wide), the buttons from %v", r, full, hide.X)
 	}
@@ -360,7 +359,7 @@ func TestPanelTabsWheel(t *testing.T) {
 
 	tt.Wheel(ui.Point{X: files.X + files.W/2, Y: y}, 0, -120, false, 0)
 	tt.Advance(time.Second)
-	tt.Frame()
+	frame(tt)
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {
 		t.Errorf("Files at %+v after the wheel back, was %+v", r, files)
 	}
@@ -368,7 +367,7 @@ func TestPanelTabsWheel(t *testing.T) {
 	// Over the terminal, the wheel leaves the tabs alone.
 	tt.Wheel(ui.Point{X: termSpotX, Y: termSpotY}, 0, 120, false, 0)
 	tt.Advance(time.Second)
-	tt.Frame()
+	frame(tt)
 	if r, _ := tt.Find(locales.TabFiles()); r.X != files.X {
 		t.Errorf("Files at %+v after the wheel over the terminal", r)
 	}

@@ -132,7 +132,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.bottomTab = 2
-	tt.Frame() // the drawing starts goroutines of its own, for good
+	frame(tt) // the drawing starts goroutines of its own, for good
 	base := runtime.NumGoroutine()
 	s := connectFake(t, a, p, h)
 	p.until(t, "the tunnels", func() bool { return tunnelsSettled(s, 5) })
@@ -167,11 +167,11 @@ func TestTunnelsLifecycle(t *testing.T) {
 
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
-		tt.Frame()
+		frame(tt)
 		saveShot(t, tt, "tunnels-status-"+lang+".png")
 	}
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	// Started and stopped by hand: the one that failed fails again, the
 	// disabled one listens, and stops.
@@ -221,7 +221,7 @@ func TestTunnelsLifecycle(t *testing.T) {
 		t.Error("the ports were kept")
 	}
 	p.until(t, "the server's ports", func() bool { return srv.Forwards() == 0 })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TunnelsOffline()) || !tt.HasText(locales.TabTunnels()) || tt.HasText(locales.TunnelListening()) {
 		t.Errorf("after disconnecting; texts %q", tt.Texts())
 	}
@@ -297,7 +297,7 @@ func TestTunnelPanelEmpty(t *testing.T) {
 	a.bottomTab = 2
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TunnelsOffline()) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -355,7 +355,7 @@ func TestSSHTunnels(t *testing.T) {
 			p.until(t, "the stats", func() bool { return tt.HasText(locales.TunnelConnectionsCount(0, 1)) })
 			for _, lang := range []string{"en", "zh-Hans"} {
 				p.SetLocale(lang)
-				tt.Frame()
+				frame(tt)
 				saveShot(t, tt, "tunnels-status-live-"+lang+".png")
 			}
 			p.SetLocale("")

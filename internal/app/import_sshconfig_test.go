@@ -41,7 +41,7 @@ func TestImportSSHConfig(t *testing.T) {
 	_, tt := openImport(t, a, p)
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceSSHConfig())
 	p.until(t, "the config read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if len(p.typedPicks()) != 0 {
 		t.Errorf("asked for the file that was found: %+v", p.typedPicks())
 	}
@@ -59,7 +59,7 @@ func TestImportSSHConfig(t *testing.T) {
 	}
 	saveShot(t, tt, "import-ssh-config-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"SSH 配置文件", "跳板机没有导入", "跳板机：bastion", "导入 11 个", "不支持 Match，已跳过"} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
@@ -67,11 +67,11 @@ func TestImportSSHConfig(t *testing.T) {
 	}
 	saveShot(t, tt, "import-ssh-config-zh.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "import-ssh-config-dark-zh.png")
 	tt.SetDark(false)
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click(locales.ImportCount(11)); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestImportSSHConfig(t *testing.T) {
 		t.Errorf("work-2 %+v", h)
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	if want := locales.ImportResult(11, 3, 1); !manager.HasText(want) || manager.HasText(locales.ImportKeysNote(1)) {
 		t.Errorf("no %q; texts %q", want, manager.Texts())
 	}
@@ -132,7 +132,7 @@ func TestImportSSHConfigChooseFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the file read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if picks := p.typedPicks(); len(picks) != 1 || picks[0].title != locales.ChooseSSHConfigFile() || picks[0].typeName != "" || picks[0].extensions != nil {
 		t.Fatalf("picks %+v", picks)
 	}
@@ -185,7 +185,7 @@ func TestImportSSHConfigJumpUnchecked(t *testing.T) {
 		t.Helper()
 		box := importBox(t, tt, "bastion")
 		tt.ClickAt(ui.Point{X: box.Bounds.X + box.Bounds.W/2, Y: box.Bounds.Y + box.Bounds.H/2})
-		tt.Frame()
+		frame(tt)
 	}
 	if countText(tt, via) != 2 || countText(tt, none) != 1 {
 		t.Fatalf("checked: texts %q", tt.Texts())

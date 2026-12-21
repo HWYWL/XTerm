@@ -20,7 +20,7 @@ func TestOpsReport(t *testing.T) {
 
 	a.openPlugin(pluginOps)
 	w := p.show(t, WindowOpsReport)
-	w.Frame()
+	frame(w)
 	for _, s := range []string{
 		locales.OpsNote(), locales.OpsLogin(), locales.OpsFail(), locales.OpsCmd(),
 		locales.OpsRisk(), locales.OpsWeekCmd(), locales.OpsWeekRisk(),

@@ -33,7 +33,7 @@ func agentServer(t *testing.T) (*App, *fakePlatform, *Session, *ui.Tester, *fake
 // agentShown is the agent the row of s shows, as assistive technology
 // sees its logo: "" for none.
 func agentShown(tt *ui.Tester, s *Session) string {
-	tt.Frame()
+	frame(tt)
 	for i := range monitor.Agents {
 		if info, ok := tt.AccessNamed(monitor.Agents[i].Name); ok && info.Bounds.W > 0 {
 			return monitor.Agents[i].Name
@@ -64,12 +64,12 @@ func TestAgentIcon(t *testing.T) {
 	}
 	tt.MoveTo(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Advance(2 * time.Second)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Claude Code") {
 		t.Errorf("no tooltip; texts %q", tt.Texts())
 	}
 	tt.MoveTo(ui.Point{X: 760, Y: 200})
-	tt.Frame()
+	frame(tt)
 
 	// A custom name keeps the logo.
 	s.name = "build"
@@ -249,7 +249,7 @@ func TestAgentIconRows(t *testing.T) {
 	a.openPanelTab(s, tabFiles)
 	// The panel row first, so that a logo it showed would be the first.
 	a.sessions[0], a.sessions[1] = a.sessions[1], a.sessions[0]
-	tt.Frame()
+	frame(tt)
 	info, ok := tt.AccessNamed("Claude Code")
 	name, _ := tt.Find("web-1")
 	if !ok || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
@@ -299,7 +299,7 @@ func TestAgentIconScreenshots(t *testing.T) {
 			tt.SetLocale(lang)
 			tt.SetDark(dark)
 			p.tt = tt
-			tt.Frame()
+			frame(tt)
 			mode := "light"
 			if dark {
 				mode = "dark"

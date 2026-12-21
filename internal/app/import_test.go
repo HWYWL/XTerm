@@ -118,14 +118,14 @@ func openImport(t *testing.T, a *App, p *fakePlatform) (manager, imp *ui.Tester)
 	t.Helper()
 	a.openManager()
 	manager = p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	clickTool(t, manager, locales.ImportTitle())
 	if !a.windowOpen(WindowImport) || a.imp == nil {
 		t.Fatal("the import window is not open")
 	}
 	p.until(t, "the folder read", func() bool { return !a.imp.busy })
 	imp = p.show(t, WindowImport)
-	imp.Frame()
+	frame(imp)
 	return manager, imp
 }
 
@@ -140,8 +140,8 @@ func clickTool(t *testing.T, tt *ui.Tester, label string) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatalf("no %q in the toolbar or its overflow menu: %v; texts %q", label, err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(label); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, label); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
 }
 
@@ -153,7 +153,7 @@ func TestImportFromOverflowMenu(t *testing.T) {
 	a.openManager()
 	manager := p.show(t, WindowManager)
 	manager.Resize(float32(420), float32(500))
-	manager.Frame()
+	frame(manager)
 	if err := manager.Click(locales.ImportTitle()); err == nil {
 		t.Fatal("the import tool fits a narrow manager; the test needs it in the overflow menu")
 	}
@@ -192,10 +192,10 @@ func sourcesShot(t *testing.T, tt *ui.Tester, name string) {
 		t.Fatalf("no select; texts %q", tt.Texts())
 	}
 	tt.ClickAt(ui.Point{X: sel.Bounds.X + sel.Bounds.W/2, Y: sel.Bounds.Y + sel.Bounds.H/2})
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, name)
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 }
 
 // importBox is the check box of the row of the host named name.
@@ -252,7 +252,7 @@ func TestImportFinalShell(t *testing.T) {
 	saveShot(t, tt, "import-en.png")
 	sourcesShot(t, tt, "import-sources-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"导入连接", "导入来源", "全选", "全不选", "导入 4 个", "已选 4 / 6 个", "文件夹", "说明", "已存在：“my pg”", "导入后需要选择私钥文件", "代理没有导入", "选择文件夹…", "密码不导入（FinalShell 对密码做了加密），第一次连接时会询问密码。"} {
 		if !tt.HasText(s) && spec.Title() != s {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
@@ -261,16 +261,16 @@ func TestImportFinalShell(t *testing.T) {
 	saveShot(t, tt, "import-zh.png")
 	sourcesShot(t, tt, "import-sources-zh.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	if theme != darkTheme {
 		t.Error("not dark")
 	}
 	saveShot(t, tt, "import-dark-zh.png")
 	sourcesShot(t, tt, "import-sources-dark-zh.png")
 	tt.SetDark(false)
-	tt.Frame()
+	frame(tt)
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	// Space and Enter toggle the row chosen; a skipped row stays out.
 	tt.ClickAt(ptOf(rowCenter(t, tt, "bastion.example.com:2222")))
@@ -343,8 +343,8 @@ func TestImportFinalShell(t *testing.T) {
 
 	// The manager shows the first one chosen, its folders open, and how
 	// it went.
-	manager.Frame()
-	manager.Frame()
+	frame(manager)
+	frame(manager)
 	if it, ok := a.manager.chosen(); !ok || it.host != added[0].ID {
 		t.Errorf("chosen %+v", it)
 	}
@@ -393,7 +393,7 @@ func TestImportChooseFolder(t *testing.T) {
 	if picks := p.folderPicks(); len(picks) != 1 || picks[0].parent != WindowImport || picks[0].title != locales.ChooseFinalShellFolder() {
 		t.Fatalf("picks %+v", picks)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ImportNoConnections(empty)) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -405,7 +405,7 @@ func TestImportChooseFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the folder read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("stage-web") || !tt.HasText("Staging / Web") || !tt.HasText(locales.ImportCount(2)) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -415,7 +415,7 @@ func TestImportChooseFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the dialog", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	if a.imp.src == nil || a.imp.path != export || !tt.HasText("stage-web") {
 		t.Errorf("after canceling: %+v", a.imp)
 	}
@@ -438,7 +438,7 @@ func TestImportChooserFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the chooser", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ImportReadFailed("no portal")) || a.imp.path != "" {
 		t.Fatalf("texts %q", tt.Texts())
 	}
@@ -448,24 +448,25 @@ func TestImportChooserFails(t *testing.T) {
 		t.Fatalf("no chooser: %v; texts %q", err, tt.Texts())
 	}
 	p.until(t, "the folder read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("web-1") || a.imp.err != nil {
 		t.Errorf("texts %q", tt.Texts())
 	}
 
 	// A file source too, after a canceled source switch.
 	addListSource(a)
+	frame(tt)
 	p.failPicks(errors.New("no portal"))
 	choose(t, tt, locales.ImportFrom(), "Server list")
 	p.until(t, "the chooser", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	p.failPicks(nil)
 	p.pickTyped(filepath.Join(t.TempDir(), "servers.csv"))
 	if err := tt.Click(locales.ChooseFile()); err != nil {
 		t.Fatalf("no chooser: %v; texts %q", err, tt.Texts())
 	}
 	p.until(t, "the list read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("app-1") {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -501,7 +502,7 @@ func TestImportedHostAsksPassword(t *testing.T) {
 	if !a.pwRemember || a.pwErr != nil {
 		t.Errorf("remember %v err %v", a.pwRemember, a.pwErr)
 	}
-	main.Frame()
+	frame(main)
 	main.Type("secret")
 	if err := main.Click(locales.Connect()); err != nil {
 		t.Fatal(err)
@@ -574,7 +575,7 @@ func TestImportSources(t *testing.T) {
 	// to choose.
 	choose(t, tt, locales.ImportFrom(), "Server list")
 	p.until(t, "the chooser", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	picks := p.typedPicks()
 	if len(picks) != 1 || picks[0].parent != WindowImport || picks[0].title != "Choose a server list" ||
 		picks[0].typeName != "Server lists" || !slices.Equal(picks[0].extensions, []string{"csv", "txt"}) {
@@ -592,7 +593,7 @@ func TestImportSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the list read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"app-1", "app-2", list, "test-note", locales.ImportCount(2), locales.ImportProblems(1, 0),
 		locales.ProblemLine("servers.csv:4", locales.ProblemNoHost())} {
 		if !tt.HasText(s) {
@@ -604,7 +605,7 @@ func TestImportSources(t *testing.T) {
 	// FinalShell again, found again; then the list again, chosen again.
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceFinalShell())
 	p.until(t, "FinalShell read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if a.imp.src.Kind != importer.FinalShell || !tt.HasText("web-1") || tt.HasText("app-1") || !tt.HasText(locales.ImportPasswordsNote("FinalShell")) {
 		t.Fatalf("texts %q", tt.Texts())
 	}
@@ -613,7 +614,7 @@ func TestImportSources(t *testing.T) {
 	}
 	choose(t, tt, locales.ImportFrom(), "Server list")
 	p.until(t, "the list read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 
 	// Importing keeps the list's password in the credential store, not in
 	// hosts.json, and makes its key file the host's key.
@@ -637,7 +638,7 @@ func TestImportSources(t *testing.T) {
 	}
 	// No key file to choose: the list's host has its own.
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	if want := locales.ImportResult(2, 0, 1); !manager.HasText(want) || manager.HasText(locales.ImportKeysNote(1)) {
 		t.Errorf("no %q; texts %q", want, manager.Texts())
 	}
@@ -648,7 +649,7 @@ func TestImportSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the list read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if a.imp.source.Kind != listSource || !tt.HasText(locales.ImportPresent("app-1")) {
 		t.Errorf("opened on %s; texts %q", a.imp.source.Kind, tt.Texts())
 	}

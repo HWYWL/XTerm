@@ -99,13 +99,13 @@ func (a *App) restoreLayout() {
 // moved its divider, and saves the sizes once it rests. Only a move is
 // clamped: a window too small for the size the user chose leaves it to
 // MyGo, which gives the size back when there is room again.
-func (a *App) splitMoved(split ui.Element, size *float32, l splitLimits) {
-	c := ui.Current()
-	if !clampSplit(split, size, l) {
-		return
-	}
-	a.layoutDirty, a.layoutAt = true, c.Now()
-	c.After(layoutSaveDelay, func() { touch() })
+func (a *App) splitMoved(split *ui.SplitElement, size *float32, l splitLimits) {
+	split.Limits(ui.SplitLimits{FirstMin: l.first, SecondMin: l.second})
+	split.OnChange(func() {
+		c := ui.Current()
+		a.layoutDirty, a.layoutAt = true, c.Now()
+		c.After(layoutSaveDelay, func() { touch() })
+	})
 }
 
 // splitLast remembers the size each split had when its view was last
@@ -168,7 +168,8 @@ func (a *App) endSplit(size *float32, reset float32, l splitLimits, start, end f
 	}
 	return ui.Row().Direction(flipped).Children(func() {
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := splitPanes(size, false, false, pane(end), pane(start)).Reset(reset).Style(style.Width(style.Fill), style.Height(style.Fill))
+		split := splitPanes(size, false, false, pane(end), pane(start)).Reset(reset)
+		split.Style(style.Width(style.Fill), style.Height(style.Fill))
 		a.splitMoved(split, size, l)
 	})
 }

@@ -310,7 +310,7 @@ func TestSyncAutomatically(t *testing.T) {
 	one.addHost("h1", "web")
 	tt := ui.NewTester(one.a.View, float32(1000), float32(700))
 	one.p.tt = tt
-	tt.Frame()
+	frame(tt)
 	one.p.until(t, "the first sync", func() bool { return r.writes() == 1 && !one.a.sync.running })
 	tt.Advance(time.Minute)
 	if r.writes() != 1 {
@@ -334,7 +334,7 @@ func TestSyncPage(t *testing.T) {
 		t.Fatalf("sync off: %q", tt.Texts())
 	}
 	a.settings.Sync = config.SyncSettings{Provider: config.SyncGist}
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the secrets", func() bool { return a.sync.loaded })
 	for _, s := range []string{locales.SyncGistToken(), locales.SyncGistNewToken(), locales.SyncPassword(), locales.SyncIncludePasswords(), locales.SyncNow()} {
 		if !tt.HasText(s) {
@@ -349,18 +349,18 @@ func TestSyncPage(t *testing.T) {
 	}
 	a.settings.Sync = config.SyncSettings{Provider: config.SyncWebDAV, WebDAVURL: "https://dav.jianguoyun.com/dav/finallyshell/", WebDAVUser: "me@example.com", Auto: true, Passwords: true}
 	a.sync.loaded = false
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the secrets", func() bool { return a.sync.loaded })
 	a.setSyncCredential("app-password")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "options-sync-en.png")
 	d.sync(t)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.SyncLastSynced(a.sync.state.At.Local().Format("2006-01-02 15:04")) + " · " + locales.SyncCreated()) {
 		t.Errorf("no status; texts %q", tt.Texts())
 	}
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"同步到", "同步密码", "包括已保存的密码", "自动同步", "立即同步"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())

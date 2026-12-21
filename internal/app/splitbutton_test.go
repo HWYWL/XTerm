@@ -17,8 +17,8 @@ func splitMenu(t *testing.T, tt *ui.Tester) []string {
 	if err := tt.Click(locales.CmdBarSplit()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	menu := tt.Menu()
+	frame(tt)
+	menu := menuLabels(tt)
 	if menu == nil {
 		t.Fatal("the Split button opened no menu")
 	}
@@ -29,10 +29,10 @@ func splitMenu(t *testing.T, tt *ui.Tester) []string {
 func chooseSplit(t *testing.T, tt *ui.Tester, item ...string) {
 	t.Helper()
 	splitMenu(t, tt)
-	if err := tt.ChooseMenuItem(item...); err != nil {
+	if err := chooseMenuItem(tt, item...); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 }
 
 // The command bar's Split button opens the session row's panes' items,
@@ -64,19 +64,19 @@ func TestSplitButton(t *testing.T) {
 		}
 	}
 	for _, item := range []string{locales.ZoomPane(), locales.EqualizePanes(), locales.ClosePane()} {
-		if err := tt.ChooseMenuItem(item); err == nil || !strings.Contains(err.Error(), "disabled") {
+		if err := chooseMenuItem(tt, item); err == nil || !strings.Contains(err.Error(), "disabled") {
 			t.Errorf("%s with one pane: %v", item, err)
 		}
 	}
-	tt.CloseMenu()
-	tt.Frame()
+	closeMenu(tt)
+	frame(tt)
 
 	// Split right, then down: the new pane has the focus and the keys.
 	first := s.pane()
 	chooseSplit(t, tt, locales.SplitRight())
 	untilPanes(t, p, s, 2)
 	second := s.pane()
-	tt.Frame()
+	frame(tt)
 	tt.Type("a")
 	untilInput(t, p, srv, "", "a")
 	chooseSplit(t, tt, locales.SplitDown())
@@ -120,7 +120,7 @@ func TestSplitButton(t *testing.T) {
 	// Disconnected, the button is disabled.
 	s.disconnect()
 	s.status, s.err = statusClosed, nil
-	tt.Frame()
+	frame(tt)
 	if info, ok := tt.AccessNamed(locales.CmdBarSplit()); !ok || !info.Disabled {
 		t.Errorf("the Split button of a closed session: %+v, found %v", info, ok)
 	}
@@ -128,13 +128,13 @@ func TestSplitButton(t *testing.T) {
 	// A new tab has no command bar; with the bar turned off there is no
 	// button.
 	a.NewTab()
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.AccessNamed(locales.CmdBarSplit()); ok {
 		t.Error("a new tab shows the Split button")
 	}
 	a.active = slices.Index(a.sessions, s)
 	a.settings.NoCommandBar = true
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.AccessNamed(locales.CmdBarSplit()); ok {
 		t.Error("the Split button shows with the command bar off")
 	}
@@ -146,7 +146,7 @@ func TestSplitButtonLocal(t *testing.T) {
 	a.openLocal(nil)
 	s := a.current()
 	untilScreen(t, p, s, "ready")
-	tt.Frame()
+	frame(tt)
 	chooseSplit(t, tt, locales.SplitRight())
 	untilPanes(t, p, s, 2)
 	if s.panes.root.dir != splitRight {
@@ -164,19 +164,19 @@ func TestSplitButtonScreenshots(t *testing.T) {
 		p.SetLocale(lang)
 		tt.SetLocale(lang)
 		s.pane().term.Feed([]byte("root@web-1:/srv/app# "))
-		tt.Frame()
+		frame(tt)
 		splitMenu(t, tt)
 		saveShot(t, tt, "split-button-one-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 		press(tt, a, scSplitRight)
 		untilPanes(t, p, s, 2)
 		ps := s.panes.panes()
 		ps[0].term.Feed([]byte("\x1b[2J\x1b[Hroot@web-1:/srv/app# docker compose ps\r\nNAME          STATUS\r\napp-web-1     Up 6 days\r\napp-db-1      Up 6 days\r\nroot@web-1:/srv/app# "))
 		ps[1].term.Feed([]byte("root@web-1:~# tail -f access.log\r\n\"GET /health\" 200\r\n\"GET /api/me\" 200\r\n"))
 		tt.ClickAt(ptOf(paneAt(t, a, tt, s, ps[0])))
-		tt.Frame()
+		frame(tt)
 		splitMenu(t, tt)
 		saveShot(t, tt, "split-button-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 	}
 }

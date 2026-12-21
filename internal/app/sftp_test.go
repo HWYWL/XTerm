@@ -44,7 +44,7 @@ func TestSFTPOnlySession(t *testing.T) {
 	if s.term() != nil || s.panes.root != nil {
 		t.Error("an SFTP-only session has a shell")
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("readme.txt") || !tt.HasText("etc") {
 		t.Errorf("the file panel shows %q", tt.Texts())
 	}

@@ -51,7 +51,7 @@ func (a *App) databasePage(ed *connEditor, errs map[editorField]string, input fu
 				})
 			}).Description(locales.DatabaseKindHint())
 			ui.Field(locales.FieldHost(), func() {
-				input(textInput(&ed.addr).Placeholder("db.example.com").AutoFocus())
+				input(autoFocusOnce(textInput(&ed.addr).Placeholder("db.example.com")).Element)
 			}).Description(locales.DatabaseHostHint()).Error(errs[fieldAddr])
 			ui.Field(locales.FieldPort(), func() {
 				input(textInput(&ed.port).Style(style.Width(100)))

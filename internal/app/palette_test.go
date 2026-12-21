@@ -65,7 +65,7 @@ func TestAppearanceOption(t *testing.T) {
 		}
 	}
 	calls := len(p.appearances)
-	tt.Frame()
+	frame(tt)
 	if len(p.appearances) != calls {
 		t.Errorf("a frame set the appearance again: %q", p.appearances)
 	}
@@ -75,7 +75,7 @@ func TestAppearanceOption(t *testing.T) {
 	}
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"外观", "跟随系统", "浅色", "深色"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -103,7 +103,7 @@ func TestDarkAppearance(t *testing.T) {
 	a.active = 0
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	// The side panel's background, beside its text.
 	const x, y = 3, 300
 	if theme != lightTheme || colors != &lightColors || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
@@ -112,7 +112,7 @@ func TestDarkAppearance(t *testing.T) {
 	saveShot(t, tt, "light-main-en.png")
 
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	if theme != darkTheme || colors != &darkColors || codeTheme() != codeThemes[1] {
 		t.Fatalf("dark: theme dark %v", theme.Dark)
 	}
@@ -124,24 +124,24 @@ func TestDarkAppearance(t *testing.T) {
 	}
 	saveShot(t, tt, "dark-main-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "dark-main-zh.png")
 
 	// A child window builds dark too.
 	a.openOptions()
 	opts := p.show(t, WindowOptions)
 	opts.SetDark(true)
-	opts.Frame()
+	frame(opts)
 	if got := pixel(opts, 400, 300, 2); !sameColor(got, darkTheme.Background) {
 		t.Errorf("dark options window %v", got)
 	}
 	saveShot(t, opts, "dark-options-zh.png")
 	p.SetLocale("en")
-	opts.Frame()
+	frame(opts)
 	saveShot(t, opts, "dark-options-en.png")
 
 	tt.SetDark(false)
-	tt.Frame()
+	frame(tt)
 	if theme != lightTheme || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
 		t.Errorf("back to light: theme dark %v, side panel %v", theme.Dark, pixel(tt, x, y, 1))
 	}
@@ -154,7 +154,7 @@ func TestFileIconsFollowAppearance(t *testing.T) {
 	iconsSession(a)
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	waitIconTheme(t, a, p, tt)
 	for _, tc := range []struct {
 		name      string
@@ -173,6 +173,6 @@ func TestFileIconsFollowAppearance(t *testing.T) {
 		}
 	}
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "dark-file-icons-en.png")
 }

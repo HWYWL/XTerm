@@ -65,7 +65,7 @@ func editorWindow(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 		t.Fatal("the connection editor is not open")
 	}
 	tt := p.show(t, WindowEditor)
-	tt.Frame()
+	frame(tt)
 	return tt
 }
 
@@ -155,13 +155,13 @@ func TestEditorNewFromManager(t *testing.T) {
 	}
 	saveShot(t, tt, "editor-errors-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("请填写主机") || !tt.HasText("端口应为 1 到 65535") || !tt.HasText("确定") {
 		t.Errorf("errors not in Chinese; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "editor-errors-zh.png")
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	// The errors follow the fields as they are fixed.
 	typeInto(t, tt, locales.FieldHost(), "example.com")
@@ -195,7 +195,7 @@ func TestEditorNewFromManager(t *testing.T) {
 		t.Errorf("redraws %d, manager %v", p.redraws-redraws, a.windowOpen(WindowManager))
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	if it, _ := a.manager.chosen(); it.host != h.ID || !manager.HasText("example.com") || !manager.HasText("2222") || !manager.HasText("deploy") {
 		t.Errorf("manager does not list it (chosen %v); texts %q", it, manager.Texts())
 	}
@@ -230,9 +230,9 @@ func TestEditorEditKeepsFields(t *testing.T) {
 		t.Fatal("the editor opened with hosts to list")
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	manager.RightClickAt(ptOf(rowCenter(t, manager, "web")))
-	if err := manager.ChooseMenuItem(locales.Edit()); err != nil {
+	if err := chooseMenuItem(manager, locales.Edit()); err != nil {
 		t.Fatal(err)
 	}
 	if spec := p.windows[WindowEditor].spec; spec.Title() != locales.EditConnection() {
@@ -511,7 +511,7 @@ func TestEditorKeyFile(t *testing.T) {
 	if asked := p.pickers(); len(asked) != 1 || asked[0] != (filePick{WindowEditor, locales.ChooseKeyFile(), filepath.Join(home, ".ssh")}) {
 		t.Errorf("asked %+v", asked)
 	}
-	tt.Frame()
+	frame(tt)
 	if fieldValue(t, tt, locales.FieldKeyFile()) != key || tt.HasText(locales.ErrKeyFileRequired()) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -579,7 +579,7 @@ func TestEditorHostDeleted(t *testing.T) {
 			}
 			if how == "soft-deleted" {
 				p.SetLocale("zh-Hans")
-				tt.Frame()
+				frame(tt)
 				if !tt.HasText("此连接已被删除") {
 					t.Errorf("not in Chinese; texts %q", tt.Texts())
 				}
@@ -794,7 +794,7 @@ func TestKeySequences(t *testing.T) {
 			}
 			defer term.Close()
 			tt := ui.NewTester(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, float32(400), float32(200))
-			tt.Frame()
+			frame(tt)
 			for _, k := range tc.keys {
 				tt.Key(k.mods, k.key)
 				if got := conn.sent(t, term); got != k.want {

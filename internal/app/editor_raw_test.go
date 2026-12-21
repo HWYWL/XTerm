@@ -18,7 +18,7 @@ func TestEditorSavesSerialHost(t *testing.T) {
 	}
 	// The port is typed here, whatever the computer's own ports are.
 	a.editor.serialPortCustom = true
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.EditorPageSerial()) {
 		t.Fatalf("no serial page; texts %q", tt.Texts())
 	}
@@ -41,7 +41,7 @@ func TestEditorSavesSerialHost(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.windowOpen(WindowEditor) {
 		t.Fatalf("the editor is open: %q", tt.Texts())
 	}
@@ -75,14 +75,14 @@ func TestEditorSerialPortList(t *testing.T) {
 	}
 	a.editor.serialPorts = []string{"COM3", "COM7"}
 	a.editor.serialPortCustom, a.editor.serialPort = false, ""
-	tt.Frame()
+	frame(tt)
 	choose(t, tt, locales.FieldSerialPort(), "COM7")
 	if a.editor.serialPort != "COM7" {
 		t.Fatalf("the port %q", a.editor.serialPort)
 	}
 	saveShot(t, tt, "editor-serial-list-en.png")
 	choose(t, tt, locales.FieldSerialPort(), locales.FieldSerialPortCustom())
-	tt.Frame()
+	frame(tt)
 	if !a.editor.serialPortCustom || a.editor.serialPort != "" {
 		t.Fatalf("not typed: custom %v, port %q", a.editor.serialPortCustom, a.editor.serialPort)
 	}
@@ -90,7 +90,7 @@ func TestEditorSerialPortList(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -113,7 +113,7 @@ func TestEditorSerialNeedsPort(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.windowOpen(WindowEditor) {
 		t.Fatal("saved without a port")
 	}
@@ -133,7 +133,7 @@ func TestEditorSavesTelnetHost(t *testing.T) {
 	if err := tt.Click("Telnet"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.EditorPageTelnet()) {
 		t.Fatalf("no Telnet page; texts %q", tt.Texts())
 	}
@@ -150,7 +150,7 @@ func TestEditorSavesTelnetHost(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -178,11 +178,11 @@ func TestSerialRefreshShowsSpinner(t *testing.T) {
 	if err := tt.Click(locales.ProtocolSerial()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.Refresh()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.editor.serialRefreshing {
 		t.Fatal("the refresh did not start")
 	}

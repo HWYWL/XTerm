@@ -3,8 +3,11 @@ package app
 import (
 	"fmt"
 	"iter"
+	"reflect"
 	"runtime"
 	"slices"
+	"sort"
+	"strings"
 
 	"finallyshell/internal/uikit"
 
@@ -30,24 +33,118 @@ var (
 // dynamicView makes fn as the window's root view, and again whenever
 // touch runs or the window is resized.
 func dynamicView(fn func()) {
+	var prevFocus map[string]bool
 	buildDepth++
 	buildOcc = map[string]int{}
 	buildPost = buildPost[:0]
-	ui.Dynamic(func() {
-		uikit.Rev.Get()
-		c := ui.Current()
-		_ = c.Size().Get()
-		buildDepth++
-		buildOcc = map[string]int{}
-		buildPost = buildPost[:0]
-		fn()
-		for i := len(buildPost) - 1; i >= 0; i-- {
-			buildPost[i]()
+	c := ui.Current()
+	rev := ui.NewSignal(0)
+	// Touch runs in whichever window's handler asked: post the remake to
+	// each window, so that it is made and laid out in its own frame.
+	// While the pointer holds a button or a drawn menu shows the view
+	// waits: making it again would drop the drag or close the menu.
+	update := func() { rev.Update(func(n int) int { return n + 1 }) }
+	uikit.BeginWindow(c, update)
+	ui.OnCleanup(func() { uikit.ForgetWindow(c); delete(modalHosts, c) })
+	off := uikit.OnTouch(func() {
+		c.Post(func() { uikit.HoldUpdate(c, update) })
+	})
+	ui.OnCleanup(off)
+	ui.Watch(func() bool { return c.PopoverMenuOpen() }, func(open, _ bool) {
+		if !open {
+			uikit.FlushUpdate(c)
 		}
-		buildPost = buildPost[:0]
-		buildDepth--
+	})
+	type viewKey struct {
+		rev            int
+		width, height float32
+	}
+	// DynamicOn tracks only the key: what the app's view reads while it
+	// makes the elements (a binding's first run, a widget's list of rows)
+	// must not remake the whole window.
+	host := modalHosts[c]
+	if host == nil {
+		host = &modalHost{bodyRev: rev, rev: ui.NewSignal(0), recs: map[string]*modalRecord{}}
+		modalHosts[c] = host
+	}
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.DynamicOn(func() viewKey {
+			s := c.Size().Get()
+			return viewKey{rev.Get(), s.Width, s.Height}
+		}, func(viewKey) {
+			buildDepth++
+			buildOcc = map[string]int{}
+			buildPost = buildPost[:0]
+			autoFocusPrev, autoFocusCur = prevFocus, map[string]bool{}
+			buildGen++
+			fn()
+			prevFocus = autoFocusCur
+			for k, st := range modalStates {
+				if st.ctx == c && st.gen != buildGen {
+					delete(modalStates, k)
+				}
+			}
+			for k, st := range alertStates {
+				if st.ctx == c && st.gen != buildGen {
+					delete(alertStates, k)
+				}
+			}
+			host.forgetUnseen()
+			for k, st := range selectOpens {
+				if st.ctx == c && st.gen != buildGen {
+					delete(selectOpens, k)
+				}
+			}
+			for i := len(buildPost) - 1; i >= 0; i-- {
+				buildPost[i]()
+			}
+			buildPost = buildPost[:0]
+			buildDepth--
+		})
+		ui.DynamicOn(host.rev.Get, func(int) { host.render() })
 	})
 	buildDepth--
+}
+
+var (
+	autoFocusPrev, autoFocusCur map[string]bool
+	buildingModal                      bool
+)
+
+// autoFocusOnce is AutoFocus for a view made after every touch: the old UI
+// focused an element when it first showed, not anew each frame.
+func autoFocusOnce[T any](el T) T {
+	key := siteKey(2)
+	if autoFocusCur != nil {
+		if autoFocusCur[key] {
+			return el
+		}
+		autoFocusCur[key] = true
+		if autoFocusPrev[key] && (!buildingModal || ui.Current().FocusInOverlay()) {
+			return el
+		}
+	}
+	v := reflect.ValueOf(el)
+	if !v.IsValid() {
+		return el
+	}
+	focused := false
+	if m := v.MethodByName("Focus"); m.IsValid() {
+		m.Call(nil)
+		if f := v.MethodByName("Focused"); f.IsValid() {
+			if out := f.Call(nil); len(out) == 1 {
+				focused, _ = out[0].Interface().(bool)
+			}
+		} else {
+			focused = true
+		}
+	}
+	if !focused {
+		if m := v.MethodByName("AutoFocus"); m.IsValid() {
+			m.Call(nil)
+		}
+	}
+	return el
 }
 
 // siteKey names a helper call inside the current build, so that state the
@@ -83,13 +180,71 @@ func scrollView() ui.Element {
 
 // ---- inputs ----
 
+// textSignals are the signals behind text fields bound to strings, kept
+// per site across remakes: MyGo carries the caret and selection of a
+// field into the one that takes its place only while both edit the same
+// signal.
+var textSignals = map[string]*ui.Signal[string]{}
+
+func stringSignal(key string, p *string) *ui.Signal[string] {
+	sig := textSignals[key]
+	if sig == nil {
+		sig = ui.NewSignal(*p)
+		textSignals[key] = sig
+	} else if v := sig.Peek(); v != *p {
+		sig.Set(*p)
+	}
+	return sig
+}
+
+// lastTextEls are the fields made at each site in the last build, so that
+// a selection asked while the next build makes their successors reaches
+// both: MyGo carries the caret of the one it replaces over the new one.
+var (
+	lastTextEls = map[string]any{}
+	prevTextEls = map[any]any{}
+)
+
+func rememberTextEl(key string, el any) {
+	if old := lastTextEls[key]; old != nil {
+		prevTextEls[el] = old
+	}
+	lastTextEls[key] = el
+}
+
+// setTextSelection selects from to in el, and in the field el replaces in
+// this build, whose caret MyGo carries into el as the frame lays out.
+func setTextSelection(el any, start, end int) {
+	set := func(v any) {
+		switch e := v.(type) {
+		case *ui.TextInputElement:
+			e.SetTextSelection(start, end)
+		case *ui.TextAreaElement:
+			e.SetTextSelection(start, end)
+		}
+	}
+	if old, ok := prevTextEls[el]; ok {
+		set(old)
+	}
+	set(el)
+}
+
 func textInput(v any) *ui.TextInputElement {
 	switch p := v.(type) {
 	case *string:
-		sig := ui.NewSignal(*p)
+		key := siteKey(2)
+		sig := stringSignal(key, p)
 		el := ui.TextInput(sig)
+		rememberTextEl(key, el)
 		el.OnChange(func() {
 			*p = sig.Peek()
+			touch()
+		})
+		ui.Watch(sig.Get, func(v, prev string) {
+			if v == *p {
+				return
+			}
+			*p = v
 			touch()
 		})
 		return el
@@ -104,10 +259,19 @@ func textInput(v any) *ui.TextInputElement {
 func textArea(v any) *ui.TextAreaElement {
 	switch p := v.(type) {
 	case *string:
-		sig := ui.NewSignal(*p)
+		key := siteKey(2)
+		sig := stringSignal(key, p)
 		el := ui.TextArea(sig)
+		rememberTextEl(key, el)
 		el.OnChange(func() {
 			*p = sig.Peek()
+			touch()
+		})
+		ui.Watch(sig.Get, func(v, prev string) {
+			if v == *p {
+				return
+			}
+			*p = v
 			touch()
 		})
 		return el
@@ -122,10 +286,19 @@ func textArea(v any) *ui.TextAreaElement {
 func searchField(v any) *ui.TextInputElement {
 	switch p := v.(type) {
 	case *string:
-		sig := ui.NewSignal(*p)
+		key := siteKey(2)
+		sig := stringSignal(key, p)
 		el := ui.SearchField(sig)
+		rememberTextEl(key, el)
 		el.OnChange(func() {
 			*p = sig.Peek()
+			touch()
+		})
+		ui.Watch(sig.Get, func(v, prev string) {
+			if v == *p {
+				return
+			}
+			*p = v
 			touch()
 		})
 		return el
@@ -191,18 +364,68 @@ func radio[T comparable](v any, value T, label string) ui.Element {
 	panic(fmt.Sprintf("radio: unsupported %T", v))
 }
 
+type selectOpenState struct {
+	sig *ui.Signal[bool]
+	ctx *ui.Context
+	gen int
+}
+
+var selectOpens = map[string]*selectOpenState{}
+
+func selectOpenSignal(key string) *ui.Signal[bool] {
+	c := ui.Current()
+	st := selectOpens[key]
+	if st == nil {
+		st = &selectOpenState{sig: ui.NewSignal(false), ctx: c}
+		selectOpens[key] = st
+	}
+	st.gen = buildGen
+	return st.sig
+}
+
+func selectElement(sig *ui.Signal[string], options []string, open *ui.Signal[bool]) ui.Element {
+	sel := ui.SelectBaseOpen(sig, open)
+	el := sel.Trigger.Style(
+		style.Padding(6, 10), style.MinHeight(28), style.MinWidth(140),
+		style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+		style.Radius(6), style.Justify(style.SpaceBetween), style.Cursor(style.CursorPointer),
+		style.Hover(style.BorderColor(style.Palette.BorderStrong)),
+	)
+	el.Value(sig.Get)
+	el.Children(func() {
+		ui.Text(sig.Get()).Style(style.SingleLine(true))
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(style.Padding(4), style.Gap(2), style.MinWidth(140), style.Radius(8),
+			style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Shadow(style.BoxShadow{Y: 6, Blur: 18, Color: style.RGBA(0, 0, 0, 0.25)}))
+		for _, o := range options {
+			o := o
+			item := sel.Item(o).Label(o).Style(style.Padding(6, 8), style.Radius(6),
+				style.Hover(style.Background(style.Palette.SurfaceHover)),
+				style.Focused(style.Background(style.Palette.SurfaceHover)))
+			item.Children(func() {
+				ui.Text(o).Style(style.SingleLine(true))
+			})
+		}
+	})
+	return el
+}
+
 func selectInput(v any, options []string) ui.Element {
+	key := siteKey(2)
+	open := selectOpenSignal(key)
 	switch p := v.(type) {
 	case *string:
-		sig := ui.NewSignal(*p)
-		el := ui.Select(sig, options)
+		sig := stringSignal(key, p)
+		el := selectElement(sig, options, open)
 		el.OnChange(func() {
 			*p = sig.Peek()
 			touch()
 		})
 		return el
 	case *ui.Signal[string]:
-		return ui.Select(p, options)
+		return selectElement(p, options, open)
 	case string:
 		return ui.Select(ui.NewSignal(p), options)
 	}
@@ -247,23 +470,184 @@ func slider(v any, lo, hi float64) ui.Element {
 
 // ---- dialogs ----
 
-// modal is modal(&open, fn) for MyGo 1.0's ui.Dialog.
-func modal(open *bool, fn func()) {
-	sig := ui.NewSignal(*open)
-	ui.Watch(sig.Get, func(on bool, _ bool) {
-		if on == *open {
-			return
-		}
-		*open = on
-		if !on {
-			touch()
+// modalState keeps a dialog's open value from the build before: a view
+// made after a touch starts its local open true again, and a close that
+// wrote the last build's value false must carry over.
+type modalState struct {
+	ptr    *bool
+	closed bool
+	gen    int
+	ctx    *ui.Context
+}
+
+var modalStates = map[string]*modalState{}
+
+var buildGen int
+
+// carryClosed updates open from what became of the previous build's open,
+// reporting whether it is still open.
+func (st *modalState) carryClosed(open *bool) bool {
+	st.gen = buildGen
+	st.ctx = ui.Current()
+	if st.ptr != nil && !*st.ptr {
+		st.closed, st.ptr = true, nil
+	}
+	if *open && st.closed {
+		*open, st.closed = false, false
+	}
+	if !*open {
+		st.ptr = nil
+		return false
+	}
+	st.ptr = open
+	return true
+}
+
+// modalHost keeps a window's dialogs across remakes of its view: a
+// dialog's layer is only made again as one opens or closes, while what
+// it shows follows the view's revision, so that a remake keeps the
+// layer, the focus and the text fields' state.
+type modalHost struct {
+	bodyRev *ui.Signal[int]
+	rev     *ui.Signal[int]
+	recs    map[string]*modalRecord
+	order   []string
+	changed bool
+	posted  bool
+}
+
+type modalRecord struct {
+	ptr     *bool
+	fn      func()
+	sig     *ui.Signal[bool]
+	gen     int
+	ctx     *ui.Context
+	closed  bool
+	dropped bool
+}
+
+var modalHosts = map[*ui.Context]*modalHost{}
+
+// markChanged asks the host to make its dialogs again once this view is
+// made.
+func (h *modalHost) markChanged() {
+	h.changed = true
+	if h.posted {
+		return
+	}
+	h.posted = true
+	buildPost = append(buildPost, func() {
+		h.posted = false
+		if h.changed {
+			h.changed = false
+			h.rev.Update(func(n int) int { return n + 1 })
 		}
 	})
-	ui.Dialog(sig, func(panel ui.Element) { fn() })
+}
+
+// remove forgets a record, closing its dialog if it shows.
+func (h *modalHost) remove(key string, rec *modalRecord) {
+	delete(h.recs, key)
+	h.order = slices.DeleteFunc(h.order, func(k string) bool { return k == key })
+	rec.dropped = true
+	if rec.sig.Peek() {
+		rec.sig.Set(false)
+	}
+	h.markChanged()
+}
+
+// forgetUnseen closes the dialogs the view did not ask for as it was
+// made.
+func (h *modalHost) forgetUnseen() {
+	for key, rec := range h.recs {
+		if rec.gen != buildGen {
+			h.remove(key, rec)
+		}
+	}
+}
+
+// render makes a dialog for each open record, its content following the
+// view's revision.
+func (h *modalHost) render() {
+	for _, key := range h.order {
+		rec := h.recs[key]
+		if rec == nil {
+			continue
+		}
+		bodyRev := h.bodyRev
+		ui.Watch(rec.sig.Get, func(on bool, _ bool) {
+			if on || rec.dropped || rec.closed {
+				return
+			}
+			rec.closed = true
+			if rec.ptr != nil {
+				*rec.ptr = false
+			}
+			touch()
+		})
+		ui.Dialog(rec.sig, func(panel ui.Element) {
+			ui.DynamicOn(bodyRev.Get, func(int) {
+				prev := buildingModal
+				buildingModal = true
+				rec.fn()
+				buildingModal = prev
+			})
+		})
+	}
+}
+
+// modal is modal(&open, fn) for MyGo 1.0's ui.Dialog.
+func modal(open *bool, fn func()) {
+	key := siteKey(2)
+	c := ui.Current()
+	host := modalHosts[c]
+	if host == nil {
+		// Outside a window made by dynamicView: make the dialog here, as
+		// a view of its own.
+		if !*open {
+			return
+		}
+		sig := ui.NewSignal(true)
+		ui.Watch(sig.Get, func(on bool, _ bool) {
+			if !on {
+				*open = false
+				touch()
+			}
+		})
+		ui.Dialog(sig, func(panel ui.Element) { fn() })
+		return
+	}
+	rec := host.recs[key]
+	if rec == nil {
+		if !*open {
+			return
+		}
+		rec = &modalRecord{ptr: open, fn: fn, sig: ui.NewSignal(true), gen: buildGen, ctx: c}
+		host.recs[key] = rec
+		host.order = append(host.order, key)
+		host.markChanged()
+		return
+	}
+	rec.gen = buildGen
+	if rec.closed {
+		if *open {
+			*open = false
+		}
+		return
+	}
+	if !*open {
+		host.remove(key, rec)
+		return
+	}
+	rec.fn = fn
 }
 
 type alertState struct {
 	result int
+	ptr    *bool
+	closed bool
+	gen    int
+	ctx    *ui.Context
 }
 
 var alertStates = map[string]*alertState{}
@@ -279,23 +663,28 @@ func alertDialog(open *bool, title, message string, buttons ...string) int {
 		st = &alertState{result: -1}
 		alertStates[key] = st
 	}
-	if !*open {
-		if st.result >= 0 {
-			r := st.result
-			st.result = -1
-			return r
-		}
-		return -1
-	}
+	st.gen, st.ctx = buildGen, ui.Current()
 	if st.result >= 0 {
 		r := st.result
-		st.result = -1
+		st.result, st.ptr = -1, nil
 		*open = false
 		return r
 	}
+	if st.ptr != nil && !*st.ptr {
+		st.ptr, st.closed = nil, true
+	}
+	if *open && st.closed {
+		*open, st.closed = false, false
+	}
+	if !*open {
+		st.ptr = nil
+		return -1
+	}
+	st.ptr = open
 	sig := ui.NewSignal(true)
 	ui.Watch(sig.Get, func(on bool, _ bool) {
-		if !on && *open && st.result < 0 {
+		if !on && st.result < 0 {
+			st.ptr, st.closed = nil, true
 			*open = false
 			touch()
 		}
@@ -304,7 +693,7 @@ func alertDialog(open *bool, title, message string, buttons ...string) int {
 	for i, label := range buttons {
 		i, label := i, label
 		bs[i] = ui.AlertButton{Label: label, OnClick: func() {
-			st.result = i
+			st.result, st.ptr, st.closed = i, nil, false
 			*open = false
 			touch()
 		}}
@@ -373,7 +762,17 @@ func (s *Selection[K]) Len() int         { return s.ensureSet().PeekLen() }
 func (s *Selection[K]) Add(k K)          { s.ensureSet().Add(any(k)) }
 func (s *Selection[K]) Remove(k K)       { s.ensureSet().Delete(any(k)) }
 func (s *Selection[K]) Clear()           { s.ensureSet().Clear() }
-func (s *Selection[K]) All() iter.Seq[K] { return func(yield func(K) bool) {} }
+func (s *Selection[K]) All() iter.Seq[K] {
+	return func(yield func(K) bool) {
+		for _, k := range s.ensureSet().PeekKeys() {
+			if v, ok := k.(K); ok {
+				if !yield(v) {
+					return
+				}
+			}
+		}
+	}
+}
 
 // ListState is the pre-1.0 state of a list, table or outline.
 type ListState struct {
@@ -407,6 +806,8 @@ type ListState struct {
 	changed, submitted bool
 	chooseRow          int
 	hasChoose          bool
+	userKey            any
+	hasUserKey         bool
 	scrollRow          int
 	scrollAlign        style.Alignment
 	hasScroll          bool
@@ -415,26 +816,52 @@ type ListState struct {
 	scrollEnd          bool
 	scroll             *ui.ScrollState
 	list               *ui.ListElement[int, any]
+	scrollToFn         func(row int, align style.Alignment)
+	scrollEndFn        func()
+	visibleFn          func() (int, int)
+	atEndFn            func() bool
 }
 
 func (s *ListState) Changed() bool   { return s.changed }
 func (s *ListState) Submitted() bool { return s.submitted }
-func (s *ListState) Choose(row int)  { s.chooseRow, s.hasChoose = row, true }
-func (s *ListState) HoldPlace()      {}
+func (s *ListState) Choose(row int) {
+	s.chooseRow, s.hasChoose = row, true
+	touch()
+}
+func (s *ListState) HoldPlace() {}
 func (s *ListState) ScrollTo(row int, align style.Alignment) {
 	s.scrollRow, s.scrollAlign, s.hasScroll = row, align, true
+	if s.scrollToFn != nil {
+		s.scrollToFn(row, align)
+		return
+	}
+	touch()
 }
-func (s *ListState) ScrollIntoView(row int) { s.revealRow, s.hasReveal = row, true }
-func (s *ListState) ScrollToEnd()           { s.scrollEnd = true }
+func (s *ListState) ScrollIntoView(row int) {
+	s.revealRow, s.hasReveal = row, true
+	if s.scrollToFn != nil {
+		s.scrollToFn(row, 0)
+		return
+	}
+	touch()
+}
+func (s *ListState) ScrollToEnd() {
+	s.scrollEnd = true
+	if s.scrollEndFn != nil {
+		s.scrollEndFn()
+		return
+	}
+	touch()
+}
 func (s *ListState) Visible() (int, int) {
-	if s.list != nil {
-		return s.list.Visible()
+	if s.visibleFn != nil {
+		return s.visibleFn()
 	}
 	return 0, 0
 }
 func (s *ListState) AtEnd() bool {
-	if s.list != nil {
-		return s.list.AtEnd()
+	if s.atEndFn != nil {
+		return s.atEndFn()
 	}
 	return true
 }
@@ -481,8 +908,17 @@ func beginList(state *ListState, n int) (*ui.Signal[any], *ui.Set[any]) {
 	case state.Selected != nil && *state.Selected >= 0 && *state.Selected < n:
 		idx = *state.Selected
 	}
-	if state.Selected != nil && idx != *state.Selected && !state.hasChoose {
-		// The app set the row chosen; keep it.
+	if state.hasUserKey {
+		state.hasUserKey = false
+		if i := listIndex(state, state.userKey, n); i >= 0 {
+			idx = i
+			if state.Selected != nil {
+				*state.Selected = i
+			}
+		} else if state.Selected != nil {
+			*state.Selected = -1
+			idx = -1
+		}
 	}
 	var key any
 	if idx >= 0 {
@@ -502,6 +938,11 @@ func beginList(state *ListState, n int) (*ui.Signal[any], *ui.Set[any]) {
 // listChange records the user choosing row i (or none, -1), as the old
 // list's Changed did.
 func listChange(state *ListState, sig *ui.Signal[any], set *ui.Set[any], n int, i int) {
+	if i >= 0 {
+		state.userKey, state.hasUserKey = listKey(state, i), true
+	} else {
+		state.userKey, state.hasUserKey = nil, false
+	}
 	if state.Selected != nil {
 		*state.Selected = i
 	}
@@ -509,12 +950,30 @@ func listChange(state *ListState, sig *ui.Signal[any], set *ui.Set[any], n int, 
 	touch()
 }
 
+// watchListSelection tells state of the row the user chose, as the list's
+// selection signal changes.
+func watchListSelection(state *ListState, sig *ui.Signal[any], set *ui.Set[any], n int) {
+	ui.Watch(sig.Get, func(k, _ any) {
+		i := listIndex(state, k, n)
+		if state.hasUserKey && state.userKey == k {
+			return
+		}
+		if state.Selected != nil {
+			if i == *state.Selected && !state.hasUserKey {
+				return
+			}
+		} else if k == nil {
+			return
+		}
+		listChange(state, sig, set, n, i)
+	})
+}
+
 // finishList applies the selections and scroll requests to l.
 func finishList(state *ListState, n int, sig *ui.Signal[any], set *ui.Set[any], l *ui.ListElement[int, any]) {
+	l.Select(sig)
 	if set != nil {
 		l.SelectMany(set)
-	} else {
-		l.Select(sig)
 	}
 	if state.KeepOffset {
 		l.KeepOffset(true)
@@ -544,6 +1003,20 @@ func finishList(state *ListState, n int, sig *ui.Signal[any], set *ui.Set[any], 
 		state.submitted = true
 		touch()
 	})
+	state.scrollToFn = func(row int, align style.Alignment) { l.ScrollTo(row, align) }
+	state.scrollEndFn = func() { l.ScrollToEnd() }
+	state.visibleFn = func() (int, int) { return l.Visible() }
+	state.atEndFn = func() bool { return l.AtEnd() }
+	if state.hasScroll || state.hasReveal || state.scrollEnd {
+		state.scroll = ui.NewScrollState()
+	}
+	l.TrackScroll(state.scroll)
+	applyListScroll(state, l)
+	state.list = l
+}
+
+// applyListScroll applies the scroll requests made on state to l.
+func applyListScroll[T any, K comparable](state *ListState, l *ui.ListElement[T, K]) {
 	if state.hasScroll {
 		l.ScrollTo(state.scrollRow, state.scrollAlign)
 		state.hasScroll = false
@@ -556,7 +1029,6 @@ func finishList(state *ListState, n int, sig *ui.Signal[any], set *ui.Set[any], 
 		l.ScrollToEnd()
 		state.scrollEnd = false
 	}
-	state.list = l
 }
 
 // listView is the old listView(&state, n, row) on MyGo 1.0's ui.List.
@@ -572,12 +1044,9 @@ func listView(state *ListState, n int, row func(int)) ui.Element {
 	l := ui.List[int, any](items, func(i int) any { return listKey(state, i) }, func(i int, _ ui.ListRow) {
 		row(i)
 	})
-	l.OnChange(func() {
-		i := listIndex(state, sig.Peek(), n)
-		listChange(state, sig, set, n, i)
-	})
+	watchListSelection(state, sig, set, n)
 	finishList(state, n, sig, set, l)
-	return l.TrackScroll(state.scroll)
+	return l.Element
 }
 
 // tableView is the old tableView(&state, columns, n, cell) on MyGo 1.0's
@@ -594,10 +1063,7 @@ func tableView(state *ListState, columns []ui.TableColumn, n int, cell func(row,
 	t := ui.Table[int, any](items, func(i int) any { return listKey(state, i) }, columns, func(i int, col int) {
 		cell(i, col)
 	})
-	t.Rows.OnChange(func() {
-		i := listIndex(state, sig.Peek(), n)
-		listChange(state, sig, set, n, i)
-	})
+	watchListSelection(state, sig, set, n)
 	finishList(state, n, sig, set, t.Rows)
 	if state.CellMenu != nil {
 		cm := state.CellMenu
@@ -650,7 +1116,6 @@ func tableView(state *ListState, columns []ui.TableColumn, n int, cell func(row,
 			touch()
 		}, func(a, b []ui.SortOrder) bool { return slices.Equal(a, b) })
 	}
-	t.Rows.TrackScroll(state.scroll)
 	return t.Element
 }
 
@@ -664,6 +1129,19 @@ type OutlineState[K comparable] struct {
 
 	rows   []K
 	depths []int
+	openSig string
+}
+
+// openSignature names what is open in s, so that the tree's view is made
+// again when its arrow or keys open or close an item.
+func openSignature[K comparable](s *ui.Set[K]) string {
+	keys := s.PeekKeys()
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = fmt.Sprintf("%T:%v", k, k)
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, "\x00")
 }
 
 // Rows is how many rows the tree showed last.
@@ -707,13 +1185,41 @@ func (s *OutlineState[K]) layout(roots []K, children func(K) []K) {
 // OutlineRow is what an outline row's prefix gets in MyGo 1.0.
 type OutlineRow = ui.TreeRow
 
+// outlineRowIndex finds the flat row of k, -1 for none.
+func outlineRowIndex[K comparable](state *OutlineState[K], k any) int {
+	key, ok := k.(K)
+	if !ok {
+		return -1
+	}
+	for i := range state.rows {
+		if state.rows[i] == key {
+			return i
+		}
+	}
+	return -1
+}
+
 // outlineView is the old outlineView(&state, roots, children, row) on
 // MyGo 1.0's ui.Tree.
 func outlineView[K comparable](state *OutlineState[K], roots []K, children func(K) []K, row func(item K)) ui.Element {
 	state.List.scroll = ensureScroll(state.List.scroll)
-	sig, set := beginList(&state.List, len(roots))
 	open := state.Open.ensureSet()
 	state.layout(roots, children)
+	state.List.Key = func(i int) any {
+		if i >= 0 && i < len(state.rows) {
+			return any(state.rows[i])
+		}
+		return nil
+	}
+	sig, set := beginList(&state.List, len(state.rows))
+	ui.Watch(func() string { return openSignature(open) }, func(now, _ string) {
+		if now == state.openSig {
+			return
+		}
+		state.openSig = now
+		state.layout(roots, children)
+		touch()
+	})
 	t := ui.Tree[K, any](roots, func(k K) any { return any(k) }, children, func(k K, _ ui.TreeRow) {
 		row(k)
 	}).Expanded(open)
@@ -724,13 +1230,35 @@ func outlineView[K comparable](state *OutlineState[K], roots []K, children func(
 		prefix := state.Prefix
 		t.Prefix(func(r ui.TreeRow) { prefix(r) })
 	}
+	t.Select(sig)
 	if set != nil {
 		t.SelectMany(set)
-	} else {
-		t.Select(sig)
 	}
-	t.OnChange(func() {
-		state.List.changed = true
+	if state.List.MenuKeepsSelection {
+		t.MenuKeepsSelection()
+	}
+	if state.List.DragSelect {
+		t.DragSelect()
+	} else if state.List.DragRows != nil {
+		dr := state.List.DragRows
+		t.DragRows(func(rows []int) any { return dr(rows) })
+	}
+	if state.List.Reorder != nil {
+		re := state.List.Reorder
+		t.Reorder(func(rows []int, to int) { re(rows, to) })
+	}
+	if state.List.Label != nil {
+		label := state.List.Label
+		t.RowLabel(func(k K) string {
+			if i := outlineRowIndex(state, any(k)); i >= 0 {
+				return label(i)
+			}
+			return ""
+		})
+	}
+	watchListSelection(&state.List, sig, set, len(state.rows))
+	t.OnActivate(func(K) {
+		state.List.submitted = true
 		touch()
 	})
 	if state.List.KeepOffset {
@@ -739,7 +1267,15 @@ func outlineView[K comparable](state *OutlineState[K], roots []K, children func(
 	if state.List.RowHeight > 0 {
 		t.RowHeight(state.List.RowHeight)
 	}
+	state.List.scrollToFn = func(row int, align style.Alignment) { t.ListElement.ScrollTo(row, align) }
+	state.List.scrollEndFn = func() { t.ListElement.ScrollToEnd() }
+	state.List.visibleFn = func() (int, int) { return t.ListElement.Visible() }
+	state.List.atEndFn = func() bool { return t.ListElement.AtEnd() }
+	if state.List.hasScroll || state.List.hasReveal || state.List.scrollEnd {
+		state.List.scroll = ui.NewScrollState()
+	}
 	t.TrackScroll(state.List.scroll)
+	applyListScroll(&state.List, t.ListElement)
 	return t.Element
 }
 
@@ -747,10 +1283,34 @@ func outlineView[K comparable](state *OutlineState[K], roots []K, children func(
 // children, cell) on MyGo 1.0's ui.OutlineTable.
 func outlineTableView[K comparable](state *OutlineState[K], columns []ui.TableColumn, roots []K, children func(K) []K, cell func(item K, col int)) ui.Element {
 	state.List.scroll = ensureScroll(state.List.scroll)
-	sig, set := beginList(&state.List, len(roots))
 	open := state.Open.ensureSet()
 	state.layout(roots, children)
+	state.List.Key = func(i int) any {
+		if i >= 0 && i < len(state.rows) {
+			return any(state.rows[i])
+		}
+		return nil
+	}
+	sig, set := beginList(&state.List, len(state.rows))
+	ui.Watch(func() string { return openSignature(open) }, func(now, _ string) {
+		if now == state.openSig {
+			return
+		}
+		state.openSig = now
+		state.layout(roots, children)
+		touch()
+	})
 	t := ui.OutlineTable[K, any](roots, func(k K) any { return any(k) }, children, columns, cell).Expanded(open)
+	if state.List.Sort != nil {
+		sortSig := ui.NewSignal(*state.List.Sort)
+		t.Sort(sortSig)
+		ui.Watch(sortSig.Get, func(v ui.SortOrder, _ ui.SortOrder) {
+			if *state.List.Sort != v {
+				*state.List.Sort = v
+				touch()
+			}
+		})
+	}
 	if state.Indent > 0 {
 		t.Indent(state.Indent)
 	}
@@ -758,15 +1318,20 @@ func outlineTableView[K comparable](state *OutlineState[K], columns []ui.TableCo
 		prefix := state.Prefix
 		t.Prefix(func(r ui.TreeRow) { prefix(r) })
 	}
+	t.Select(sig)
 	if set != nil {
 		t.SelectMany(set)
-	} else {
-		t.Select(sig)
 	}
-	t.OnChange(func() {
-		state.List.changed = true
-		touch()
-	})
+	if state.List.Label != nil {
+		label := state.List.Label
+		t.RowLabel(func(k K) string {
+			if i := outlineRowIndex(state, any(k)); i >= 0 {
+				return label(i)
+			}
+			return ""
+		})
+	}
+	watchListSelection(&state.List, sig, set, len(state.rows))
 	t.OnActivate(func(K) {
 		state.List.submitted = true
 		touch()

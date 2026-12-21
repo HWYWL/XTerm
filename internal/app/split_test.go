@@ -114,7 +114,7 @@ func splitApp(t *testing.T) (*App, *fakePlatform, *ui.Tester) {
 	a.active = 0
 	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, p, tt
 }
 
@@ -159,8 +159,7 @@ func TestDragSplitDividers(t *testing.T) {
 			// A double click puts it back at its default.
 			d.drag(tt, -150)
 			x, y = d.at()
-			tt.ClickAt(ui.Point{X: x, Y: y})
-			tt.ClickAt(ui.Point{X: x, Y: y})
+			doubleClickAt(tt, ui.Point{X: x, Y: y})
 			def := map[string]float32{"sidebar": defaultSideWidth, "terminal": defaultTerminalPct, "tree": defaultTreeWidth}[name]
 			if !near(*d.size, def) {
 				t.Errorf("double click: size %.2f, want %v", *d.size, def)
@@ -183,7 +182,7 @@ func TestSplitDividersMoveWithArrows(t *testing.T) {
 		if d.vertical {
 			back, forth = ui.KeyUp, ui.KeyDown
 		}
-		step := theme.Space(2.5)
+		step := float32(10)
 		tt.Key(0, forth)
 		if got := d.dips(); !near(got, before+step) {
 			t.Errorf("%s: %v moved it from %.1f to %.1f, want %.1f", d.name, forth, before, got, before+step)
@@ -237,7 +236,7 @@ func until(t *testing.T, tt *ui.Tester, what string, cond func() bool) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
 		time.Sleep(5 * time.Millisecond)
-		tt.Frame()
+		frame(tt)
 	}
 }
 
@@ -253,7 +252,7 @@ func TestDraggingDividersResizesTerminal(t *testing.T) {
 	}
 	defer term.Close()
 	s.setTerm(term)
-	tt.Frame()
+	frame(tt)
 
 	// told checks that the terminal and the other end have the same size,
 	// and returns it.
@@ -462,8 +461,7 @@ func testTabDividers(t *testing.T, a *App, tt *ui.Tester, ds []tabDivider) {
 	// A double click puts them back, and that is saved too.
 	for _, d := range ds {
 		x, y := d.at()
-		tt.ClickAt(ui.Point{X: x, Y: y})
-		tt.ClickAt(ui.Point{X: x, Y: y})
+		doubleClickAt(tt, ui.Point{X: x, Y: y})
 		if *d.size != d.def {
 			t.Errorf("%s: double click: size %v, want %v", d.name, *d.size, d.def)
 		}
@@ -485,7 +483,7 @@ func TestProcessesSplitSizesPersist(t *testing.T) {
 	a, p, s, _, tt := processesApp(t)
 	a.openProcTab(s, s.procs.shown()[0]) // java
 	p.until(t, "the details", func() bool { return !s.procs.tabs[0].loading })
-	tt.Frame()
+	frame(tt)
 	testTabDividers(t, a, tt, []tabDivider{
 		{
 			name: "list", vertical: true, size: &a.processes.listPct, def: defaultProcListPct,
@@ -515,7 +513,7 @@ func TestNetworkSplitSizePersists(t *testing.T) {
 	// In the panel's tab of its own, which shares the sessions' size.
 	a.openPanelTab(s, tabNetwork)
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:80"))
-	tt.Frame()
+	frame(tt)
 	testTabDividers(t, a, tt, []tabDivider{{
 		name: "list", vertical: true, size: &a.network.listPct, def: defaultNetListPct,
 		at: func() (float32, float32) {

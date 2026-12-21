@@ -42,7 +42,7 @@ func TestDiagDialog(t *testing.T) {
 	s.Host = &config.Host{Name: "web-1", Addr: "10.0.0.1", Port: 22, User: "root"}
 	s.status = statusConnected
 	a.openDiag(s)
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{
 		locales.DiagTitle(), locales.DiagLatency(), locales.DiagPorts(),
 		locales.DiagDNS(), locales.DiagHops(), locales.DiagAll(),

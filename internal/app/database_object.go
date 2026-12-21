@@ -510,11 +510,11 @@ func (a *App) databaseDialogs() {
 						p.ok(n)
 					}
 				}
-				textInput(&p.value).OnSubmit(func() {
+				autoFocusOnce(textInput(&p.value)).OnSubmit(func() {
 					defer touch()
 
 					submit()
-				}).Label(p.label).AutoFocus()
+				}).Label(p.label)
 				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 					ui.Button(locales.Cancel()).OnClick(func() {
 						defer touch()

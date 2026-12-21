@@ -66,7 +66,7 @@ func TestADBSession(t *testing.T) {
 		t.Errorf("the device was reached as %+v", o)
 	}
 	// The shell is a terminal: typing goes to the device.
-	tt.Frame()
+	frame(tt)
 	tt.Type("getprop ro.product.model")
 	tt.Key(0, ui.KeyEnter)
 	if got := readUntil(t, rx, "getprop"); !strings.Contains(got, "getprop ro.product.model") {
@@ -76,19 +76,19 @@ func TestADBSession(t *testing.T) {
 	if why := a.noBottomPanel(); why != "" {
 		t.Errorf("an ADB tab has no bottom panel: %s", why)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TabFiles()) || !tt.HasText(locales.TabApps()) || !tt.HasText(locales.Ai()) {
 		t.Errorf("no tabs; texts %q", tt.Texts())
 	}
 	if err := tt.Click(locales.TabApps()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AdbInstallDrop()) {
 		t.Errorf("no drop zone; texts %q", tt.Texts())
 	}
 	a.setLeftPage(leftSystem)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AdbWireless()) || !tt.HasText("192.168.1.20") {
 		t.Errorf("the side panel; texts %q", tt.Texts())
 	}
@@ -103,7 +103,7 @@ func TestADBSession(t *testing.T) {
 	if err := tt.Click(locales.AdbLogOn()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.adbMeter(s).view().Logcat {
 		t.Error("the log stream was not turned on")
 	}
@@ -113,7 +113,7 @@ func TestADBSession(t *testing.T) {
 	if err := tt.Click(locales.AdbMetricsOn()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.adbMeter(s).view().Metrics {
 		t.Error("the device metrics did not turn off")
 	}

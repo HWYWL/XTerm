@@ -210,7 +210,7 @@ func (a *App) aiComposer(s *Session) {
 			return a.aiKey(s, k)
 		})
 		if st.caretSet {
-			in.SetTextSelection(st.newCaret, st.newCaret)
+			setTextSelection(in, st.newCaret, st.newCaret)
 			st.caret, st.caretSet = st.newCaret, false
 		} else {
 			_, st.caret = in.TextSelection()
@@ -234,6 +234,7 @@ func (a *App) aiKey(s *Session, k ui.TextKey) bool {
 			return true
 		}
 		k.SetText("")
+		st.input = ""
 		a.aiAsk(s, text)
 		return true
 	case ui.Ctrl:
@@ -241,6 +242,7 @@ func (a *App) aiKey(s *Session, k ui.TextKey) bool {
 		at := st.caretAt(len(text))
 		line := string(text[:at]) + "\n" + string(text[at:])
 		k.SetText(line)
+		st.input = line
 		st.newCaret, st.caretSet = at+1, true
 		return true
 	}

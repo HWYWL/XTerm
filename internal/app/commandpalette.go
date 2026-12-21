@@ -94,7 +94,7 @@ func (a *App) commandPaletteView() {
 						}
 					})
 					field.Label(locales.CommandPalette())
-					field.AutoFocus()
+					autoFocusOnce(field)
 					if len(shown) == 0 {
 						ui.Text(locales.CommandNoMatch()).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.Padding(8, 4))
 						return

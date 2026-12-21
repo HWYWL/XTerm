@@ -133,7 +133,7 @@ func TestKeepAliveOption(t *testing.T) {
 	}
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"连接", "每隔", "秒发送一次保活消息"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese", s)

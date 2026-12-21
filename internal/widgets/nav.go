@@ -34,6 +34,20 @@ type NavState struct {
 
 	expanded *ui.Set[string]
 	opened   bool // the entries with children opened, the first time
+	scrolls  map[string]*ui.ScrollState
+}
+
+// scrollState is where the page id scrolls, kept across views made anew.
+func (s *NavState) scrollState(id string) *ui.ScrollState {
+	if s.scrolls == nil {
+		s.scrolls = map[string]*ui.ScrollState{}
+	}
+	st := s.scrolls[id]
+	if st == nil {
+		st = ui.NewScrollState()
+		s.scrolls[id] = st
+	}
+	return st
 }
 
 // NavWidth is the width of the tree of NavPages, in DIPs.
@@ -104,7 +118,7 @@ func NavPages(s *NavState, pages []NavPage) ui.Element {
 				return
 			}
 			ui.Text(page.Title()).Style(style.FontSize(15), style.FontWeight(style.Bold), style.Padding(14, 18, 8, 18))
-			ui.ScrollView().Style(style.Grow(1)).Children(func() {
+			ui.ScrollView().TrackScroll(s.scrollState(s.Page)).Style(style.Grow(1)).Children(func() {
 				ui.Column().Style(style.Padding(4, 18, 14, 18), style.Gap(10)).Children(func() {
 					if page.View != nil {
 						page.View()

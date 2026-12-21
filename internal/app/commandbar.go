@@ -168,21 +168,19 @@ func (a *App) commandBar(s *Session) {
 		return a.barKey(s, k)
 	})
 	input.OnFocus(func(on bool) {
-		defer touch()
 		b.focused = on
 	})
 	if b.caretSet {
-		input.SetTextSelection(b.newCaret, b.newCaret)
+		setTextSelection(input, b.newCaret, b.newCaret)
 		b.caret, b.caretSet = b.newCaret, false
 	} else {
 		_, b.caret = input.TextSelection()
 	}
 	b.lastText = b.text
 	if b.focus {
-		input.AutoFocus()
-		b.focus = false
+		input.Focus()
+		b.focus, b.focused = false, true
 	}
-	b.focused = input.Focused()
 	history := historyKey(runtime.GOOS)
 	if a.historyOn() {
 		row.OnShortcut(history.Mods, history.Key, func() {
@@ -243,7 +241,7 @@ func (a *App) barKey(s *Session, k ui.TextKey) bool {
 		a.openHistory(s)
 		return true
 	case k.Key == ui.KeyEscape && k.Mods == 0:
-		b.toTerm = true
+		b.toTerm, b.focused = true, false
 		return true
 	}
 	return false
@@ -808,8 +806,8 @@ func (a *App) chooseInView(s *Session, view popupContent, i int) {
 // barFocus gives the terminal, view, the keyboard as the bar asked.
 func (a *App) barFocus(s *Session, view ui.Element) {
 	if s.bar.toTerm {
-		view.AutoFocus()
-		s.bar.toTerm = false
+		view.Focus()
+		s.bar.toTerm, s.bar.focused = false, false
 	}
 }
 

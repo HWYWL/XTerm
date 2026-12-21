@@ -271,7 +271,7 @@ func TestOptionsWindowChangesLanguage(t *testing.T) {
 		t.Errorf("options not in Chinese; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "options-zh.png")
-	mainWin.Frame()
+	frame(mainWin)
 	if !mainWin.HasText("会话") {
 		t.Errorf("main window not in Chinese; texts %q", mainWin.Texts())
 	}

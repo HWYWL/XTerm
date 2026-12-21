@@ -364,7 +364,7 @@ func (a *App) traceDialogs() {
 				defer touch()
 				submit()
 			})
-			f.Label(locales.TracePlaceholder()).AutoFocus()
+			autoFocusOnce(f.Label(locales.TracePlaceholder()))
 			if d.bad {
 				ui.Text(locales.TraceInvalid()).Style(style.TextColor(theme.Danger))
 			}

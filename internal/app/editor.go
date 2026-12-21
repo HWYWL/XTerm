@@ -38,7 +38,7 @@ func editorSpec(editing bool) WindowSpec {
 	return WindowSpec{
 		Kind:  WindowEditor,
 		Title: title,
-		Width: 680, Height: 600,
+		Width: 680, Height: 700,
 		MinWidth: 600, MinHeight: 440,
 	}
 }
@@ -890,12 +890,12 @@ func (a *App) editorView() {
 // passwordField is a field of a password, with an eye that shows and hides
 // what it holds. key names the field in the editor, so that each password
 // has its own eye.
-func (a *App) passwordField(ed *connEditor, key, label string, value *string, input func(ui.Element) ui.Element) ui.Element {
+func (a *App) passwordField(ed *connEditor, key, label string, value *string, input func(ui.Element) ui.Element) *ui.FieldElement {
 	return a.passwordFieldWith(ed, key, label, value, "", input)
 }
 
 // passwordFieldWith is passwordField with a placeholder for the value.
-func (a *App) passwordFieldWith(ed *connEditor, key, label string, value *string, placeholder string, input func(ui.Element) ui.Element) ui.Element {
+func (a *App) passwordFieldWith(ed *connEditor, key, label string, value *string, placeholder string, input func(ui.Element) ui.Element) *ui.FieldElement {
 	show := ed.show[key]
 	return ui.Field(label, func() {
 		ui.Row().Style(style.Grow(1), style.Gap(6), style.Align(style.Center)).Children(func() {
@@ -933,7 +933,7 @@ func (a *App) passwordFieldWith(ed *connEditor, key, label string, value *string
 				a.redraw()
 			})
 		})
-	}).Element
+	})
 }
 
 // sshPage is the editor's first page: the address, how to log in, and
@@ -946,7 +946,7 @@ func (a *App) sshPage(ed *connEditor, errs map[editorField]string, input func(ui
 				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Element)
 			})
 			ui.Field(locales.FieldHost(), func() {
-				input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 			}).Error(errs[fieldAddr])
 			ui.Field(locales.FieldPort(), func() {
 				input(textInput(&ed.port).Style(style.Width(90)))
@@ -1027,8 +1027,11 @@ func (a *App) agentField(ed *connEditor) {
 // autocompleteInput is ui.Autocomplete over *v, writing what the user
 // chooses back into v.
 func autocompleteInput(v *string, suggestions []string) *ui.TextInputElement {
-	sig := ui.NewSignal(*v)
+	sig := stringSignal(siteKey(2), v)
 	el := ui.Autocomplete(sig, suggestions)
+	el.OnTextKey(func(k ui.TextKey) bool {
+		return k.Key == ui.KeyEscape && k.Mods == 0
+	})
 	el.OnChange(func() {
 		*v = sig.Peek()
 		touch()

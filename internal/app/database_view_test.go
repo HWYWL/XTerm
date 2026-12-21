@@ -27,7 +27,7 @@ func TestDatabaseEditor(t *testing.T) {
 	if err := tt.Click(locales.ProtocolDatabase()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	for _, text := range []string{locales.EditorPageDatabase(), locales.FieldDatabase()} {
 		if !tt.HasText(text) {
 			t.Errorf("no %q; texts %q", text, tt.Texts())
@@ -35,12 +35,12 @@ func TestDatabaseEditor(t *testing.T) {
 	}
 	a.editor.addr, a.editor.port, a.editor.dbName = "db.example.com", "3306", "app"
 	a.editor.user, a.editor.password = "root", "secret"
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "editor-mysql-en.png")
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -311,7 +311,7 @@ func TestDatabasePrestoSchemas(t *testing.T) {
 	a.active = 0
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"hive", "test_user_center", "user_center", "users", "roles"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q; texts %q", want, tt.Texts())
@@ -336,11 +336,11 @@ func TestDatabaseQueryTabMenu(t *testing.T) {
 	q := s.dbState.currentQuery()
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if err := tt.RightClick(q.name); err != nil {
 		t.Fatalf("query tab menu: %v", err)
 	}
-	menu := strings.Join(tt.Menu(), "|")
+	menu := strings.Join(menuLabels(tt), "|")
 	for _, want := range []string{
 		locales.DatabaseRun(), locales.DatabaseCloseQuery(), locales.CloseOtherTabs(), locales.CloseAllTabs(),
 	} {
@@ -349,7 +349,7 @@ func TestDatabaseQueryTabMenu(t *testing.T) {
 		}
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 
 	a.dbCloseOtherQueries(s, 1)
 	if len(s.dbState.queries) != 1 || s.dbState.active != 0 {
@@ -445,7 +445,7 @@ func TestDatabaseMonitorNewEngines(t *testing.T) {
 			a.active = 0
 			tt := ui.NewTester(a.View, float32(1280), float32(820))
 			p.tt = tt
-			tt.Frame()
+			frame(tt)
 			for _, want := range tc.want {
 				if !tt.HasText(want) {
 					t.Errorf("missing %q; texts %q", want, tt.Texts())
@@ -575,32 +575,32 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	a.active = 0
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
-	tt.Frame()
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
+	frame(tt)
+	frame(tt)
 	// A click on a cell chooses that cell, not the whole row; its menu
 	// copies the value.
 	if rect, ok := tt.Find("dev"); ok {
 		tt.ClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
-		tt.Frame()
+		frame(tt)
 		if s.dbState.cursorRow != q.row || s.dbState.cursorCol != 1 {
 			t.Errorf("cell click: row %d col %d, want row %d col 1",
 				s.dbState.cursorRow, s.dbState.cursorCol, q.row)
 		}
 		tt.RightClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
-		menu := strings.Join(tt.Menu(), "|")
+		menu := strings.Join(menuLabels(tt), "|")
 		if !strings.Contains(menu, locales.Copy()) {
 			t.Errorf("cell menu %q has no %q", menu, locales.Copy())
 		}
 		tt.Key(0, ui.KeyEscape)
-		tt.Frame()
+		frame(tt)
 	}
 	// A click on a row number chooses the row; Shift-click extends the
 	// range, and a right-click on a cell of a chosen row copies the row.
 	if gutter, ok := tt.Find(fmt.Sprintf(locales.DatabaseRowNumber(), 1)); ok {
 		tt.ClickAt(ui.Point{X: gutter.X + gutter.W/2, Y: gutter.Y + gutter.H/2})
-		tt.Frame()
+		frame(tt)
 		if s.dbState.cursorCol != -1 || q.row != 0 {
 			t.Errorf("row click: row %d col %d", q.row, s.dbState.cursorCol)
 		}
@@ -608,14 +608,14 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 			tt.HoldModifiers(ui.Shift)
 			tt.ClickAt(ui.Point{X: third.X + third.W/2, Y: third.Y + third.H/2})
 			tt.HoldModifiers(0)
-			tt.Frame()
+			frame(tt)
 			if q.row != 2 || s.dbState.selAnchor != 0 || s.dbState.cursorCol != -1 {
 				t.Fatalf("shift click: row %d anchor %d col %d",
 					q.row, s.dbState.selAnchor, s.dbState.cursorCol)
 			}
 			if cell, ok := tt.Find("dev"); ok {
 				tt.RightClickAt(ui.Point{X: cell.X + cell.W/2, Y: cell.Y + cell.H/2})
-				if err := tt.ChooseMenuItem(locales.Copy()); err != nil {
+				if err := chooseMenuItem(tt, locales.Copy()); err != nil {
 					t.Fatalf("copy a chosen row: %v", err)
 				}
 				if got := tt.Clipboard(); got != strings.Join(q.rows[0], "\t") {
@@ -638,79 +638,79 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	}
 	s.dbState.cursorCol = -1
 	s.dbState.selAnchor = q.row
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "database-console-en.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "database-console-dark-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	saveShot(t, tt, "database-console-zh.png")
 	p.SetLocale("")
 	tt.SetDark(false)
 	st := &s.dbState
 	st.databases = []string{"xxl_conf", "postgres"}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.DatabaseSelect()); err != nil {
 		t.Fatalf("open the database picker: %v", err)
 	}
-	if m := tt.Menu(); len(m) != 2 || m[0] != "xxl_conf" || m[1] != "postgres" {
+	if m := menuLabels(tt); len(m) != 2 || m[0] != "xxl_conf" || m[1] != "postgres" {
 		t.Errorf("database menu %q", m)
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.DatabaseRowLimit()); err != nil {
 		t.Fatalf("open the row picker: %v", err)
 	}
-	menu := strings.Join(tt.Menu(), "|")
+	menu := strings.Join(menuLabels(tt), "|")
 	for _, want := range []string{locales.DatabaseAllRows(), locales.DatabaseCustomRows(), locales.DatabaseSetDefault()} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("row menu %q has no %q", menu, want)
 		}
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if err := tt.RightClick("active_users"); err != nil {
 		t.Fatalf("view menu: %v", err)
 	}
-	viewMenu := strings.Join(tt.Menu(), "|")
+	viewMenu := strings.Join(menuLabels(tt), "|")
 	for _, want := range []string{locales.DatabaseEditDefinition(), locales.DatabaseQueryData(), locales.DatabaseCopyName(), locales.Rename(), locales.Delete()} {
 		if !strings.Contains(viewMenu, want) {
 			t.Errorf("view menu %q has no %q", viewMenu, want)
 		}
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if err := tt.RightClick("refresh_env"); err != nil {
 		t.Fatalf("routine menu: %v", err)
 	}
-	routineMenu := strings.Join(tt.Menu(), "|")
+	routineMenu := strings.Join(menuLabels(tt), "|")
 	for _, want := range []string{locales.DatabaseEditDefinition(), locales.DatabaseCopyName(), locales.Rename(), locales.Delete()} {
 		if !strings.Contains(routineMenu, want) {
 			t.Errorf("routine menu %q has no %q", routineMenu, want)
 		}
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	// The SQL editor's menu keeps its own items and adds Run, which says
 	// it runs the selection when there is one.
 	q.code.SetSelections(editor.Selection{Anchor: 0, Head: 24})
-	tt.Frame()
+	frame(tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 220})
-	editorMenu := strings.Join(tt.Menu(), "|")
+	editorMenu := strings.Join(menuLabels(tt), "|")
 	if !strings.Contains(editorMenu, locales.DatabaseRun()) {
 		t.Errorf("SQL editor menu %q has no %q", editorMenu, locales.DatabaseRun())
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	a.settings.AI.Enabled = true
 	st.aiOpen = true
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	saveShot(t, tt, "database-console-ai.png")
 	st.aiOpen = false
-	tt.Frame()
+	frame(tt)
 	// The monitor stays beside the console when it is moved to the right.
 	a.setMonitorOnRight(true)
 	st.monitor = dbMonitor{
@@ -723,10 +723,10 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 		abortedConnects: 3, abortedClients: 1, replKnown: true, replRunning: true,
 	}
 	st.monitorHistory = []float64{12, 18, 15, 22, 30, 26, 35, 42}
-	tt.Frame()
-	tt.Frame()
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
+	frame(tt)
+	frame(tt)
 	saveShot(t, tt, "database-console-monitor-right.png")
 	if !a.monitorOnRight() || a.rightWidth == 0 {
 		t.Errorf("monitor side %q, right column %v", a.monitorSide, a.rightWidth)
@@ -738,8 +738,8 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 	}
 	q.rows = rows
 	q.row = 0
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	saveShot(t, tt, "database-console-many-rows.png")
 	st.cursorRow, st.cursorCol = 0, 1
 	a.dbAddQuery(s)
@@ -799,7 +799,7 @@ func TestDatabaseConsoleLayout(t *testing.T) {
 		q.code.ShowHover(i, i+len("xxl_conf_env"), "", func() {
 			a.dbTableCard(s, "xxl_conf_env")
 		})
-		tt.Frame()
+		frame(tt)
 		saveShot(t, tt, "database-table-hover.png")
 	}
 	a.settings.DatabaseRowLimit = 250
@@ -833,6 +833,6 @@ func TestEditDatabaseOpensDatabasePage(t *testing.T) {
 		t.Errorf("wrong page; texts %q", tt.Texts())
 	}
 	tt.Resize(float32(680), float32(540))
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "editor-database-edit-en.png")
 }

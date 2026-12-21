@@ -47,7 +47,7 @@ func aiApp(t *testing.T, baseURL string) (*App, *fakePlatform, *ui.Tester, *Sess
 	a.bottomTab = tabAI
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, p, tt, s
 }
 
@@ -67,7 +67,7 @@ func TestAIChatAnswers(t *testing.T) {
 	p.until(t, "the answer", func() bool {
 		return !s.ai.busy && len(s.ai.turns) == 1 && s.ai.turns[0].answer == "Hello"
 	})
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Hello") || !tt.HasText("hi") {
 		t.Errorf("the page shows %q", tt.Texts())
 	}
@@ -79,7 +79,7 @@ func TestAIChatPerSession(t *testing.T) {
 	srv := aiServer(t, `{"choices":[{"delta":{"content":"ok"}}]}`)
 	a, p, tt, s := aiApp(t, srv.URL)
 	other := demoSession(a, "db-1", "10.0.0.12")
-	tt.Frame()
+	frame(tt)
 	s.ai.input = "hi"
 	a.aiSend(s)
 	p.until(t, "the answer", func() bool { return !s.ai.busy && len(s.ai.turns) == 1 })
@@ -87,7 +87,7 @@ func TestAIChatPerSession(t *testing.T) {
 		t.Errorf("the other session has %d turns", len(other.ai.turns))
 	}
 	a.active = slices.Index(a.sessions, other)
-	tt.Frame()
+	frame(tt)
 	if tt.HasText("hi") || !tt.HasText(locales.AiEmpty()) {
 		t.Errorf("the other session's page shows %q", tt.Texts())
 	}
@@ -103,7 +103,7 @@ func TestAIChatComposerKeys(t *testing.T) {
 	tt.Type("first")
 	tt.Key(ui.Ctrl, ui.KeyEnter)
 	tt.Type("second")
-	tt.Frame()
+	frame(tt)
 	if want := "first\nsecond"; s.ai.input != want {
 		t.Fatalf("input %q, want %q", s.ai.input, want)
 	}
@@ -137,7 +137,7 @@ func TestAIChatCarriesTheTerminal(t *testing.T) {
 	}
 	defer term.Close()
 	s.setTerm(term)
-	tt.Frame()
+	frame(tt)
 	term.Feed([]byte("the-terminal-line\r\n"))
 
 	s.ai.input = "what is this?"
@@ -180,7 +180,7 @@ func TestAIChatClear(t *testing.T) {
 	a.aiSend(s)
 	p.until(t, "the answer", func() bool { return !s.ai.busy && len(s.ai.turns) == 1 })
 	a.aiClear(s)
-	tt.Frame()
+	frame(tt)
 	if len(s.ai.turns) != 0 || !tt.HasText(locales.AiEmpty()) {
 		t.Errorf("after clear: %d turns, %q", len(s.ai.turns), tt.Texts())
 	}
@@ -194,7 +194,7 @@ func TestAIOptionsPage(t *testing.T) {
 	a.optionsNav.Page = pageAI
 	tt := p.show(t, WindowOptions)
 	tt.Resize(float32(760), float32(1400)) // the page is longer than the window
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{locales.OptionsAI(), locales.AiEnable(), locales.AiService(), locales.AiModel(),
 		locales.AiAllowExec(), locales.AiTestConnection()} {
 		if !tt.HasText(want) {

@@ -42,7 +42,7 @@ func TestAgentEditor(t *testing.T) {
 	if err := tt.Click(locales.AuthAgent()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.editor.auth != config.AuthAgent {
 		t.Fatalf("auth %q", a.editor.auth)
 	}
@@ -61,7 +61,7 @@ func TestAgentEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the agent's keys", func() bool { return a.editor.agentCheck.done })
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{locales.AgentConnectedAt(3, ag.Addr), "ED25519", "RSA 2048", "prod-servers", "github", "legacy-box", locales.AgentTriedInTurn()} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q; texts %q", s, tt.Texts())
@@ -71,10 +71,10 @@ func TestAgentEditor(t *testing.T) {
 		t.Error("checking asked the agent to sign")
 	}
 	tt.Resize(float32(680), float32(780)) // the whole page, for the screenshots
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "editor-agent-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"SSH Agent", "使用 选项 › 常规 里的地址", "检测", "有 3 把私钥", "连接时依次尝试，直到服务器接受其中一把。"} {
 		if !tt.HasText(s) && !strings.Contains(strings.Join(tt.Texts(), "\n"), s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -158,7 +158,7 @@ func TestAgentOption(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the agent's keys", func() bool { return a.agentOptionCheck.done })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AgentConnectedAt(3, ag.Addr)) || !tt.HasText("legacy-box") {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -171,7 +171,7 @@ func TestAgentOption(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the check", func() bool { return a.agentOptionCheck.done })
-	tt.Frame()
+	frame(tt)
 	if want := locales.ErrAgentNotFound(ag.Addr+"x", ""); !strings.Contains(strings.Join(tt.Texts(), "\n"), strings.TrimSuffix(want, ": ")) {
 		t.Errorf("no %q; texts %q", want, tt.Texts())
 	}
@@ -182,10 +182,10 @@ func TestAgentOption(t *testing.T) {
 		t.Errorf("address %q; texts %q", a.settings.SSHAgent, tt.Texts())
 	}
 	tt.Resize(float32(760), float32(1060)) // the whole page, for the screenshots
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "options-agent-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"SSH Agent 地址", "检测", "程序", "只对这台电脑生效，不同步。"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese", s)
@@ -262,7 +262,7 @@ func TestAgentLoginErrors(t *testing.T) {
 	a.openSession(h)
 	s := a.current()
 	answerHostKeys(t, p, s)
-	mainWin.Frame()
+	frame(mainWin)
 	if s.status != statusFailed || !errors.Is(s.err, sshx.ErrAgentNoKeys) || a.pwOpen {
 		t.Fatalf("empty agent: status %d, %v, prompt %v", s.status, s.err, a.pwOpen)
 	}
@@ -271,13 +271,13 @@ func TestAgentLoginErrors(t *testing.T) {
 	}
 	saveShot(t, mainWin, "agent-error-en.png")
 	p.SetLocale("zh-Hans")
-	mainWin.Frame()
+	frame(mainWin)
 	if !mainWin.HasText("SSH Agent 里没有私钥（地址："+ag.Addr+"）") || !mainWin.HasText("SSH Agent 设置") {
 		t.Errorf("in Chinese: %q", mainWin.Texts())
 	}
 	saveShot(t, mainWin, "agent-error-zh-Hans.png")
 	p.SetLocale("")
-	mainWin.Frame()
+	frame(mainWin)
 
 	// The button opens the General page.
 	a.optionsNav.Page = pageTerminal
@@ -292,7 +292,7 @@ func TestAgentLoginErrors(t *testing.T) {
 	ag.AddKey(t, "not on the server")
 	a.reconnect(s)
 	answerHostKeys(t, p, s)
-	mainWin.Frame()
+	frame(mainWin)
 	if !errors.Is(s.err, sshx.ErrAgentRefused) || a.pwOpen || !mainWin.HasText(locales.ErrAgentRefused()) {
 		t.Errorf("refused: %v, prompt %v; texts %q", s.err, a.pwOpen, mainWin.Texts())
 	}
@@ -301,7 +301,7 @@ func TestAgentLoginErrors(t *testing.T) {
 	a.settings.SSHAgent = ag.Addr + ".gone"
 	a.reconnect(s)
 	answerHostKeys(t, p, s)
-	mainWin.Frame()
+	frame(mainWin)
 	var ae *sshx.AgentError
 	if !errors.As(s.err, &ae) || ae.Addr != ag.Addr+".gone" || a.pwOpen || !strings.HasPrefix(describeError(s.err), "No SSH agent at "+ag.Addr+".gone: ") {
 		t.Errorf("no agent: %v, prompt %v: %q", s.err, a.pwOpen, describeError(s.err))

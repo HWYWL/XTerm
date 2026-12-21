@@ -321,6 +321,7 @@ func (a *App) sendAskDialog() {
 			touch()
 		}
 	})
+	var sendBtn ui.Element
 	ui.Dialog(open, func(panel ui.Element) {
 		ui.Column().Style(style.Width(420), style.Gap(12)).Children(func() {
 			ui.Text(locales.SendToConfirm(len(q.sessions))).Style(style.FontSize(16), style.FontWeight(style.Bold))
@@ -340,7 +341,8 @@ func (a *App) sendAskDialog() {
 
 					a.sendTo.ask = nil
 				})
-				ui.PrimaryButton(locales.QuickSend()).AutoFocus().OnClick(func() {
+				sendBtn = autoFocusOnce(ui.PrimaryButton(locales.QuickSend()))
+				sendBtn.OnClick(func() {
 					defer touch()
 
 					a.sendTo.ask = nil
@@ -349,4 +351,7 @@ func (a *App) sendAskDialog() {
 			})
 		})
 	})
+	if sendBtn.Valid() {
+		ui.Current().After(0, func() { sendBtn.Focus() })
+	}
 }

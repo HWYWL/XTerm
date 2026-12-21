@@ -12,6 +12,7 @@ import (
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
 	"finallyshell/internal/importer"
+	"finallyshell/internal/uikit"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
@@ -171,6 +172,9 @@ type App struct {
 	notices []string
 	// cmd is the quick launcher over the window (commandpalette.go).
 	cmd commandPalette
+	// shortcutFns are the window's shortcuts by key, for a key the
+	// terminal has the focus for (shortcuts.go).
+	shortcutFns map[keyCombo]func()
 	// moving is the pane whose grip is pressed, to drag it, and the last
 	// line of its screen, which the copy following the pointer shows
 	// (paneview.go): nil while none is.
@@ -456,10 +460,12 @@ func (a *App) viewBody() {
 	a.saveLayoutAtRest()
 	a.saveCmdTextAtRest()
 	a.syncTick()
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
+	root.Children(func() {
 		a.titleBar()
 		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.workspace() })
 	})
+	uikit.ObservePointer(root)
 	a.dialogs()
 	a.redisKeysDialogs()
 	a.commandPaletteView()
@@ -488,7 +494,8 @@ func (a *App) workspace() {
 	}
 	// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.sideWidth in a *ui.Signal and pass it
 	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-	split := splitPanes(&a.sideWidth, false, false, func() { a.sidebar() }, func() { a.mainArea() }).Reset(defaultSideWidth).Style(style.Width(style.Fill), style.Height(style.Fill))
+	split := splitPanes(&a.sideWidth, false, false, func() { a.sidebar() }, func() { a.mainArea() }).Reset(defaultSideWidth)
+	split.Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.splitMoved(split, &a.sideWidth, sidebarLimits)
 }
 
@@ -613,7 +620,8 @@ func (a *App) terminalOverPanel() {
 	}
 	// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.terminalPct in a *ui.Signal and pass it
 	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-	split := splitPanes(&a.terminalPct, true, true, func() { a.terminalArea() }, func() { a.bottomPanel(&a.bottomTab) }).Reset(defaultTerminalPct).Style(style.Width(style.Fill), style.Height(style.Fill))
+	split := splitPanes(&a.terminalPct, true, true, func() { a.terminalArea() }, func() { a.bottomPanel(&a.bottomTab) }).Reset(defaultTerminalPct)
+	split.Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.splitMoved(split, &a.terminalPct, terminalLimits)
 }
 

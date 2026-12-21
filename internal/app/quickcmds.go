@@ -349,7 +349,7 @@ func (a *App) groupNameField() {
 	if n.fresh {
 		n.fresh = false
 		field.AutoFocus()
-		field.SetTextSelection(0, utf8.RuneCountInString(n.text))
+		setTextSelection(field, 0, utf8.RuneCountInString(n.text))
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -18,14 +19,20 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// followHome is a home folder with folders a, b and c in it.
+// followHome is a home folder with folders a, b and c in it, as the SFTP
+// server names it: a Windows drive's path has a leading slash, as the
+// SFTP server's RealPath gives it.
 func followHome(t *testing.T) string {
 	t.Helper()
-	home := filepath.ToSlash(t.TempDir())
+	local := t.TempDir()
 	for _, d := range []string{"a", "b", "c"} {
-		if err := os.Mkdir(filepath.Join(home, d), 0o755); err != nil {
+		if err := os.Mkdir(filepath.Join(local, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	home := filepath.ToSlash(local)
+	if runtime.GOOS == "windows" {
+		home = "/" + home
 	}
 	return home
 }
@@ -102,7 +109,7 @@ func TestFilesFollowShell(t *testing.T) {
 	p.until(t, "the panel in a", func() bool { return f.cwd == home+"/a" && !f.loading })
 	saveShot(t, tt, "files-follow-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "files-follow-zh-CN.png")
 	p.SetLocale("en")
 

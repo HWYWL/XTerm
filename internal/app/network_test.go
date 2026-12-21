@@ -199,7 +199,7 @@ func networkApp(t *testing.T) (*App, *fakePlatform, *Session, *fakeNetwork, *fak
 	a.terminalPct = 28
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the sockets", func() bool { return s.net.loaded })
 	return a, p, s, f, g, tt
 }
@@ -241,10 +241,10 @@ func TestNetworkWithoutLocations(t *testing.T) {
 		t.Errorf("the question: %v, Location %v", tt.HasText(ask), tt.HasText("Location"))
 	}
 	s.net.key = netGroup(t, s, "0.0.0.0:80").Key()
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "network-ask-en.png")
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"网络", "监听 IP", "远程 IP 数", "连接数", "上传速度", "下载", "暂不", "不再询问"} {
 		if !tt.HasText(want) {
 			t.Errorf("Chinese: missing %q", want)
@@ -257,14 +257,14 @@ func TestNetworkWithoutLocations(t *testing.T) {
 	if err := tt.Click(locales.GeoNotNow()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(ask) || a.settings.GeoLocations != "" {
 		t.Errorf("after Not now: %v, %q", tt.HasText(ask), a.settings.GeoLocations)
 	}
 
 	// A row's connections, IPs only.
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:80"))
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"0.0.0.0:80", "1.0.1.7", "114.114.114.114", "TIME-WAIT", "4 connections", "205.1 KB/s", "5.3 MB"} {
 		if !tt.HasText(want) {
 			t.Errorf("connections: missing %q; texts %q", want, tt.Texts())
@@ -275,24 +275,24 @@ func TestNetworkWithoutLocations(t *testing.T) {
 	}
 	saveShot(t, tt, "network-nodata-en.png")
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "network-nodata-zh.png")
 	a.setLanguage("en")
 
 	// Don't ask again.
 	a.geo.notNow = [2]bool{}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.GeoNever()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(ask) || a.settings.GeoLocations != config.GeoOff || config.LoadSettings().GeoLocations != config.GeoOff {
 		t.Errorf("after Don't ask again: %v, %q", tt.HasText(ask), a.settings.GeoLocations)
 	}
 
 	// The filter, and a sort.
 	s.net.filter = "dovecot"
-	tt.Frame()
+	frame(tt)
 	if n := len(s.net.shown()); n != 1 || !tt.HasText("1 of 8 entries") {
 		t.Errorf("filtered: %d rows", n)
 	}
@@ -308,7 +308,7 @@ func TestNetworkWithoutLocations(t *testing.T) {
 		t.Fatalf("no Connections column; texts %q", tt.Texts())
 	}
 	tt.ClickAt(ui.Point{X: head.Bounds.X + head.Bounds.W/2, Y: head.Bounds.Y + head.Bounds.H/2})
-	tt.Frame()
+	frame(tt)
 	if v := s.net.shown(); s.net.sort.Column != "conns" || len(v[len(v)-1].Conns) != 4 {
 		t.Errorf("by connections: %+v", s.net.sort)
 	}
@@ -320,8 +320,8 @@ func TestNetworkWithoutLocations(t *testing.T) {
 	s.net.poll.pollNow()
 	p.until(t, "the new socket", func() bool { return len(s.net.snap.Groups) == 9 })
 	a.bottomTab = tabFiles
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	if s.net.poll.run != nil {
 		t.Error("polling on another tab")
 	}
@@ -355,7 +355,7 @@ func TestNetworkLocations(t *testing.T) {
 	if names := geoFiles(t); !slices.Equal(names, []string{"ip2region_v4.xdb"}) {
 		t.Errorf("files %v", names)
 	}
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"Location", "中国 福建省 福州市 电信", "美国 Google", "中国 江苏省 南京市"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q; texts %q", want, tt.Texts())
@@ -366,36 +366,36 @@ func TestNetworkLocations(t *testing.T) {
 	s.net.poll.pollNow()
 	p.until(t, "the IPv6 question", func() bool { return tt.HasText(askV6) })
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:22"))
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.GeoLAN()) || !tt.HasText("美国 新泽西州") {
 		t.Errorf("sshd's connections: %q", tt.Texts())
 	}
 	a.geoNotNow(true)
 	s.net.key = netGroup(t, s, "0.0.0.0:80").Key()
 	s.net.tab = 0
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "network-locations-en.png")
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("归属地") {
 		t.Error("Chinese: no 归属地")
 	}
 	saveShot(t, tt, "network-locations-zh.png")
 	a.setLanguage("en")
 	a.geo.notNow[1] = false
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.GeoDownload()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the IPv6 data", func() bool { return a.geo.db[1] != nil })
 	a.openNetTab(s, netGroup(t, s, "[::]:22"))
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("美国 加利福尼亚州 旧金山 Cloudflare") || a.settings.GeoLocationsV6 != config.GeoOn {
 		t.Errorf("IPv6: %q", tt.Texts())
 	}
 	// Turned off in the options: no IPv6 locations, nothing looked up.
 	a.setLocationsV6(false)
-	tt.Frame()
+	frame(tt)
 	if tt.HasText("美国 加利福尼亚州 旧金山 Cloudflare") || a.placeOf(netip.MustParseAddr("2606:4700::1111"), true) != "" || a.geo.pending["2606:4700::1111"] {
 		t.Error("IPv6 locations after turning them off")
 	}
@@ -428,7 +428,7 @@ func TestNetworkLocations(t *testing.T) {
 	// Asked once: the next frames send nothing more.
 	for range 3 {
 		s.net.poll.pollNow()
-		tt.Frame()
+		frame(tt)
 	}
 	if _, b := g.requests(); len(b) != len(batches) {
 		t.Errorf("asked again: %v", b[len(batches):])
@@ -451,13 +451,13 @@ func TestNetworkDownloadFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the failure", func() bool { return a.geo.dl != nil && a.geo.dl.err != nil })
-	tt.Frame()
+	frame(tt)
 	want := locales.GeoDownloadFailed(host + ": 500 Internal Server Error; " + host + ": 500 Internal Server Error")
 	if !tt.HasText(locales.Retry()) || !tt.HasText(want) {
 		t.Errorf("texts %q, want %q", tt.Texts(), want)
 	}
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if want := "无法下载位置数据：" + host + "：500 Internal Server Error；" + host + "：500 Internal Server Error"; !tt.HasText(want) {
 		t.Errorf("Chinese: %q, want %q", tt.Texts(), want)
 	}
@@ -476,7 +476,7 @@ func TestNetworkDownloadFails(t *testing.T) {
 	if gets, _ := g.requests(); !slices.Equal(gets[len(gets)-2:], []string{"/gone.xdb", "/v4.xdb"}) {
 		t.Errorf("asked %v", gets)
 	}
-	tt.Frame()
+	frame(tt)
 	if pct := int(100 * a.geo.dl.done / a.geo.dl.total); !tt.HasText(locales.GeoDownloading(pct)) {
 		t.Errorf("progress: %q", tt.Texts())
 	}
@@ -485,7 +485,7 @@ func TestNetworkDownloadFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	close(g.block)
-	tt.Frame()
+	frame(tt)
 	if a.geo.dl != nil || a.locationsShown() {
 		t.Error("still downloading")
 	}
@@ -609,17 +609,17 @@ func TestNetworkTrace(t *testing.T) {
 
 	// Typed: an address or host is checked first.
 	a.openTraceDialog(s, "")
-	tt.Frame()
+	frame(tt)
 	tt.Type("bad host; rm -rf /")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TraceInvalid()) || a.network.dlg == nil {
 		t.Fatalf("invalid: %q", tt.Texts())
 	}
 	a.network.dlg.target = "example.com"
-	tt.Frame()
+	frame(tt)
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the typed trace", func() bool { return len(f.traces) == 5 })
 	if a.network.dlg != nil || f.traces[4] != "example.com en" {
 		t.Errorf("traces %v", f.traces)
@@ -627,7 +627,7 @@ func TestNetworkTrace(t *testing.T) {
 	// A host whose server monitor is off opens no exec channel for it.
 	s.Host.NoMonitor = true
 	a.startTrace(s, "8.8.8.8")
-	tt.Frame()
+	frame(tt)
 	if len(f.traces) != 5 || !tt.HasText(locales.MonitorOff()) || tt.HasText(locales.TraceRouteTo()) {
 		t.Errorf("traced with the monitor off: %v", f.traces)
 	}
@@ -637,7 +637,7 @@ func TestNetworkTrace(t *testing.T) {
 	for len(s.net.tabs) > 0 {
 		a.closeNetTab(s, 0)
 	}
-	tt.Frame()
+	frame(tt)
 }
 
 // The options page: turning locations on downloads the data, its size,
@@ -647,7 +647,7 @@ func TestNetworkOptionsPage(t *testing.T) {
 	a.optionsNav.Page = pageNetwork
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{locales.OptionsNetwork(), locales.OptionShowLocations(geoDownloadSize(false)), locales.OptionGeoOnline(), locales.OptionTraceHeading(), locales.GeoCredit()} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q; texts %q", want, tt.Texts())
@@ -655,10 +655,10 @@ func TestNetworkOptionsPage(t *testing.T) {
 	}
 	saveShot(t, tt, "options-network-en.png")
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "options-network-zh.png")
 	a.setLanguage("en")
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click(locales.OptionShowLocations(geoDownloadSize(false))); err != nil {
 		t.Fatal(err)
@@ -666,13 +666,13 @@ func TestNetworkOptionsPage(t *testing.T) {
 	p.until(t, "the data", func() bool { return a.locationsShown() })
 	a.geo.sizeKnown = false
 	p.until(t, "the size", func() bool {
-		tt.Frame()
+		frame(tt)
 		return tt.HasText(locales.OptionGeoData(formatSize(int64(len(geotest.V4())))))
 	})
 	if err := tt.Click(locales.OptionGeoOnline()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.settings.GeoOnline || !config.LoadSettings().GeoOnline {
 		t.Error("online lookups not on")
 	}

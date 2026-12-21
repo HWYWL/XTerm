@@ -49,17 +49,17 @@ func TestConnectAllFromPage(t *testing.T) {
 			unreachable(a)
 			a.NewTab()
 			tab := a.sessions[0]
-			tt.Frame()
+			frame(tt)
 
 			tt.RightClickAt(ptOf(connRow(t, tt, "Production")))
-			tt.Frame()
-			if menu := tt.Menu(); len(menu) < 2 || menu[0] != locales.ConnectAll() || menu[1] != "-" {
+			frame(tt)
+			if menu := menuLabels(tt); len(menu) < 2 || menu[0] != locales.ConnectAll() || menu[1] != "-" {
 				t.Fatalf("menu %q", menu)
 			}
-			if err := tt.ChooseMenuItem(locales.ConnectAll()); err != nil {
+			if err := chooseMenuItem(tt, locales.ConnectAll()); err != nil {
 				t.Fatal(err)
 			}
-			tt.Frame()
+			frame(tt)
 			if got, want := sessionHosts(a), []string{"pg", "web-1", "web-2"}; !slices.Equal(got, want) || a.sessions[0] != tab {
 				t.Fatalf("sessions %q, want %q", got, want)
 			}
@@ -76,11 +76,11 @@ func TestConnectAllFromPage(t *testing.T) {
 
 			// A folder with only a deleted host has nothing to connect.
 			tt.RightClickAt(ptOf(connRow(t, tt, "Empty")))
-			tt.Frame()
-			if err := tt.ChooseMenuItem(locales.ConnectAll()); err == nil {
+			frame(tt)
+			if err := chooseMenuItem(tt, locales.ConnectAll()); err == nil {
 				t.Error("Connect all is enabled on an empty folder")
 			}
-			tt.CloseMenu()
+			closeMenu(tt)
 			if len(a.sessions) != 4 {
 				t.Errorf("%d sessions", len(a.sessions))
 			}
@@ -110,9 +110,9 @@ func TestConnectAllMenu(t *testing.T) {
 			}, float32(w.spec.Width), float32(w.spec.Height))
 			tt.SetScale(2)
 			tt.SetLocale(lang)
-			tt.Frame()
+			frame(tt)
 			tt.RightClickAt(ptOf(rowCenter(t, tt, "Production")))
-			tt.Frame()
+			frame(tt)
 			if !tt.HasText(locales.ConnectAll()) {
 				t.Errorf("no %q; texts %q", locales.ConnectAll(), tt.Texts())
 			}
@@ -147,7 +147,7 @@ func TestConnectAllAsks(t *testing.T) {
 			p.tt = mainWin
 			a.openManager()
 			tt := p.show(t, WindowManager)
-			tt.Frame()
+			frame(tt)
 
 			rowMenu(t, tt, "Fleet", locales.ConnectAll())
 			q := a.manager.question
@@ -158,7 +158,7 @@ func TestConnectAllAsks(t *testing.T) {
 			if err := tt.Click(locales.Cancel()); err != nil {
 				t.Fatal(err)
 			}
-			tt.Frame()
+			frame(tt)
 			if a.manager.question != nil || len(a.sessions) != 0 || !a.windowOpen(WindowManager) {
 				t.Fatalf("cancelled: question %v, %d sessions", a.manager.question, len(a.sessions))
 			}
@@ -192,7 +192,7 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	delete(a.passwords, "p3")
 	a.NewTab()
 	tab := a.sessions[0]
-	tt.Frame()
+	frame(tt)
 
 	// TODO(mygo 1.0): connMenu reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	connMenu(t, tt, "Keys", locales.ConnectAll())
@@ -200,7 +200,7 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	if len(a.sessions) != 1 || !tab.isNewTab() {
 		t.Fatalf("sessions %q before the answer", sessionHosts(a))
 	}
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "connect-all-prompt-en.png")
 	if err := tt.Click(locales.Cancel()); err != nil {
 		t.Fatal(err)
@@ -209,7 +209,7 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	if got := sessionHosts(a); !slices.Equal(got, []string{"p2"}) || a.sessions[0] != tab {
 		t.Fatalf("after Cancel: sessions %q", got)
 	}
-	tt.Frame()
+	frame(tt)
 	tt.Type("secret")
 	if err := tt.Click(locales.Connect()); err != nil {
 		t.Fatal(err)
@@ -225,11 +225,11 @@ func TestConnectAllPasswordCancel(t *testing.T) {
 	// runs on.
 	a.openSession(a.hosts.Host("p1"))
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.Cancel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.pwOpen || len(a.sessions) != 3 {
 		t.Errorf("prompt %v, sessions %q", a.pwOpen, sessionHosts(a))
 	}

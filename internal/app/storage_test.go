@@ -35,7 +35,7 @@ func TestStorageWindow(t *testing.T) {
 
 	a.openPlugin(pluginStorage)
 	w := p.show(t, WindowStorage)
-	w.Frame()
+	frame(w)
 	for _, s := range []string{
 		locales.StorageNote(), locales.StorageHistory(), locales.StorageStats(),
 		locales.StorageBackgrounds(), "2.0 KB", "1.0 KB", locales.StorageClean(),
@@ -54,7 +54,7 @@ func TestStorageWindow(t *testing.T) {
 		t.Errorf("left %v", copies)
 	}
 	a.loadStorage()
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.StorageBackgroundsNote("1")) {
 		t.Errorf("the copies count; texts %q", w.Texts())
 	}

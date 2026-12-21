@@ -235,7 +235,7 @@ func TestRedisSession(t *testing.T) {
 	cli.Write([]byte("GET 名字\r"))
 	untilScreen(t, p, s, `"中文"`)
 
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "redis-session-en.png")
 	if tt.HasText(locales.OpenPanelTab()) {
 		t.Errorf("a Redis tab has the panel's button; texts %q", tt.Texts())
@@ -380,7 +380,7 @@ func TestEditorSavesRedisHost(t *testing.T) {
 	if err := tt.Click(locales.ProtocolRedis()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.EditorPageRedis()) {
 		t.Fatalf("no Redis page; texts %q", tt.Texts())
 	}
@@ -395,7 +395,7 @@ func TestEditorSavesRedisHost(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.windowOpen(WindowEditor) {
 		t.Fatalf("the editor is open: %q", tt.Texts())
 	}
@@ -438,7 +438,7 @@ func TestEditorRedisPages(t *testing.T) {
 	if err := tt.Click(locales.EditorPageTunnels()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.RedisTunnelsNote()) {
 		t.Errorf("no note without a jump host; texts %q", tt.Texts())
 	}
@@ -460,7 +460,7 @@ func TestEditorRedisPages(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}

@@ -47,7 +47,7 @@ func (a *App) terminalArea() {
 		msg := ui.Column().Key(connecting).Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12))
 		if !connecting {
 			// For the key that connects again.
-			msg.Focusable().FocusRing(false).AutoFocus()
+			autoFocusOnce(msg.Focusable().FocusRing(false))
 		}
 		msg.Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

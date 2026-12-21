@@ -483,7 +483,8 @@ func (a *App) sessionRow(s *Session, active bool) {
 		return
 	}
 	row := ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8), style.Radius(5), style.Hover(style.Background(theme.Text.Alpha(0.05))))
-	hovered := false
+	hovered := ui.NewSignal(false)
+	row.OnHover(func(in bool) { hovered.Set(in) })
 	if s.isNewTab() {
 		row.ContextMenu(func(m *ui.Menu) {
 			m.Item(locales.Close()).Danger().OnClick(func() {
@@ -574,18 +575,18 @@ func (a *App) sessionRow(s *Session, active bool) {
 
 // rowText is the name and the line under it of a session row, and its
 // close button, which shows on the selected row and the row hovered.
-func rowText(name, sub string, active, hovered bool, onClose func()) {
+func rowText(name, sub string, active bool, hovered *ui.Signal[bool], onClose func()) {
 	rowLines(func() { rowName(name, active) }, sub, active, hovered, onClose)
 }
 
 // rowLines is rowText with its name line built by name: the field of a
 // row being renamed (rename.go).
-func rowLines(name func(), sub string, active, hovered bool, onClose func()) {
+func rowLines(name func(), sub string, active bool, hovered *ui.Signal[bool], onClose func()) {
 	ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 		name()
 		ui.Text(sub).Style(style.FontSize(11.5), style.SingleLine(true), style.TextColor(rowSubColor(active)))
 	})
-	closeBtn := widgets.IconButton("x", locales.CloseSession()).Style(style.Width(20), style.Height(20), style.Invisible(!hovered && !active))
+	closeBtn := widgets.IconButton("x", locales.CloseSession()).Style(style.Width(20), style.Height(20), style.Invisible(func() bool { return !hovered.Get() && !active }))
 	closeBtn.OnClick(func() {
 		defer touch()
 

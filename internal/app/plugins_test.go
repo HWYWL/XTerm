@@ -60,13 +60,13 @@ func TestPluginCenter(t *testing.T) {
 	a, p := testApp(t)
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	// The assets window open first, to see it close with the plugin.
 	if err := tt.Click(locales.PluginAssetsName()); err != nil {
 		t.Fatalf("no assets icon: %v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.windowOpen(WindowAssets) {
 		t.Fatalf("no assets window; windows %v", p.windows)
 	}
@@ -74,16 +74,16 @@ func TestPluginCenter(t *testing.T) {
 	if err := tt.Click(locales.PluginsTitle()); err != nil {
 		t.Fatalf("no plugin center icon: %v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.windowOpen(WindowPlugins) {
 		t.Fatalf("no plugin center; windows %v", p.windows)
 	}
 
 	w := p.show(t, WindowPlugins)
-	w.Frame()
+	frame(w)
 	for _, s := range []string{
-		locales.PluginsNote(), locales.PluginsAll() + " 8",
-		locales.PluginsCatOverview() + " 1", locales.PluginsCatOps() + " 5",
+		locales.PluginsNote(), locales.PluginsAll() + " 9",
+		locales.PluginsCatOverview() + " 1", locales.PluginsCatOps() + " 6",
 		locales.PluginsCatSecurity() + " 2",
 		locales.PluginAssetsName(), locales.PluginManagerName(), locales.PluginImportName(),
 		locales.PluginHostKeysName(), locales.PluginDangerName(),
@@ -98,17 +98,17 @@ func TestPluginCenter(t *testing.T) {
 	if err := w.Click(locales.PluginsCatOverview() + " 1"); err != nil {
 		t.Fatal(err)
 	}
-	w.Frame()
+	frame(w)
 	if _, ok := w.Find(locales.PluginManagerName()); ok {
 		t.Errorf("overview shows the manager; texts %q", w.Texts())
 	}
 	if _, ok := w.Find(locales.PluginAssetsName()); !ok {
 		t.Errorf("overview without the assets; texts %q", w.Texts())
 	}
-	if err := w.Click(locales.PluginsAll() + " 8"); err != nil {
+	if err := w.Click(locales.PluginsAll() + " 9"); err != nil {
 		t.Fatal(err)
 	}
-	w.Frame()
+	frame(w)
 
 	// A plugin switched off goes: its window, its icon, its tag kept.
 	clickRole(t, w, ui.RoleSwitch, locales.PluginAssetsName())
@@ -118,7 +118,7 @@ func TestPluginCenter(t *testing.T) {
 	if kept := config.LoadSettings().Plugins; kept == nil || !strings.Contains(strings.Join(*kept, ","), "assets:0") {
 		t.Errorf("kept %v", kept)
 	}
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.Find(locales.PluginAssetsName()); ok {
 		t.Errorf("the assets icon stayed; texts %q", tt.Texts())
 	}
@@ -156,20 +156,20 @@ func TestPluginEntriesGone(t *testing.T) {
 	a, p := testApp(t)
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.ConnectionManager()); err != nil {
 		t.Fatalf("no manager button on the welcome page: %v; texts %q", err, tt.Texts())
 	}
 	a.closeWindow(WindowManager)
 
 	a.setPlugin(pluginManager, false)
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.Find(locales.ConnectionManager()); ok {
 		t.Errorf("the welcome page kept the manager; texts %q", tt.Texts())
 	}
 	// The manager is back with the plugin.
 	a.setPlugin(pluginManager, true)
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.ConnectionManager()); err != nil {
 		t.Errorf("the manager button did not come back: %v", err)
 	}

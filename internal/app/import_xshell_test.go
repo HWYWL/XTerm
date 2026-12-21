@@ -47,7 +47,7 @@ func TestImportXshell(t *testing.T) {
 	_, tt := openImport(t, a, p)
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceXshell())
 	p.until(t, "Xshell read", func() bool { return !a.imp.busy && a.imp.src != nil && a.imp.src.Kind == importer.Xshell })
-	tt.Frame()
+	frame(tt)
 	if len(p.folderPicks()) != 0 || a.importKind != importer.Xshell {
 		t.Errorf("picks %v, kind %s", p.folderPicks(), a.importKind)
 	}
@@ -66,7 +66,7 @@ func TestImportXshell(t *testing.T) {
 	saveShot(t, tt, "import-xshell-en.png")
 	sourcesShot(t, tt, "import-xshell-sources-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"导入来源", "导入 5 个", "导入后需要选择私钥文件", "代理没有导入", "密码不导入（Xshell 对密码做了加密），第一次连接时会询问密码。"} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
@@ -74,13 +74,13 @@ func TestImportXshell(t *testing.T) {
 	}
 	saveShot(t, tt, "import-xshell-zh.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "import-xshell-dark-zh.png")
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "import-xshell-dark-en.png")
 	tt.SetDark(false)
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click(locales.ImportCount(5)); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestImportXshell(t *testing.T) {
 		t.Errorf("saved %s", *saved)
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	if want := locales.ImportResult(5, 2, 2) + " " + locales.ImportKeysNote(2); !manager.HasText(want) {
 		t.Errorf("no %q; texts %q", want, manager.Texts())
 	}
@@ -143,7 +143,7 @@ func TestImportXshellExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the folder read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if picks := p.folderPicks(); len(picks) != 1 || picks[0].parent != WindowImport || picks[0].title != locales.ChooseXshellFolder() {
 		t.Fatalf("picks %+v", picks)
 	}

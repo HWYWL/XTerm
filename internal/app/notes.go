@@ -605,7 +605,7 @@ func (a *App) notesArea() {
 func (a *App) noteEditor() {
 	c := ui.Current()
 	n := &a.notes
-	code := editor.View(n.code).Key("note").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).AutoFocus()
+	code := autoFocusOnce(editor.View(n.code).Key("note").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)))
 	code.OnShortcut(ui.Cmd, ui.KeyV, func() {
 		defer touch()
 		a.notePasteImage(n)
@@ -1188,7 +1188,7 @@ func (a *App) notesDialogs() {
 				name := strings.TrimSpace(p.value)
 				field := textInput(&p.value)
 				field.Label(p.label)
-				field.AutoFocus()
+				autoFocusOnce(field)
 				submit := func() {
 					name := strings.TrimSpace(p.value)
 					if name == "" {

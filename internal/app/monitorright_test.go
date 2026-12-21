@@ -22,13 +22,13 @@ func moveMonitor(t *testing.T, tt *ui.Tester, item, other string) {
 	if err := tt.RightClick(webIP); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); len(m) < 2 || m[0] != item || m[1] != "-" || slices.Contains(m, other) {
+	if m := menuLabels(tt); len(m) < 2 || m[0] != item || m[1] != "-" || slices.Contains(m, other) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(item); err != nil {
+	if err := chooseMenuItem(tt, item); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 }
 
 // find is where text is, which must show.
@@ -50,7 +50,7 @@ func TestMonitorOnRight(t *testing.T) {
 	cols0, rows0 := web.term().Size()
 	// The monitor's page has it in the left column at the start.
 	a.setLeftPage(leftSystem)
-	tt.Frame()
+	frame(tt)
 	if r := find(t, tt, webIP); r.X > a.sideWidth {
 		t.Fatalf("monitor at %+v at the start", r)
 	}
@@ -87,10 +87,10 @@ func TestMonitorOnRight(t *testing.T) {
 	}
 	saveShot(t, tt, "monitor-right-panel-bottom-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "monitor-right-panel-bottom-zh.png")
 	p.SetLocale("en")
-	tt.Frame()
+	frame(tt)
 
 	if b := New(p); !b.monitorOnRight() {
 		t.Error("side not read back")
@@ -98,7 +98,7 @@ func TestMonitorOnRight(t *testing.T) {
 
 	// The panel's bottom collapsed: its tab row under the terminal.
 	a.setBottomPanelHidden(true)
-	tt.Frame()
+	frame(tt)
 	if r := find(t, tt, locales.TabFiles()); r.X > left || r.Y < 780 {
 		t.Errorf("collapsed tab row at %+v", r)
 	}
@@ -106,7 +106,7 @@ func TestMonitorOnRight(t *testing.T) {
 		t.Errorf("monitor at %+v with the panel collapsed", r)
 	}
 	a.setBottomPanelHidden(false)
-	tt.Frame()
+	frame(tt)
 
 	// Back to the left, at the size it had.
 	moveMonitor(t, tt, locales.MoveMonitorLeft(), locales.MoveMonitorRight())
@@ -123,7 +123,7 @@ func TestMonitorOnRight(t *testing.T) {
 		t.Errorf("monitor back at %+v", r)
 	}
 	a.setLeftPage(leftSessions)
-	tt.Frame()
+	frame(tt)
 	if cols, rows := web.term().Size(); cols != cols0 || rows != rows0 {
 		t.Errorf("terminal %dx%d back, %dx%d before", cols, rows, cols0, rows0)
 	}
@@ -136,7 +136,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	a, p, tt, web, _ := panelApp(t)
 	a.setMonitorOnRight(true)
 	a.setPanelOnRight(true)
-	tt.Frame()
+	frame(tt)
 	cols0, rows0 := web.term().Size()
 	left := winW - a.rightWidth
 	ip, files := find(t, tt, webIP), find(t, tt, locales.TabFiles())
@@ -149,10 +149,10 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	}
 	saveShot(t, tt, "monitor-right-panel-right-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "monitor-right-panel-right-zh.png")
 	p.SetLocale("en")
-	tt.Frame()
+	frame(tt)
 
 	x := left + a.rightWidth/2
 	handle := func() float32 {
@@ -165,7 +165,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 		tt.MoveTo(ui.Point{X: x, Y: y + 100*i/4})
 	}
 	tt.Release(ui.Point{X: x, Y: y + 100})
-	tt.Frame()
+	frame(tt)
 	if a.rightMonitorPct <= defaultRightMonitorPct+5 {
 		t.Fatalf("rightMonitorPct %v after the drag", a.rightMonitorPct)
 	}
@@ -183,14 +183,13 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 		tt.MoveTo(ui.Point{X: x, Y: y - 2000*i/4})
 	}
 	tt.Release(ui.Point{X: x, Y: 0})
-	tt.Frame()
+	frame(tt)
 	if got := a.rightMonitorPct / 100 * (winH - 1); got < rightMonitorLimits.first-0.5 {
 		t.Errorf("monitor %v DIPs high, the least is %v", got, rightMonitorLimits.first)
 	}
 	y = handle()
-	tt.ClickAt(ui.Point{X: x, Y: y})
-	tt.ClickAt(ui.Point{X: x, Y: y})
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: x, Y: y})
+	frame(tt)
 	if a.rightMonitorPct != defaultRightMonitorPct {
 		t.Errorf("rightMonitorPct %v after a double click", a.rightMonitorPct)
 	}
@@ -200,7 +199,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	if err := tt.Click(locales.HidePanel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden || tt.HasText("7 processes") {
 		t.Fatalf("hidden %v", a.bottomHidden)
 	}
@@ -221,7 +220,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	if err := tt.Click(locales.TabNetwork()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden || a.bottomTab != tabNetwork {
 		t.Errorf("hidden %v, tab %d", a.bottomHidden, a.bottomTab)
 	}
@@ -230,14 +229,14 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	// at the left column's width.
 	a.setPanelOnRight(false)
 	left = winW - a.sideWidth
-	tt.Frame()
+	frame(tt)
 	if r := find(t, tt, locales.TabFiles()); r.X > left {
 		t.Errorf("Files tab at %+v", r)
 	}
 
 	// A panel row's panel has the monitor beside it, on its session.
 	a.openPanelTab(web, tabProcesses)
-	tt.Frame()
+	frame(tt)
 	if r := find(t, tt, locales.BackToTerminal()); r.X > left || r.Y > 40+2*cardGap {
 		t.Errorf("the panel row's tab row at %+v", r)
 	}
@@ -248,7 +247,7 @@ func TestMonitorAndPanelOnRight(t *testing.T) {
 	// Full screen shows the terminal alone.
 	a.active = 0
 	a.setFullScreen(true)
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(webIP) {
 		t.Error("the monitor in full screen")
 	}
@@ -260,14 +259,14 @@ func TestMonitorRightMenuShots(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			a, tt, _ := monitorPartsApp(t, lang)
 			a.setMonitorOnRight(true)
-			tt.Frame()
+			frame(tt)
 			if err := tt.RightClick("IP 45.56.78.90"); err != nil {
 				t.Fatal(err)
 			}
-			if m := tt.Menu(); len(m) == 0 || m[0] != locales.MoveMonitorLeft() {
+			if m := menuLabels(tt); len(m) == 0 || m[0] != locales.MoveMonitorLeft() {
 				t.Fatalf("menu %q", m)
 			}
-			tt.Frame()
+			frame(tt)
 			saveShot(t, tt, "monitor-right-menu-"+lang+".png")
 		})
 	}

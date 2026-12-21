@@ -83,11 +83,11 @@ var (
 // and makes it, with its palette, theme and colors.
 func useTheme() {
 	c := ui.Current()
+	c.SetThemes(lightTheme, darkTheme)
 	theme, colors = lightTheme, &lightColors
 	if c.Theme().Dark {
 		theme, colors = darkTheme, &darkColors
 	}
-	c.SetTheme(theme)
 }
 
 // palette is the app's colors besides its theme's, for one appearance.

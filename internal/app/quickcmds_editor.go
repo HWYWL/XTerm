@@ -140,7 +140,7 @@ func (a *App) quickEditorView() {
 					})
 					in.Style(s.Width(s.Fill))
 					if ed.id == "" {
-						in.AutoFocus()
+						autoFocusOnce(in)
 					}
 				})
 				ui.Field(locales.QuickFieldGroup(), func() {
@@ -163,7 +163,7 @@ func (a *App) quickEditorView() {
 				ui.Field(locales.QuickFieldCommand(), func() {
 					area := textArea(&ed.text).Lines(5, 9).Style(s.Font("monospace"), s.Width(s.Fill))
 					if ed.id != "" {
-						area.AutoFocus()
+						autoFocusOnce(area)
 					}
 				}).Error(problem)
 				hint := locales.QuickEnterOn()

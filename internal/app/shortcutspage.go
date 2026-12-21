@@ -134,8 +134,8 @@ func (a *App) captureDialog() {
 			if cp.taken {
 				text = cp.key.label(goos, act.digits)
 			}
-			field := ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border), s.Background(theme.Surface), s.Focused(s.BorderWidth(2), s.BorderColor(theme.Accent))).
-				Focusable().AutoFocus().Label(locales.ShortcutCaptureTitle(act.title())).
+			field := autoFocusOnce(ui.Box().Style(s.Height(44), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border), s.Background(theme.Surface), s.Focused(s.BorderWidth(2), s.BorderColor(theme.Accent))).Focusable()).
+				Label(locales.ShortcutCaptureTitle(act.title())).
 				OnKey(func(ev ui.KeyEvent) bool {
 					// Escape alone closes the dialog; the modifiers alone
 					// wait for a key.

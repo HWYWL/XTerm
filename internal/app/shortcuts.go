@@ -513,19 +513,30 @@ func (a *App) keyOptions(o *terminal.Options) {
 
 // shortcuts takes the window's keys, which come before the terminal's.
 func (a *App) shortcuts() {
+	if a.shortcutFns == nil {
+		a.shortcutFns = map[keyCombo]func(){}
+	}
+	clear(a.shortcutFns)
+	bind := func(mods ui.Modifiers, key ui.Key, fn func()) {
+		k := keyCombo{mods, key}
+		a.shortcutFns[k] = fn
+		ui.Shortcut(mods, key, fn)
+	}
+	// terminalShortcut runs the window shortcut of a key the terminal
+	// focused, which terminal.View would otherwise send to the shell.
 	togglePalette := func() {
 		defer touch()
 		a.cmd.open = !a.cmd.open
 		a.cmd.query = ""
 	}
 	if runtime.GOOS == "darwin" {
-		ui.Shortcut(ui.Super|ui.Shift, ui.KeyP, togglePalette)
+		bind(ui.Super|ui.Shift, ui.KeyP, togglePalette)
 	} else {
-		ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyP, togglePalette)
+		bind(ui.Ctrl|ui.Shift, ui.KeyP, togglePalette)
 	}
 	// Ctrl+F is the console's find key here, as in editors: the configured
 	// shortcut stays Ctrl+Shift+F for shells, which use Ctrl+F themselves.
-	ui.Shortcut(ui.Ctrl, ui.KeyF, func() {
+	bind(ui.Ctrl, ui.KeyF, func() {
 		defer touch()
 		if a.cmd.open {
 			return
@@ -536,7 +547,7 @@ func (a *App) shortcuts() {
 	})
 	pressed := func(id shortcutID, run func()) {
 		if k := a.shortcut(id); !k.none() {
-			ui.Shortcut(k.Mods, k.Key, func() {
+			bind(k.Mods, k.Key, func() {
 				defer touch()
 				run()
 			})
@@ -594,7 +605,7 @@ func (a *App) shortcuts() {
 	if a.fullScreen.on && !a.terminalLive() && (cur == nil || !cur.isDesktop()) {
 		// Esc is the shell's while it runs, as vi's, and the desktop's:
 		// it leaves full screen only where neither takes it.
-		ui.Shortcut(0, ui.KeyEscape, func() {
+		bind(0, ui.KeyEscape, func() {
 			defer touch()
 			a.setFullScreen(false)
 		})
@@ -602,7 +613,7 @@ func (a *App) shortcuts() {
 	if k := a.shortcut(scSwitchTab); !k.none() {
 		for i, d := range digitKeys {
 			i, d := i, d
-			ui.Shortcut(k.Mods, d, func() {
+			bind(k.Mods, d, func() {
 				defer touch()
 				if i < len(a.sessions) {
 					a.active = i
@@ -611,11 +622,28 @@ func (a *App) shortcuts() {
 		}
 	}
 	if a.cmd.open {
-		ui.Shortcut(0, ui.KeyEscape, func() {
+		bind(0, ui.KeyEscape, func() {
 			defer touch()
 			a.cmd.open = false
 		})
 	}
+}
+
+// terminalShortcut runs the window shortcut matching a key the terminal
+// has the focus for, if any: the terminal view receives keys before the
+// window's shortcuts and would send it to the shell.
+func (a *App) terminalShortcut(mods ui.Modifiers, key ui.Key) bool {
+	// Ctrl+F is the shell's key while the terminal has the keyboard, as
+	// the shell uses it; a focus elsewhere still opens the find bar.
+	if mods == ui.Ctrl && key == ui.KeyF {
+		return false
+	}
+	fn := a.shortcutFns[keyCombo{mods, key}]
+	if fn == nil {
+		return false
+	}
+	fn()
+	return true
 }
 
 // reconnectShortcut takes the key of reconnecting on el, the terminal

@@ -293,7 +293,8 @@ func (a *App) networkPanel() {
 			return
 		}
 		split := splitPanes(&a.network.listPct, true, true, func() { a.netList(s) }, func() { a.netTabs(s) }).
-			Reset(defaultNetListPct).Style(style.Grow(1))
+			Reset(defaultNetListPct)
+		split.Style(style.Grow(1))
 		a.splitMoved(split, &a.network.listPct, netListLimits)
 	})
 }

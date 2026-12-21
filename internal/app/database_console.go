@@ -1399,10 +1399,10 @@ func (a *App) dbLimitEditor(s *Session, q *dbQuery) {
 			q.limitEdit, q.limitErr = false, ""
 			a.dbSetLimit(s, q, n)
 		}
-		textInput(&q.limitDraft).Placeholder("500").OnSubmit(func() {
+		autoFocusOnce(textInput(&q.limitDraft)).Placeholder("500").OnSubmit(func() {
 			defer touch()
 			apply()
-		}).Style(mygostyle.Width(90)).AutoFocus()
+		}).Style(mygostyle.Width(90))
 		ui.Button(locales.Ok()).OnClick(func() {
 			defer touch()
 			apply()

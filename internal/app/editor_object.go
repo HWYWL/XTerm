@@ -51,11 +51,11 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 			switch kind {
 			case config.ObjectKindLocal:
 				ui.Field(locales.FieldLocalPath(), func() {
-					input(textInput(&ed.localPath).Placeholder(locales.FieldLocalPathHint()).AutoFocus())
+					input(autoFocusOnce(textInput(&ed.localPath).Placeholder(locales.FieldLocalPathHint())).Element)
 				}).Error(errs[fieldLocalPath])
 			case config.ObjectKindWebDAV:
 				ui.Field(locales.FieldEndpoint(), func() {
-					input(textInput(&ed.endpoint).Placeholder("https://example.com/dav").AutoFocus())
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("https://example.com/dav")).Element)
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldStorageUser(), func() {
 					input(textInput(&ed.accessKey).Element)
@@ -67,7 +67,7 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 				a.rememberField(&ed.remember, false)
 			case config.ObjectKindFTP:
 				ui.Field(locales.FieldEndpoint(), func() {
-					input(textInput(&ed.endpoint).Placeholder("127.0.0.1:21").AutoFocus())
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("127.0.0.1:21")).Element)
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldStorageUser(), func() {
 					input(textInput(&ed.accessKey).Placeholder("anonymous").Element)
@@ -76,7 +76,7 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 				a.rememberField(&ed.remember, false)
 			case config.ObjectKindSMB:
 				ui.Field(locales.FieldEndpoint(), func() {
-					input(textInput(&ed.endpoint).Placeholder("127.0.0.1").AutoFocus())
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("127.0.0.1")).Element)
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldSMBShare(), func() {
 					input(textInput(&ed.bucket).Placeholder("share").Element)
@@ -88,14 +88,14 @@ func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func
 				a.rememberField(&ed.remember, false)
 			case config.ObjectKindNFS:
 				ui.Field(locales.FieldEndpoint(), func() {
-					input(textInput(&ed.endpoint).Placeholder("127.0.0.1:111").AutoFocus())
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("127.0.0.1:111")).Element)
 				}).Error(errs[fieldEndpoint])
 				ui.Field(locales.FieldNFSExport(), func() {
 					input(textInput(&ed.bucket).Placeholder("/data").Element)
 				}).Error(errs[fieldBucket])
 			default:
 				ui.Field(locales.FieldEndpoint(), func() {
-					input(textInput(&ed.endpoint).Placeholder("s3.amazonaws.com").AutoFocus())
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("s3.amazonaws.com")).Element)
 				}).Error(errs[fieldEndpoint])
 				if p.S3 {
 					region := ui.Field(locales.FieldRegion(), func() {

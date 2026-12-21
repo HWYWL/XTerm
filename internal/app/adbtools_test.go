@@ -32,7 +32,7 @@ func TestADBToolsDownload(t *testing.T) {
 		progress(adb.Progress{Stage: adb.StageUnpack})
 		return filepath.Join(dir, "platform-tools", "adb"), nil
 	}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.AdbToolsDownload()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
@@ -43,7 +43,7 @@ func TestADBToolsDownload(t *testing.T) {
 	if dir := <-dirs; dir != config.Dir() {
 		t.Errorf("unpacked into %q, want %q", dir, config.Dir())
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AdbToolsReady()) {
 		t.Errorf("the page says nothing of the tools; texts %q", tt.Texts())
 	}
@@ -62,12 +62,12 @@ func TestADBToolsFailed(t *testing.T) {
 	installTools = func(ctx context.Context, dir string, progress func(adb.Progress)) (string, error) {
 		return "", io.ErrUnexpectedEOF
 	}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.AdbToolsDownload()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
 	p.until(t, "the download", func() bool { return !a.adbtools.busy && a.adbtools.err != "" })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AdbToolsRetry()) {
 		t.Errorf("no retry; texts %q", tt.Texts())
 	}
@@ -94,7 +94,7 @@ func TestADBToolsInBanner(t *testing.T) {
 	a.openSessionIn(nil, h)
 	s := a.current()
 	p.until(t, "the failure", func() bool { return s.status == statusFailed })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AdbToolsDownload()) {
 		t.Fatalf("no offer of the tools; texts %q", tt.Texts())
 	}
@@ -116,7 +116,7 @@ func TestADBToolsInEditor(t *testing.T) {
 	if err := tt.Click("ADB"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AdbToolsDownload()) {
 		t.Errorf("no offer of the tools; texts %q", tt.Texts())
 	}

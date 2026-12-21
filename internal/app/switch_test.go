@@ -28,7 +28,7 @@ func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]col
 			coloredSession(t, a, step, len(shows))
 			a.active = len(a.sessions) - 1
 		}
-		tt.Frame()
+		frame(tt)
 		if s := a.current(); !s.isNewTab() {
 			shows[s] = tt.Image().RGBAAt(termSpotX, termSpotY)
 		}
@@ -104,7 +104,7 @@ func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RG
 				t.Errorf("%s row %d (%s): the terminal shows %v, want %v%s", how, i, want.label(), px, shows[want], when)
 			}
 		}
-		tt.Frame()
+		frame(tt)
 	}
 }
 
@@ -176,23 +176,21 @@ func TestDoubleClickRowReconnects(t *testing.T) {
 	// Refused at once: the reconnect only has to start.
 	bravo.Host.Addr, bravo.Host.Port = "127.0.0.1", 1
 	a.passwords[bravo.Host.ID] = "secret"
-	tt.Frame()
+	frame(tt)
 	centers := rowCenters(t, a, tt)
 
 	tt.ClickAt(ui.Point{X: centers[1][0], Y: centers[1][1]})
-	tt.Frame()
+	frame(tt)
 	if a.current() != bravo || bravo.status != statusClosed {
 		t.Fatalf("a click: row %d selected, bravo %v", a.active, bravo.status)
 	}
-	tt.ClickAt(ui.Point{X: centers[0][0], Y: centers[0][1]})
-	tt.ClickAt(ui.Point{X: centers[0][0], Y: centers[0][1]})
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: centers[0][0], Y: centers[0][1]})
+	frame(tt)
 	if a.current() != alpha || alpha.status != statusConnected {
 		t.Fatalf("a double click on alpha: row %d selected, alpha %v", a.active, alpha.status)
 	}
-	tt.ClickAt(ui.Point{X: centers[1][0], Y: centers[1][1]})
-	tt.ClickAt(ui.Point{X: centers[1][0], Y: centers[1][1]})
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: centers[1][0], Y: centers[1][1]})
+	frame(tt)
 	if a.current() != bravo || bravo.status != statusConnecting {
 		t.Fatalf("a double click on bravo: row %d selected, bravo %v", a.active, bravo.status)
 	}

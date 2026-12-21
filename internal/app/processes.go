@@ -258,7 +258,8 @@ func (a *App) processPanel() {
 			return
 		}
 		split := splitPanes(&a.processes.listPct, true, true, func() { a.procList(s) }, func() { a.procDetails(s) }).
-			Reset(defaultProcListPct).Style(style.Grow(1))
+			Reset(defaultProcListPct)
+		split.Style(style.Grow(1))
 		a.splitMoved(split, &a.processes.listPct, procListLimits)
 	})
 }
@@ -605,7 +606,8 @@ func (a *App) procTabView(s *Session, t *procTab) {
 			return
 		}
 		split := splitPanes(&a.processes.fieldsPct, false, true, func() { a.procFields(t) }, func() { a.procEnv(t) }).
-			Reset(defaultProcFieldsPct).Style(style.Grow(1))
+			Reset(defaultProcFieldsPct)
+		split.Style(style.Grow(1))
 		a.splitMoved(split, &a.processes.fieldsPct, procFieldsLimits)
 	})
 }

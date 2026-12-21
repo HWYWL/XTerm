@@ -123,7 +123,7 @@ func TestTelnetSession(t *testing.T) {
 	if a.left.page != leftSystem {
 		t.Errorf("the left panel stayed on %d", a.left.page)
 	}
-	tt.Frame()
+	frame(tt)
 	tt.Type("show version")
 	tt.Key(0, ui.KeyEnter)
 	if got := readUntil(t, rx, "show version"); !strings.Contains(got, "show version") {
@@ -144,7 +144,7 @@ func TestTelnetSession(t *testing.T) {
 	p.until(t, "the page's options", func() bool {
 		return a.telnetMeter(s).view().Opts.SGA == telnet.OptionOn
 	})
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("127.0.0.1:" + strconv.Itoa(port)) {
 		t.Errorf("the side panel; texts %q", tt.Texts())
 	}
@@ -218,7 +218,7 @@ func TestSerialSession(t *testing.T) {
 		t.Errorf("the port opened as %+v", opened)
 	}
 	// Typing into the terminal goes to the port.
-	tt.Frame()
+	frame(tt)
 	tt.Type("enable")
 	tt.Key(0, ui.KeyEnter)
 	if got := readUntil(t, rx, "enable"); !strings.Contains(got, "enable") {
@@ -234,7 +234,7 @@ func TestSerialSession(t *testing.T) {
 		t.Errorf("the bar sent %q", got)
 	}
 	// The next line is typed at once: the input takes the keyboard back.
-	tt.Frame()
+	frame(tt)
 	if !tt.Focused(locales.RawInputLabel()) {
 		t.Error("the input lost the keyboard after a send")
 	}
@@ -242,7 +242,7 @@ func TestSerialSession(t *testing.T) {
 	if err := tt.Click(locales.RawTimestamps()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	// The line the prompt is on began before the switch went on: the
 	// stamped ones begin after it.
 	go device.Write([]byte("\r\nbooting\r\nready\r\nError: boom\r\n"))
@@ -262,7 +262,7 @@ func TestSerialSession(t *testing.T) {
 		v := a.serialMeter(s).view()
 		return v.RX > 0 && v.TX > 0
 	})
-	tt.Frame()
+	frame(tt)
 	for _, title := range []string{locales.SerialLink(), locales.SerialTraffic(),
 		locales.SerialErrors(), locales.SerialBuffers(), locales.SerialTiming(), locales.SerialParse()} {
 		if !tt.HasText(title) {
@@ -295,7 +295,7 @@ func TestSerialSession(t *testing.T) {
 	// state as the driver sees it.
 	s.serial.attach(&pinPort{bits: gserial.ModemStatusBits{CTS: true, DSR: true}})
 	s.serial.sample(time.Now())
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.SerialCTS()+" "+locales.SerialHigh()) ||
 		!tt.HasText(locales.SerialDSR()+" "+locales.SerialHigh()) {
 		t.Errorf("the modem pins are not shown; texts %q", tt.Texts())
@@ -308,7 +308,7 @@ func TestSerialSession(t *testing.T) {
 	if err := tt.Click(locales.RawClear()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if txt := s.term().Text(); strings.Contains(txt, "booting") || strings.Contains(txt, "switch#") {
 		t.Errorf("after the clear %q", txt)
 	}
@@ -332,7 +332,7 @@ func TestSerialLoneLF(t *testing.T) {
 	s := a.current()
 	p.until(t, "the connection", func() bool { return s.status == statusConnected })
 	untilScreen(t, p, s, "嘻嘻哈哈")
-	tt.Frame()
+	frame(tt)
 	vt := s.term().Snapshot()
 	if !bytes.Contains(vt, []byte("hello\r\n收到数据 ===> nihao\r\n收到数据 ===> 嘻嘻哈哈")) {
 		t.Errorf("the lone LFs were not made CR LFs: %q", vt)

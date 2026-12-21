@@ -724,7 +724,7 @@ func (a *App) desktopView(s *Session) {
 		connecting := s.status == statusConnecting || s.status == statusConnected
 		msg := ui.Column().Key("desktop-wait").Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12))
 		if !connecting {
-			msg.Focusable().FocusRing(false).AutoFocus()
+			autoFocusOnce(msg.Focusable().FocusRing(false))
 		}
 		msg.Children(func() {
 			if connecting {

@@ -31,7 +31,7 @@ func TestImportSecureCRT(t *testing.T) {
 	_, tt := openImport(t, a, p)
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceSecureCRT())
 	p.until(t, "SecureCRT read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	if a.imp.src.Kind != importer.SecureCRT || a.importKind != importer.SecureCRT {
 		t.Fatalf("read %s", a.imp.src.Kind)
 	}
@@ -47,7 +47,7 @@ func TestImportSecureCRT(t *testing.T) {
 	saveShot(t, tt, "import-securecrt-en.png")
 	sourcesShot(t, tt, "import-securecrt-sources-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"跳板机没有导入", "代理没有导入", "密码不导入（SecureCRT 对密码做了加密），第一次连接时会询问密码。"} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
@@ -55,11 +55,11 @@ func TestImportSecureCRT(t *testing.T) {
 	}
 	saveShot(t, tt, "import-securecrt-zh.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "import-securecrt-dark-zh.png")
 	tt.SetDark(false)
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click(locales.ImportCount(7)); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
@@ -75,7 +75,7 @@ func TestImportSecureCRT(t *testing.T) {
 		t.Errorf("legacy %+v", h)
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	// legacy's key is SecureCRT's own: it is chosen after importing.
 	if want := locales.ImportResult(7, 2, 2) + " " + locales.ImportKeysNote(1); !manager.HasText(want) {
 		t.Errorf("no %q; texts %q", want, manager.Texts())
@@ -90,7 +90,7 @@ func TestImportSecureCRTNotFound(t *testing.T) {
 	_, tt := openImport(t, a, p)
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceSecureCRT())
 	p.until(t, "the chooser", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	picks := p.folderPicks()
 	if len(picks) == 0 || picks[len(picks)-1].title != locales.ChooseSecureCRTFolder() {
 		t.Fatalf("picks %+v", picks)

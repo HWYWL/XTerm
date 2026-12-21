@@ -18,7 +18,7 @@ func TestTitleBar(t *testing.T) {
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
-	tt.Frame()
+	frame(tt)
 
 	title, ok := tt.Find(locales.AppTitle())
 	if !ok {
@@ -40,7 +40,7 @@ func TestTitleBar(t *testing.T) {
 
 	// Full screen, and windows with a title bar of their own, draw none.
 	tt.SetTitleBar(ui.TitleBar{})
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.Find(locales.AppTitle()); ok {
 		t.Errorf("title in a window with its own title bar; texts %q", tt.Texts())
 	}

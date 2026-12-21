@@ -676,13 +676,6 @@ func (a *App) managerTable(later *[]func()) {
 	choose := a.treeFrame(m, t)
 	over := m.over
 	m.tree.List.Sort = &m.sort
-	m.tree.List.CellMenu = func(menu *ui.Menu, row, _ int) {
-		if row < 0 || row >= len(m.items) {
-			return
-		}
-		m.row = row
-		a.managerItemMenu(m, menu, m.items[row], later)
-	}
 	// A drop on a folder's row goes into the folder, on a host's into its
 	// folder, and past the rows to the top of what the tree shows.
 	dropZone := a.treeDropZone(m, later, &over)
@@ -698,6 +691,12 @@ func (a *App) managerTable(later *[]func()) {
 			attrs = append(attrs, style.Background(theme.Accent.Alpha(0.14)))
 		}
 		cell := ui.Row().Style(attrs...)
+		cell.ContextMenu(func(menu *ui.Menu) {
+			if i := m.rowOfItem(it); i >= 0 {
+				m.row = i
+			}
+			a.managerItemMenu(m, menu, it, later)
+		})
 		if !it.isHost() {
 			f := a.hosts.Folder(it.folder)
 			if f == nil {
@@ -1229,11 +1228,11 @@ func (a *App) managerPromptView(m *managerState) {
 				closePrompt()
 				p.ok(name)
 			}
-			textInput(&p.name).OnSubmit(func() {
+			autoFocusOnce(textInput(&p.name)).OnSubmit(func() {
 				defer touch()
 
 				submit()
-			}).Label(locales.FolderName()).AutoFocus()
+			}).Label(locales.FolderName())
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				ui.Button(locales.Cancel()).OnClick(func() {
 					defer touch()

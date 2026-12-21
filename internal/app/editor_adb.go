@@ -45,7 +45,7 @@ func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui
 			})
 			if mode == config.ADBTCP {
 				ui.Field(locales.FieldHost(), func() {
-					input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+					input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 				}).Error(errs[fieldAddr])
 				ui.Field(locales.FieldPort(), func() {
 					ui.Row().Children(func() {
@@ -54,7 +54,7 @@ func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui
 				}).Error(errs[fieldPort]).Description(locales.AdbHint())
 			} else {
 				ui.Field(locales.FieldADBDevice(), func() {
-					input(textInput(&ed.adbDevice).Placeholder(locales.FieldADBDevicePlaceholder()).AutoFocus())
+					input(autoFocusOnce(textInput(&ed.adbDevice).Placeholder(locales.FieldADBDevicePlaceholder())).Element)
 				}).Description(locales.FieldADBDeviceHint() + " · " + locales.AdbWiredHint())
 				ui.Field(locales.AdbTools(), func() {
 					a.adbToolsRow()

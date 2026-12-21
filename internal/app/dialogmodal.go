@@ -88,13 +88,20 @@ func (a *App) dialogModal(m *dialogMotion, open *bool, fn func()) {
 	winW, winH := a.plat.WindowSize(WindowMain)
 	t := theme
 	from, to, stroke := dialogGlass(t)
-	sig := ui.NewSignal(*open)
+	key := siteKey(2)
+	st := modalStates[key]
+	if st == nil {
+		st = &modalState{}
+		modalStates[key] = st
+	}
+	if !st.carryClosed(open) {
+		return
+	}
+	sig := ui.NewSignal(true)
 	ui.Watch(sig.Get, func(on bool, _ bool) {
-		if on == *open {
-			return
-		}
-		*open = on
 		if !on {
+			st.ptr, st.closed = nil, true
+			*open = false
 			touch()
 		}
 	})
@@ -111,7 +118,6 @@ func (a *App) dialogModal(m *dialogMotion, open *bool, fn func()) {
 			ui.LiveOpacity(p),
 			s.Origin(0.5, 0.5),
 			s.Translate(0, (1-p)*dialogRise),
-			s.Scale(0.98+0.02*p),
 		).Material(glass.Blur{Radius: dialogBlur})
 		fn()
 	})

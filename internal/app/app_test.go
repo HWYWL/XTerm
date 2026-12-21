@@ -180,7 +180,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{locales.SessionsTab(), "web-1", "db-1", "libacl.so.1", "Name", "Files", "Transfers"} {
 		if !tt.HasText(want) {
 			t.Errorf("English: missing %q", want)
@@ -188,8 +188,8 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	}
 	// The server's stats are on the monitor's page.
 	a.setLeftPage(leftSystem)
-	tt.Frame()
-	for _, want := range []string{"IP 45.56.78.90", "Up 410 days", "java"} {
+	frame(tt)
+	for _, want := range []string{"IP 45.56.78.90", "Up 410 days", "Processes"} {
 		if !tt.HasText(want) {
 			t.Errorf("English monitor: missing %q", want)
 		}
@@ -197,7 +197,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	saveShot(t, tt, "en.png")
 
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if a.settings.Language != "zh-Hans" || config.LoadSettings().Language != "zh-Hans" {
 		t.Errorf("language not kept: %+v", config.LoadSettings())
 	}
@@ -209,7 +209,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	saveShot(t, tt, "zh.png")
 
 	a.active = 2
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("重新连接") || !tt.HasText(describeError(io.ErrUnexpectedEOF)) {
 		t.Errorf("no reconnect banner; texts %q", tt.Texts())
 	}
@@ -314,7 +314,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	// Dropping it again asks before replacing.
 	tt.DropFiles(ui.Point{X: box.X + 40, Y: box.Y + 120}, report)
 	p.until(t, "the question", func() bool { return a.replace != nil })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ReplaceTitle()) {
 		t.Errorf("no question shown; texts %q", tt.Texts())
 	}
@@ -334,7 +334,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	}
 
 	a.bottomTab = 1
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TransferDone()) || !tt.HasText("report.txt") {
 		t.Errorf("transfers not listed; texts %q", tt.Texts())
 	}
@@ -390,4 +390,111 @@ func ptOf(p ...float32) ui.Point {
 		return ui.Point{}
 	}
 	return ui.Point{X: p[0], Y: p[1]}
+}
+
+// doubleClickAt clicks twice at p, the second a double click, as the
+// system counts it.
+func doubleClickAt(tt *ui.Tester, p ui.Point) {
+	tt.ClickAt(p)
+	tt.ClickCount(p, 1)
+	tt.ClickCount(p, 2)
+}
+
+// frame makes the app's view again, for state a test changed directly, and
+// draws the next frame. An open popup or menu keeps what it shows: its
+// origin in the view must stay.
+func frame(tt *ui.Tester) {
+	if tt.SystemMenu() != nil || menuOpen(tt) {
+		tt.Frame()
+		return
+	}
+	touch()
+	tt.Frame()
+	tt.Frame()
+}
+
+// modalOpen tells whether a dialog shows, whose focus and contents a view
+// made again would lose.
+func modalOpen(tt *ui.Tester) bool {
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleDialog && a.Bounds.W > 0 && a.Bounds.H > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func menuOpen(tt *ui.Tester) bool {
+	for _, a := range tt.AccessAll() {
+		if a.Bounds.W <= 0 || a.Bounds.H <= 0 {
+			continue
+		}
+		if a.Expanded && (a.HasPopup != ui.PopupNone || a.Role == ui.RolePopUpButton || a.Role == ui.RoleComboBox || a.Role == ui.RoleMenuButton) {
+			return true
+		}
+		switch a.Role {
+		case ui.RoleMenu, ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio, ui.RoleListBox, ui.RoleOption:
+			return true
+		}
+	}
+	return false
+}
+
+// menuLabels returns the labels of the menu showing, whether the system
+// draws it or the window does.
+func menuLabels(tt *ui.Tester) []string {
+	if m := tt.Menu(); m != nil {
+		return m
+	}
+	all := tt.AccessAll()
+	var box ui.Rect
+	found := false
+	for _, a := range all {
+		if a.Role == ui.RoleMenu && a.Bounds.W > 0 && a.Bounds.H > 0 {
+			box, found = a.Bounds, true
+			break
+		}
+	}
+	if !found {
+		return nil
+	}
+	in := func(r ui.Rect) bool {
+		return r.X >= box.X-1 && r.Y >= box.Y-1 && r.X+r.W <= box.X+box.W+1 && r.Y+r.H <= box.Y+box.H+1
+	}
+	var out []string
+	for _, a := range all {
+		if !in(a.Bounds) {
+			continue
+		}
+		switch a.Role {
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			out = append(out, a.Name)
+		case ui.RoleSeparator:
+			out = append(out, "-")
+		}
+	}
+	return out
+}
+
+// closeMenu closes the menu showing, the system's or the window's.
+func closeMenu(tt *ui.Tester) {
+	tt.CloseMenu()
+	if menuOpen(tt) {
+		tt.Key(0, ui.KeyEscape)
+		tt.CloseMenu()
+	}
+}
+
+// chooseMenuItem chooses an item of the menu showing, the system's or the
+// window's.
+func chooseMenuItem(tt *ui.Tester, path ...string) error {
+	if tt.SystemMenu() != nil || !menuOpen(tt) {
+		return tt.ChooseMenuItem(path...)
+	}
+	if len(path) > 1 {
+		if err := tt.Hover(path[0]); err != nil {
+			return err
+		}
+	}
+	return tt.Click(path[len(path)-1])
 }

@@ -87,10 +87,20 @@ func dirNames(dir string, entries []remotefs.Entry) []string {
 	names := []string{}
 	for _, e := range entries {
 		if e.IsDir() {
-			names = append(names, path.Join(dir, e.Name))
+			names = append(names, treePath(path.Join(dir, e.Name)))
 		}
 	}
 	return names
+}
+
+// treePath names a folder in the panel's tree: a drive letter on a
+// Windows server is upper case, as its real path gives it, though the
+// root lists the drives in either case.
+func treePath(p string) string {
+	if len(p) >= 3 && p[0] == '/' && p[2] == ':' && ('a' <= p[1] && p[1] <= 'z') {
+		p = "/" + strings.ToUpper(p[1:2]) + p[2:]
+	}
+	return p
 }
 
 // compareEntries orders two entries of the same kind, two files or two
@@ -226,7 +236,8 @@ func (a *App) filePanel() {
 		}
 		// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.treeWidth in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := splitPanes(&a.treeWidth, false, false, func() { a.dirTree(s) }, func() { a.fileTable(s) }).Reset(defaultTreeWidth).Style(style.Grow(1))
+		split := splitPanes(&a.treeWidth, false, false, func() { a.dirTree(s) }, func() { a.fileTable(s) }).Reset(defaultTreeWidth)
+		split.Style(style.Grow(1))
 		a.splitMoved(split, &a.treeWidth, treeLimits)
 	})
 }
@@ -267,6 +278,82 @@ func (a *App) fileTable(s *Session) {
 	f := &s.files
 	zone := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	a.dropZone(zone, s, f.cwd)
+	fileMenu := func(m *ui.Menu) {
+		names := f.chosenNames()
+		if e, ok := f.entry(names); ok && editable(e) {
+			m.Item(locales.Edit()).OnClick(func() {
+				defer touch()
+
+				a.openRemoteFile(s, path.Join(f.cwd, e.Name))
+			})
+			m.Separator()
+		}
+		a.downloadMenuItems(m, s, names)
+		if targets := a.copyTargets(s); len(names) > 0 && len(targets) > 0 {
+			m.Submenu(locales.CopyToSession(), func(m *ui.Menu) {
+				for _, t := range targets {
+					dst := t
+					m.Item(dst.label() + "  " + dst.files.cwd).OnClick(func() {
+						defer touch()
+
+						a.copyToSession(s, names, dst)
+					})
+				}
+			})
+		}
+		m.Separator()
+		a.uploadMenuItems(m, s, f.cwd)
+		m.Separator()
+		m.Item(locales.NewFolder()).OnClick(func() {
+			defer touch()
+
+			a.askNew(s, f.cwd, opMkdir)
+		})
+		m.Item(locales.NewFile()).OnClick(func() {
+			defer touch()
+
+			a.askNew(s, f.cwd, opCreate)
+		})
+		m.Separator()
+		e, one := f.entry(names)
+		m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).OnClick(func() {
+			defer touch()
+
+			if one {
+				a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
+			}
+		})
+		m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).OnClick(func() {
+			defer touch()
+
+			if len(names) > 0 {
+				a.askDeleteChosen(s)
+			}
+		})
+		m.Separator()
+		m.Item(locales.Refresh()).OnClick(func() {
+			defer touch()
+
+			a.openDir(s, f.cwd)
+		})
+		if len(names) == 1 {
+			m.Item(locales.CopyPath()).OnClick(func() {
+				defer touch()
+
+				ui.Current().WriteClipboard(path.Join(f.cwd, names[0]))
+			})
+		}
+	}
+	f.table.CellMenu = func(m *ui.Menu, row, col int) {
+		if row >= 0 && row < len(f.entries) {
+			if name := f.entries[row].Name; !f.chosen.Has(name) {
+				f.chosen.Clear()
+				f.chosen.Add(name)
+			}
+			f.row = row
+		}
+		fileMenu(m)
+	}
 	a.browserTable(&f.browserState, fileColumns(), zone, func(e remotefs.Entry) {
 		// A double click or Enter opens a folder, or a file in the editor.
 		if e.IsDir() {
@@ -298,71 +385,6 @@ func (a *App) fileTable(s *Session) {
 				a.askDeleteChosen(s)
 			}
 		})
-		t.ContextMenu(func(m *ui.Menu) {
-			names := f.chosenNames()
-			if e, ok := f.entry(names); ok && editable(e) {
-				m.Item(locales.Edit()).OnClick(func() {
-					defer touch()
-
-					a.openRemoteFile(s, path.Join(f.cwd, e.Name))
-				})
-				m.Separator()
-			}
-			a.downloadMenuItems(m, s, names)
-			if targets := a.copyTargets(s); len(names) > 0 && len(targets) > 0 {
-				m.Submenu(locales.CopyToSession(), func(m *ui.Menu) {
-					for _, t := range targets {
-						dst := t
-						m.Item(dst.label() + "  " + dst.files.cwd).OnClick(func() {
-							defer touch()
-
-							a.copyToSession(s, names, dst)
-						})
-					}
-				})
-			}
-			m.Separator()
-			a.uploadMenuItems(m, s, f.cwd)
-			m.Separator()
-			m.Item(locales.NewFolder()).OnClick(func() {
-				defer touch()
-
-				a.askNew(s, f.cwd, opMkdir)
-			})
-			m.Item(locales.NewFile()).OnClick(func() {
-				defer touch()
-
-				a.askNew(s, f.cwd, opCreate)
-			})
-			m.Separator()
-			e, one := f.entry(names)
-			m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Disabled(!one).OnClick(func() {
-				defer touch()
-
-				if one {
-					a.askRename(s, path.Join(f.cwd, e.Name), e.IsDir())
-				}
-			})
-			m.Item(locales.Delete()).Shortcut(0, ui.KeyDelete).Disabled(len(names) == 0).OnClick(func() {
-				defer touch()
-
-				if len(names) > 0 {
-					a.askDeleteChosen(s)
-				}
-			})
-			m.Separator()
-			m.Item(locales.Refresh()).OnClick(func() {
-				defer touch()
-
-				a.openDir(s, f.cwd)
-			})
-			if len(names) == 1 {
-				m.Item(locales.CopyPath()).OnClick(func() {
-					defer touch()
-
-					ui.Current().WriteClipboard(path.Join(f.cwd, names[0]))
-				})
-			}
-		})
+		t.ContextMenu(func(m *ui.Menu) { fileMenu(m) })
 	})
 }

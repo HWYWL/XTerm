@@ -177,7 +177,7 @@ func (a *App) renameField(active bool) {
 	})
 	if r.fresh {
 		r.fresh = false
-		in.AutoFocus()
-		in.SetTextSelection(0, len([]rune(r.text)))
+		setTextSelection(in, 0, len([]rune(r.text)))
 	}
+	in.AutoFocus()
 }

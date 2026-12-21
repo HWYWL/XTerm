@@ -767,12 +767,16 @@ func (a *App) paneTerminal(s *Session, p *pane) {
 		return
 	}
 	view := terminal.View(p.term).Style(style.Width(style.Fill), style.Height(style.Fill))
+	// The terminal receives keys before the window's shortcuts; its view
+	// takes them first, so the app's shortcuts still run while it has the
+	// keyboard.
+	view.OnKey(func(ev ui.KeyEvent) bool { return a.terminalShortcut(ev.Mods, ev.Key) })
 	if fx := terminalEffect(a.settings.TermCRT, a.settings.TermGlow, effectIntensity(a.settings.TermEffectIntensity)); fx != nil {
 		view = view.Effect(fx)
 	}
 	focused := p == s.panes.focus && s.status == statusConnected
 	if focused {
-		view.AutoFocus()
+		autoFocusOnce(view)
 		if s.panes.refocus {
 			s.panes.refocus = false
 		}

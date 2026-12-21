@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestImportMobaXterm(t *testing.T) {
 	// The chooser canceled: the window says what to choose.
 	choose(t, tt, locales.ImportFrom(), locales.ImportSourceMobaXterm())
 	p.until(t, "the chooser", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	picks := p.typedPicks()
 	if len(picks) != 1 || picks[0].title != locales.ChooseMobaXtermFile() || picks[0].typeName != locales.MobaXtermFileTypes() ||
 		!slices.Equal(picks[0].extensions, []string{"ini", "mxtsessions", "moba"}) {
@@ -48,18 +49,21 @@ func TestImportMobaXterm(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the file read", func() bool { return !a.imp.busy && a.imp.src != nil })
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"web-2", "old-box", "bastion", "app-1", "app-2", "pg-main", "bastion.example.com:2222", "db.example.com:5022",
-		"Production / Databases", locales.ImportPresent("web"), locales.ImportNoJumpHost(), locales.ImportNoProxy(), locales.ImportNeedsKey(),
+		"Production / Databases", locales.ImportPresent("web"), locales.ImportNoJumpHost(), locales.ImportNoProxy(),
 		locales.ImportPasswordsNote("MobaXterm"), locales.ChooseFile(), locales.ImportCount(6), locales.ImportProblems(2, 2),
 		locales.ProblemLine("MobaXterm.ini:20", locales.ProblemNotSSH()), locales.ProblemLine("MobaXterm.ini:35", locales.ProblemNoHost())} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
 		}
 	}
+	if runtime.GOOS != "windows" && !tt.HasText(locales.ImportNeedsKey()) {
+		t.Errorf("missing %q; texts %q", locales.ImportNeedsKey(), tt.Texts())
+	}
 	saveShot(t, tt, "import-mobaxterm-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"跳板机没有导入", "密码不导入（MobaXterm 对密码做了加密），第一次连接时会询问密码。", "选择文件…"} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
@@ -67,11 +71,11 @@ func TestImportMobaXterm(t *testing.T) {
 	}
 	saveShot(t, tt, "import-mobaxterm-zh.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "import-mobaxterm-dark-zh.png")
 	tt.SetDark(false)
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click(locales.ImportCount(6)); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())

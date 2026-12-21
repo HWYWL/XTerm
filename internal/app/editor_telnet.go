@@ -20,7 +20,7 @@ func (a *App) telnetPage(ed *connEditor, errs map[editorField]string, input func
 				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Element)
 			})
 			ui.Field(locales.FieldHost(), func() {
-				input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 			}).Error(errs[fieldAddr])
 			ui.Field(locales.FieldPort(), func() {
 				input(textInput(&ed.port).Style(s.Width(90)))

@@ -61,7 +61,7 @@ func readmeApp(t *testing.T, lang string) (*App, *fakePlatform, *ui.Tester, *Ses
 	tt.SetScale(2)
 	tt.SetLocale(lang)
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	waitIconTheme(t, a, p, tt)
 	return a, p, tt, s
 }
@@ -87,7 +87,7 @@ func TestReadmeScreenshots(t *testing.T) {
 			t.Run("main-dark", func(t *testing.T) {
 				_, _, tt, _ := readmeApp(t, lang)
 				tt.SetDark(true)
-				tt.Frame()
+				frame(tt)
 				if !theme.Dark || !tt.HasText("docker-compose.yml") {
 					t.Fatalf("dark %v; texts %q", theme.Dark, tt.Texts())
 				}
@@ -97,7 +97,7 @@ func TestReadmeScreenshots(t *testing.T) {
 			t.Run("sysinfo", func(t *testing.T) {
 				a, p, tt, _ := readmeApp(t, lang)
 				a.setLeftPage(leftSystem) // its button is on the monitor
-				tt.Frame()
+				frame(tt)
 				f := newFakeSysInfo(a)
 				clickButton(t, tt, locales.SystemInfo())
 				f.next(t).reply <- sysInfoReply{info: debianSample(t)}
@@ -112,7 +112,7 @@ func TestReadmeScreenshots(t *testing.T) {
 				a, p, tt, s := readmeApp(t, lang)
 				p.downloads = "/home/me/Downloads"
 				demoTransfers(a, s)
-				tt.Frame()
+				frame(tt)
 				if err := tt.Click(locales.DownloadsButton()); err != nil {
 					t.Fatal(err)
 				}
@@ -129,7 +129,7 @@ func TestReadmeScreenshots(t *testing.T) {
 				// The command editor beside the buttons, two lines
 				// selected (cmdeditor_test.go).
 				a.quickUI.box.shown = true
-				tt.Frame()
+				frame(tt)
 				setCmdText(a, tt, cmdDemo[lang])
 				selectLines(a, tt, 2, 3)
 				if !tt.HasText(locales.QuickNewCommand()) || !tt.HasText("df -h") || !tt.HasText(locales.CmdEditorSendSelection()) {
@@ -170,7 +170,7 @@ func TestReadmeScreenshots(t *testing.T) {
 					a.connTree.tree.Open.Add(managerItem{folder: f})
 				}
 				a.setLeftPage(leftConnections)
-				tt.Frame()
+				frame(tt)
 				if !tt.HasText("Databases") || !tt.HasText("db-2") {
 					t.Errorf("no tree; texts %q", tt.Texts())
 				}
@@ -194,8 +194,8 @@ func TestReadmeScreenshots(t *testing.T) {
 				tt.SetLocale(lang)
 				p.tt = tt
 				t.Cleanup(a.CloseAll)
-				tt.Frame()
-				tt.Frame()
+				frame(tt)
+				frame(tt)
 				if !tt.HasText(locales.QuickConnect()) || !tt.HasText("staging.example.com") {
 					t.Errorf("no quick connect; texts %q", tt.Texts())
 				}

@@ -149,7 +149,7 @@ func barPlaceholder(tt *ui.Tester) string {
 func press(tt *ui.Tester, a *App, id shortcutID) {
 	k := a.shortcut(id)
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 }
 
 // untilPanes waits for s to have n panes.
@@ -178,7 +178,7 @@ func typeInBar(t *testing.T, tt *ui.Tester, line string) {
 	focusBar(t, tt)
 	tt.Type(line)
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 }
 
 // untilInput waits for the server's shells to have read want, each.
@@ -217,10 +217,10 @@ func TestSplitPanes(t *testing.T) {
 	}
 	// The row's menu splits too: the focused pane, down.
 	tt.RightClickAt(ptOf(rowCenter(t, tt, "web-1")))
-	if menu := tt.Menu(); !slices.Contains(menu, locales.SplitDown()) || !slices.Contains(menu, locales.ClosePane()) {
+	if menu := menuLabels(tt); !slices.Contains(menu, locales.SplitDown()) || !slices.Contains(menu, locales.ClosePane()) {
 		t.Fatalf("row menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem(locales.SplitDown()); err != nil {
+	if err := chooseMenuItem(tt, locales.SplitDown()); err != nil {
 		t.Fatal(err)
 	}
 	untilPanes(t, p, s, 3)
@@ -246,7 +246,7 @@ func TestSplitPanes(t *testing.T) {
 		t.Fatalf("left: focus on %s", names[s.pane()])
 	}
 	tt.ClickAt(ptOf(paneAt(t, a, tt, s, third)))
-	tt.Frame()
+	frame(tt)
 	if s.pane() != third {
 		t.Fatalf("click: focus on %s", names[s.pane()])
 	}
@@ -268,7 +268,7 @@ func TestSplitPanes(t *testing.T) {
 	clickSend(t, tt, locales.QuickSend())
 	untilInput(t, p, srv, "df -h\r", "whoami\r", "uptime\r")
 	a.bottomTab = tabFiles
-	tt.Frame()
+	frame(tt)
 
 	// Zoom: the focused pane alone, and back.
 	tt.ClickAt(ptOf(paneAt(t, a, tt, s, second)))
@@ -291,14 +291,13 @@ func TestSplitPanes(t *testing.T) {
 	tt.MoveTo(ui.Point{X: divX - 200, Y: ay})
 	tt.MoveTo(ui.Point{X: a.sideWidth + 5, Y: ay})
 	tt.Release(ui.Point{X: a.sideWidth + 5, Y: ay})
-	tt.Frame()
+	frame(tt)
 	if w := (1280 - a.sideWidth - 1) * root.pct / 100; root.pct >= 50 || w < paneLimitsRight.first-2 {
 		t.Fatalf("dragged to %.1f%% (%.0f DIPs), from the middle, at least %.0f", root.pct, w, paneLimitsRight.first)
 	}
 	divX = a.sideWidth + 1 + (1280-a.sideWidth-1)*root.pct/100
-	tt.ClickAt(ui.Point{X: divX, Y: ay})
-	tt.ClickAt(ui.Point{X: divX, Y: ay})
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: divX, Y: ay})
+	frame(tt)
 	if root.pct != 50 {
 		t.Errorf("double click: %.1f%%", root.pct)
 	}
@@ -308,10 +307,10 @@ func TestSplitPanes(t *testing.T) {
 	// program that asked for them, and focuses the pane on its way.
 	tt.ClickAt(ptOf(paneAt(t, a, tt, s, third)))
 	first.term.Feed([]byte("\x1b[?1000h"))
-	tt.Frame()
+	frame(tt)
 	before := srv.ShellInput(0)
 	tt.ClickAt(ptOf(paneAt(t, a, tt, s, first)))
-	tt.Frame()
+	frame(tt)
 	deadline := time.Now().Add(5 * time.Second)
 	p.until(t, "the mouse report", func() bool {
 		return strings.HasPrefix(strings.TrimPrefix(srv.ShellInput(0), before), "\x1b[M") || time.Now().After(deadline)
@@ -530,10 +529,10 @@ func TestPanesReconnectKeepsHistory(t *testing.T) {
 	press(tt, a, scSplitRight)
 	untilPanes(t, p, s, 2)
 	ps := s.panes.panes()
-	tt.Frame()
+	frame(tt)
 	ps[0].term.Feed([]byte("kept-by-the-first-pane\r\n"))
 	ps[1].term.Feed([]byte("kept-by-the-second-pane\r\n"))
-	tt.Frame()
+	frame(tt)
 
 	srv.DropConnections()
 	p.until(t, "the session lost", func() bool { return s.status != statusConnected })
@@ -569,16 +568,16 @@ func TestPanesSendToAll(t *testing.T) {
 	a.hosts.Add(h2)
 	s2 := connectQuiet(t, a, p, h2)
 	a.active = slices.Index(a.sessions, s)
-	tt.Frame()
+	frame(tt)
 	demoQuick(a, false)
 	quickTab(t, tt)
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(locales.SendToAll()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, locales.SendToAll()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.mode != targetAll {
 		t.Fatalf("target %d", a.sendTo.mode)
 	}
@@ -599,7 +598,7 @@ func TestPanesSendToAll(t *testing.T) {
 	if err := tt.Click("Disk"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.ask == nil {
 		t.Fatal("the quick command did not ask")
 	}
@@ -691,15 +690,15 @@ func TestPanesScreenshots(t *testing.T) {
 		ps[1].term.Feed([]byte("root@web-1:~# tail -f /var/log/nginx/access.log\r\n10.0.0.7 - - [10/Nov 09:41:02] \"GET /health\" 200\r\n10.0.0.9 - - [10/Nov 09:41:05] \"POST /login\" 302\r\n"))
 		ps[2].term.Feed([]byte("  PID USER      CPU% MEM%  Command\r\n 7267 tomcat    33.4 46.2  java -jar app.jar\r\n  812 mysql      1.7  2.9  mysqld\r\n"))
 		tt.ClickAt(ptOf(paneAt(t, a, tt, s, ps[0])))
-		tt.Frame()
+		frame(tt)
 		saveShot(t, tt, "panes-"+lang+".png")
 		tt.RightClickAt(ptOf(rowCenter(t, tt, "web-1")))
-		tt.Frame()
-		if menu := tt.Menu(); !slices.Contains(menu, locales.SplitRight()) {
+		frame(tt)
+		if menu := menuLabels(tt); !slices.Contains(menu, locales.SplitRight()) {
 			t.Fatalf("%s: row menu %q", lang, menu)
 		}
 		saveShot(t, tt, "panes-menu-"+lang+".png")
-		tt.CloseMenu()
+		closeMenu(tt)
 		press(tt, a, scZoomPane)
 		saveShot(t, tt, "panes-zoomed-"+lang+".png")
 		if lang == "zh-Hans" && barPlaceholder(tt) != "发到获得焦点的分屏" {

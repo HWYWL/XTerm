@@ -42,8 +42,12 @@ func (a *App) fileEditorView() {
 				a.editorBanners(t)
 				t.code.SoftWrap = fe.wrap
 				t.code.Theme = codeTheme()
+				offline := a.sftpFor(t) == nil
+				if fe.focusedTab != t.id || (t.state == tabReady && offline != fe.wasOffline) {
+					fe.focusedTab, fe.wasOffline, fe.refocus = t.id, offline, true
+				}
 				// Keyed, so that a banner coming or going keeps it.
-				code := editor.View(t.code).Key("code").Style(style.Grow(1), style.Width(style.Fill)).AutoFocus()
+				code := autoFocusOnce(editor.View(t.code).Key("code").Style(style.Grow(1), style.Width(style.Fill)))
 				if fe.refocus {
 					fe.refocus = false
 					code.Focus()

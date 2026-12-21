@@ -326,6 +326,13 @@ func (a *App) connTreeView(m *managerState, later *[]func()) {
 	tree := outlineView(&m.tree, t.roots(), t.children, func(it managerItem) {
 		a.connTreeRow(m, it, prefix, drop, later)
 	}).Style(style.Grow(1), style.MinHeight(0))
+	tree.OnKey(func(ev ui.KeyEvent) bool {
+		switch ev.Key {
+		case ui.KeyUp, ui.KeyDown, ui.KeyLeft, ui.KeyRight, ui.KeyEnter:
+			touch()
+		}
+		return false
+	})
 	drop(tree, managerItem{}, "")
 	m.over = over
 	tree.Children(func() {
@@ -368,12 +375,10 @@ func (a *App) connTreeRow(m *managerState, it managerItem, r OutlineRow, drop fu
 	drop(row, it, into)
 	// A list choosing one row does not choose it on a right-click: the
 	// menu acts on the row it was opened on, chosen for it.
-	row.ContextMenu(func(menu *ui.Menu) {
-		*later = append(*later, func() {
-			if i := m.rowOfItem(it); i >= 0 {
-				m.row = i
-			}
-		})
+	r.Element().ContextMenu(func(menu *ui.Menu) {
+		if i := m.rowOfItem(it); i >= 0 {
+			m.row = i
+		}
 		a.managerItemMenu(m, menu, it, later)
 	})
 	if h != nil {
@@ -389,6 +394,11 @@ func (a *App) connTreeRow(m *managerState, it managerItem, r OutlineRow, drop fu
 			if r.Expanded() {
 				icon = "chevron-down"
 			}
+			arrow.OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind == ui.PointerPress {
+					touch()
+				}
+			})
 			arrow.Children(func() {
 				ui.Icon(icons.Get(icon)).Style(style.FontSize(13), style.TextColor(muted))
 			})

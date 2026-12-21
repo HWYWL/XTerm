@@ -84,7 +84,7 @@ func TestOptionsPages(t *testing.T) {
 	}
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"常规", "终端", "鼠标", "快捷键", "配色", "背景图片", "字体"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())

@@ -161,7 +161,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 		if a.windowOpen(WindowManager) {
 			t.Errorf("%s opened the connection manager", k.name)
 			a.closeWindow(WindowManager)
-			tt.Frame()
+			frame(tt)
 		}
 	}
 	for _, k := range shellKeys {
@@ -208,7 +208,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	}
 	action(scManager, func() bool { return a.windowOpen(WindowManager) })
 	a.closeWindow(WindowManager)
-	tt.Frame()
+	frame(tt)
 	focus()
 	press(keyCase{"Ctrl+C after the manager", ui.Ctrl, ui.KeyC, "\x03"})
 	// The Super key stays with the OS unless it is an app shortcut.
@@ -223,7 +223,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	if got := conn.sent(t, term); got != "" || s.pane().find.open {
 		t.Errorf("Escape in the find bar: sent %q, open %v", got, s.pane().find.open)
 	}
-	tt.Frame()
+	frame(tt)
 	press(keyCase{"Ctrl+C after the find bar", ui.Ctrl, ui.KeyC, "\x03"})
 
 	// In full screen the shell keeps its keys, Escape too.

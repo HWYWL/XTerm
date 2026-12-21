@@ -189,7 +189,7 @@ func (a *App) startEmpty(tab *Session) {
 		ui.Text(locales.NoHostsTitle()).Style(style.FontSize(16))
 		widgets.Muted(locales.NoHostsBody()).Style(style.TextAlign(style.Center), style.MaxWidth(480))
 		ui.Column().Style(style.Gap(8), style.Width(200)).Children(func() {
-			ui.PrimaryButton(locales.NewConnection()).AutoFocus().OnClick(func() {
+			autoFocusOnce(ui.PrimaryButton(locales.NewConnection())).OnClick(func() {
 				defer touch()
 
 				a.startNewConnection()
@@ -236,7 +236,7 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 	}
 	ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 		ui.Text(locales.QuickConnect()).Style(style.FontSize(16), style.FontWeight(style.Bold), style.Grow(1))
-		search := searchField(&st.query).Placeholder(locales.SearchHosts()).OnSubmit(func() {
+		search := autoFocusOnce(searchField(&st.query)).Placeholder(locales.SearchHosts()).OnSubmit(func() {
 			defer touch()
 
 			rows := quickRows(quickHosts(a.hosts, st.query))
@@ -247,7 +247,7 @@ func (a *App) quickConnect(tab *Session, st *startState) {
 			if h := rows[hostAt[max(slices.Index(hostAt, st.row), 0)]].host; h != nil {
 				a.openSessionIn(tab, h)
 			}
-		}).Label(locales.SearchHosts()).Style(style.Width(300)).AutoFocus()
+		}).Label(locales.SearchHosts()).Style(style.Width(300))
 		search.OnChange(func() {
 			defer touch()
 

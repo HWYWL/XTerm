@@ -99,7 +99,8 @@ func (a *App) adbFilesTab() {
 		// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.treeWidth in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
 		split := splitPanes(&a.treeWidth, false, false, func() { a.adbDirTree(s) },
-			func() { a.adbFileTable(s) }).Reset(defaultTreeWidth).Style(style.Grow(1))
+			func() { a.adbFileTable(s) }).Reset(defaultTreeWidth)
+		split.Style(style.Grow(1))
 		a.splitMoved(split, &a.treeWidth, treeLimits)
 	})
 }

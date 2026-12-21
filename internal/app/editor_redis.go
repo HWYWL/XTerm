@@ -38,7 +38,7 @@ func (a *App) redisPage(ed *connEditor, errs map[editorField]string, input func(
 				}).Error(errs[fieldSeeds]).Description(locales.RedisSeedsHint())
 			} else {
 				ui.Field(locales.FieldHost(), func() {
-					input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+					input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 				}).Error(errs[fieldAddr])
 				ui.Field(locales.FieldPort(), func() {
 					input(textInput(&ed.port).Style(style.Width(90)))

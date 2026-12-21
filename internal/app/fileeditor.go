@@ -121,6 +121,10 @@ type fileEditor struct {
 	// refocus gives the text the keyboard again, after a button that
 	// changed it took it.
 	refocus bool
+	// focusedTab is the tab whose text last took the keyboard, and
+	// wasOffline whether its session was disconnected in the last view.
+	focusedTab int64
+	wasOffline bool
 }
 
 func (fe *fileEditor) current() *editTab {
@@ -278,6 +282,7 @@ func (a *App) fillEditTab(t *editTab, data []byte, fi fs.FileInfo) {
 	t.notUTF8 = !utf8.Valid(data)
 	buf := editor.NewBuffer(d.text)
 	buf.SetLineEnding(d.ending)
+	buf.MarkSaved()
 	buf.SetLanguage(languageOf(t.path, d.text))
 	t.bom, t.savedEnding = d.bom, d.ending
 	t.code = &editor.State{Buffer: buf, Font: codeFont, Label: t.name()}
@@ -300,6 +305,7 @@ func (a *App) setEncoding(t *editTab, enc textEncoding) {
 		d := decodeText(t.raw, enc)
 		buf.Reset(d.text)
 		buf.SetLineEnding(d.ending)
+		buf.MarkSaved()
 		t.bom, t.savedEnding = d.bom, d.ending
 		t.decodedAt = buf.Version()
 		t.savedEnc = enc

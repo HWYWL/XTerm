@@ -78,7 +78,7 @@ func TestAIComposerStaysInPanel(t *testing.T) {
 	s.ai.input = "hi"
 	a.aiSend(s)
 	p.until(t, "the answer", func() bool { return !s.ai.busy && len(s.ai.turns) == 1 })
-	tt.Frame()
+	frame(tt)
 	in, ok := tt.Find(locales.AiAskPlaceholder())
 	if !ok {
 		t.Fatalf("the composer is not shown; texts %q", tt.Texts())
@@ -118,7 +118,7 @@ func TestAIChatRendersMarkdown(t *testing.T) {
 	s.ai.input = "看看磁盘"
 	a.aiSend(s)
 	p.until(t, "the answer", func() bool { return !s.ai.busy && len(s.ai.turns) == 1 })
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"诊断", "磁盘", "du -sh", "根分区", "日志目录", "df -h", "只读时也要小心", "挂载点", "62%"} {
 		if !tt.HasText(want) {
 			t.Fatalf("%q is not shown; texts %q", want, tt.Texts())

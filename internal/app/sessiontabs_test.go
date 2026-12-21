@@ -44,7 +44,7 @@ func tabsApp(t *testing.T, selected int, names ...string) (*App, *ui.Tester) {
 	a.active = selected
 	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, tt
 }
 
@@ -64,7 +64,7 @@ func TestSessionTabsChooseSession(t *testing.T) {
 
 	bravo, _ := tabBox(t, tt, "bravo")
 	tt.ClickAt(ui.Point{X: bravo.X + bravo.W/2, Y: bravo.Y + bravo.H/2})
-	tt.Frame()
+	frame(tt)
 	if a.active != 1 {
 		t.Fatalf("a click on bravo's tab selected session %d", a.active)
 	}
@@ -82,7 +82,7 @@ func TestSessionTabsCloseSession(t *testing.T) {
 	bravo, _ := tabBox(t, tt, "bravo")
 	// The × at the end of the selected tab.
 	tt.ClickAt(ui.Point{X: bravo.X + bravo.W - 8 - 9, Y: bravo.Y + bravo.H/2})
-	tt.Frame()
+	frame(tt)
 	if len(a.sessions) != 1 || a.sessions[0].label() != "alpha" {
 		t.Fatalf("closed %q, sessions left %d", "bravo", len(a.sessions))
 	}
@@ -110,7 +110,7 @@ func TestSessionTabsPlusBesideLastTab(t *testing.T) {
 	a.NewTab()                        // the last tab has no connection: the + takes alpha's
 	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	last, _ := tabBox(t, tt, locales.NewTab())
 	plus := buttonBox(t, tt, locales.NewTabBeside())
@@ -118,7 +118,7 @@ func TestSessionTabsPlusBesideLastTab(t *testing.T) {
 		t.Errorf("the + at %v, not after the last tab, to %v", plus.X, last.X+last.W)
 	}
 	tt.ClickAt(ui.Point{X: plus.X + plus.W/2, Y: plus.Y + plus.H/2})
-	tt.Frame()
+	frame(tt)
 	if len(a.sessions) != 3 {
 		t.Fatalf("%d sessions after the +", len(a.sessions))
 	}
@@ -145,23 +145,23 @@ func TestSessionTabMenu(t *testing.T) {
 		"-",
 		locales.CloseOtherTabs(), locales.CloseAllTabs(),
 	}
-	if got := tt.Menu(); !slices.Equal(got, want) {
+	if got := menuLabels(tt); !slices.Equal(got, want) {
 		t.Fatalf("the tab's menu %q, want %q", got, want)
 	}
-	if err := tt.ChooseMenuItem(locales.CloseOtherTabs()); err != nil {
+	if err := chooseMenuItem(tt, locales.CloseOtherTabs()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.sessions) != 1 || a.sessions[0] != a.sessions[a.active] || a.sessions[0].label() != "alpha" {
 		t.Fatalf("closed the others, sessions left %d, selected %d", len(a.sessions), a.active)
 	}
 
 	alpha, _ = tabBox(t, tt, "alpha")
 	tt.RightClickAt(ui.Point{X: alpha.X + alpha.W/2, Y: alpha.Y + alpha.H/2})
-	if err := tt.ChooseMenuItem(locales.CloseAllTabs()); err != nil {
+	if err := chooseMenuItem(tt, locales.CloseAllTabs()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.sessions) != 0 {
 		t.Fatalf("%d sessions after Close all", len(a.sessions))
 	}
@@ -177,14 +177,14 @@ func TestSessionTabMenuConnect(t *testing.T) {
 	a.sessions[1].status, a.sessions[1].err = statusFailed, fmt.Errorf("refused")
 	a.sessions[1].Host.Addr, a.sessions[1].Host.Port = "127.0.0.1", 1
 	a.passwords[a.sessions[1].Host.ID] = "pw" // no prompt
-	tt.Frame()
+	frame(tt)
 
 	bravo, _ := tabBox(t, tt, "bravo")
 	tt.RightClickAt(ui.Point{X: bravo.X + bravo.W/2, Y: bravo.Y + bravo.H/2})
-	if err := tt.ChooseMenuItem(locales.Connect()); err != nil {
+	if err := chooseMenuItem(tt, locales.Connect()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sessions[1].status != statusConnecting {
 		t.Errorf("bravo is %v after Connect, not connecting", a.sessions[1].status)
 	}
@@ -202,7 +202,7 @@ func TestSessionTabsScrollSideways(t *testing.T) {
 	}
 	first, _ := tabBox(t, tt, names[0])
 	tt.Wheel(ui.Point{X: first.X + first.W/2, Y: sessionTabBarHeight / 2}, 0, 120, false, 0)
-	tt.Frame()
+	frame(tt)
 	if a.tabsScroll.X() <= 0 {
 		t.Error("the wheel did not scroll the tabs sideways")
 	}
@@ -218,13 +218,13 @@ func TestSessionTabsAppearanceToggle(t *testing.T) {
 	demoSession(a, "alpha", "alpha.example")
 	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	tt.SetDark(false)
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.AppearanceDark()); err != nil {
 		t.Fatalf("no dark toggle: %v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "tabs-theme-toggle-en.png")
 	if a.settings.Appearance != config.AppearanceDark {
 		t.Errorf("appearance %q after the click", a.settings.Appearance)
@@ -234,11 +234,11 @@ func TestSessionTabsAppearanceToggle(t *testing.T) {
 	}
 
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.AppearanceLight()); err != nil {
 		t.Fatalf("no light toggle: %v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if a.settings.Appearance != config.AppearanceLight {
 		t.Errorf("appearance %q after the second click", a.settings.Appearance)
 	}

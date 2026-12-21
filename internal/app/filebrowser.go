@@ -202,13 +202,15 @@ func (a *App) listFolder(f *browserState, read browserDir, ctx context.Context, 
 			}
 			f.reveal = ""
 			// Open the tree down to the directory.
-			for p := dir; ; p = path.Dir(p) {
+			for p := treePath(dir); ; {
 				f.tree.Open.Add(p)
-				if p == "/" {
+				parent := path.Dir(p)
+				if parent == p || p == "/" || p == "." {
 					break
 				}
+				p = parent
 			}
-			for p := path.Dir(dir); p != "/" && f.subdirs[p] == nil; p = path.Dir(p) {
+			for p := path.Dir(dir); p != "/" && p != "." && f.subdirs[p] == nil; p = path.Dir(p) {
 				loadSub(p)
 			}
 			if dir != "/" && f.subdirs["/"] == nil {

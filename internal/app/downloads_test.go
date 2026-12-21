@@ -158,22 +158,22 @@ func TestDownloadPopover(t *testing.T) {
 	if data, _ := os.ReadFile(filepath.Join(folder, "missing.txt")); string(data) != "found" {
 		t.Errorf("retried download %q", data)
 	}
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "downloads-done-en.png")
 
 	// The Transfers tab shows the same jobs.
 	a.transfers.popover.open = false
 	a.bottomTab = 1
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("missing.txt") || !tt.HasText("report.txt") {
 		t.Errorf("the tab differs; texts %q", tt.Texts())
 	}
 	a.bottomTab = 0
 	a.transfers.popover.open = true
-	tt.Frame()
+	frame(tt)
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"更改…", showFolderLabel(runtime.GOOS), "打开", "清除已完成", "已完成"} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q in Chinese; texts %q", want, tt.Texts())
@@ -227,7 +227,7 @@ func TestDownloadPopoverRunning(t *testing.T) {
 	demoTransfers(a, s)
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("3") { // the badge
 		t.Errorf("no badge; texts %q", tt.Texts())
 	}
@@ -244,7 +244,7 @@ func TestDownloadPopoverRunning(t *testing.T) {
 	}
 	saveShot(t, tt, "downloads-running-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"3 个传输进行中", "剩余 0:20", "等待中"} {
 		if !strings.Contains(strings.Join(tt.Texts(), "\n"), want) {
 			t.Errorf("no %q in Chinese; texts %q", want, tt.Texts())
@@ -276,7 +276,7 @@ func TestRetryNeedsConnectedSession(t *testing.T) {
 	// Disconnected: Retry is disabled.
 	s.status = statusClosed
 	a.transfers.popover.open = true
-	tt.Frame()
+	frame(tt)
 	tt.Click(locales.Retry())
 	a.retry(job)
 	if job.state != transferFailed || a.canRetry(job) {
@@ -368,7 +368,7 @@ func TestTransfersOptions(t *testing.T) {
 	if err := tt.Click(locales.OptionAskDownloadDir()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	// The long path shows shortened by its middle.
 	if !slices.ContainsFunc(tt.Texts(), func(s string) bool {
 		return s == chosen || strings.HasPrefix(s, chosen[:6]) && strings.HasSuffix(s, "/sftp") && strings.Contains(s, "…")
@@ -381,7 +381,7 @@ func TestTransfersOptions(t *testing.T) {
 	}
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"传输", "下载目录", "更改…", "使用默认", "每次下载时询问保存位置"} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q in Chinese; texts %q", want, tt.Texts())
@@ -478,7 +478,7 @@ func TestFormatting(t *testing.T) {
 			got = append(got, widgets.MiddleEllipsis(s, 200, 12.5))
 		}
 	}, float32(400), float32(100))
-	tt.Frame()
+	frame(tt)
 	if got[0] != "/home/me/Downloads" {
 		t.Errorf("short path %q", got[0])
 	}

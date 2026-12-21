@@ -46,7 +46,7 @@ func TestDesktopViewDrawsScreen(t *testing.T) {
 
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("64 × 48") {
 		t.Errorf("no resolution; texts %q", tt.Texts())
 	}
@@ -66,7 +66,7 @@ func TestDesktopViewDrawsScreen(t *testing.T) {
 	if got := d.show[0:4]; got[0] != 0 || got[2] != 0xff {
 		t.Errorf("screen 2's first pixel %v", got)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("32 × 48") || !tt.HasText(locales.DesktopScreen(2)) {
 		t.Errorf("screen 2 not shown; texts %q", tt.Texts())
 	}
@@ -77,7 +77,7 @@ func TestDesktopViewDrawsScreen(t *testing.T) {
 	if err := tt.Click(locales.DesktopFullScreen()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.fullScreen.on || !tt.HasText(locales.DesktopExitFullScreen()) {
 		t.Errorf("not full screen; texts %q", tt.Texts())
 	}
@@ -85,7 +85,7 @@ func TestDesktopViewDrawsScreen(t *testing.T) {
 	if err := tt.Click("2"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if d.sel != 1 {
 		t.Errorf("the floating screen 2 was not chosen: sel %d", d.sel)
 	}
@@ -95,17 +95,17 @@ func TestDesktopViewDrawsScreen(t *testing.T) {
 	if err := tt.Click(locales.DesktopAllScreens()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.DesktopExitFullScreen()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if a.fullScreen.on {
 		t.Errorf("still full screen")
 	}
 
 	a.setLeftPage(leftSystem)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.DesktopPanelProtocol()) || !tt.HasText("VNC") || !tt.HasText("64 × 48") {
 		t.Errorf("no desktop panel; texts %q", tt.Texts())
 	}
@@ -172,7 +172,7 @@ func TestEditorSavesRDPHost(t *testing.T) {
 	if err := tt.Click(locales.ProtocolRDP()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.EditorPageRDP()) {
 		t.Fatalf("no RDP page; texts %q", tt.Texts())
 	}
@@ -193,7 +193,7 @@ func TestEditorSavesRDPHost(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -227,7 +227,7 @@ func TestEditorSavesVNCHost(t *testing.T) {
 	if err := tt.Click(locales.ProtocolVNC()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.EditorPageVNC()) {
 		t.Fatalf("no VNC page; texts %q", tt.Texts())
 	}
@@ -244,7 +244,7 @@ func TestEditorSavesVNCHost(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -316,18 +316,18 @@ func TestEditorSavesWSLHost(t *testing.T) {
 	if err := tt.Click("WSL"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	typeInto(t, tt, locales.FieldName(), "Ubuntu")
 	a.editor.wslDistro = "Ubuntu-24.04"
 	a.editor.wslUser = "me"
 	a.editor.wslDir = "/home/me"
 	a.editor.wslCommand = "cd ~/project"
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "editor-wsl-en.png")
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -356,13 +356,13 @@ func TestWSLRefreshShowsSpinner(t *testing.T) {
 	if err := tt.Click("WSL"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the first distribution scan", func() bool { return !a.editor.wslLoading })
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.WslRefresh()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.editor.wslLoading {
 		t.Fatal("the refresh did not start")
 	}

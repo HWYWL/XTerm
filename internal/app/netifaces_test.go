@@ -39,7 +39,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 	a.setLeftPage(leftSystem) // the monitor's page
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("eth0") {
 		t.Fatalf("no interface label; texts %q", tt.Texts())
 	}
@@ -50,17 +50,17 @@ func TestNetInterfaceMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := []string{locales.NetIfaceAutomatic(), "-", "eth0", "wg0", "docker0", "veth3f2a1c9", "lo"}
-		if got := tt.Menu(); !slices.Equal(got, want) {
+		if got := menuLabels(tt); !slices.Equal(got, want) {
 			t.Fatalf("menu %q, want %q", got, want)
 		}
 	}
 	choose := func(item string, want ...string) {
 		t.Helper()
 		open()
-		if err := tt.ChooseMenuItem(item); err != nil {
+		if err := chooseMenuItem(tt, item); err != nil {
 			t.Fatal(err)
 		}
-		tt.Frame()
+		frame(tt)
 		if !slices.Equal(s.Host.MonitorIfaces, want) {
 			t.Fatalf("after %s: %q, want %q", item, s.Host.MonitorIfaces, want)
 		}
@@ -72,7 +72,7 @@ func TestNetInterfaceMenu(t *testing.T) {
 
 	open()
 	saveShot(t, tt, "netifaces-menu-en.png")
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	choose("wg0", "wg0")
 	if !tt.HasText("wg0") || !tt.HasText("↓303K") {
@@ -85,14 +85,14 @@ func TestNetInterfaceMenu(t *testing.T) {
 	saveShot(t, tt, "netifaces-two-en.png")
 
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	open()
 	saveShot(t, tt, "netifaces-menu-zh.png")
-	tt.CloseMenu()
-	tt.Frame()
+	closeMenu(tt)
+	frame(tt)
 	saveShot(t, tt, "netifaces-two-zh.png")
 	a.setLanguage("en")
-	tt.Frame()
+	frame(tt)
 
 	// Unchecking one leaves the other; unchecking the last is automatic.
 	choose("wg0", "eth0")
@@ -101,20 +101,20 @@ func TestNetInterfaceMenu(t *testing.T) {
 	// Chosen interfaces the server no longer has: automatic, said so,
 	// and listed to be unchecked.
 	s.Host.MonitorIfaces = []string{"tun0"}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.NetIfaceFallback("eth0")) {
 		t.Errorf("no fallback label; texts %q", tt.Texts())
 	}
 	if err := tt.Click(locales.NetIfaces()); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Menu(); len(got) != 8 || got[7] != "tun0" {
+	if got := menuLabels(tt); len(got) != 8 || got[7] != "tun0" {
 		t.Fatalf("menu with a missing interface %q", got)
 	}
-	if err := tt.ChooseMenuItem("tun0"); err != nil {
+	if err := chooseMenuItem(tt, "tun0"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Frame(); s.Host.MonitorIfaces != nil || !tt.HasText("eth0") || tt.HasText(locales.NetIfaceFallback("eth0")) {
+	if frame(tt); s.Host.MonitorIfaces != nil || !tt.HasText("eth0") || tt.HasText(locales.NetIfaceFallback("eth0")) {
 		t.Errorf("tun0 unchecked: %q; texts %q", s.Host.MonitorIfaces, tt.Texts())
 	}
 }

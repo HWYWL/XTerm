@@ -31,7 +31,7 @@ func aboutPageUpdates(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 	a.optionsNav.Page = pageAbout
 	tt := p.show(t, WindowOptions)
 	tt.Resize(float32(optionsWindow.Width), float32(1060))
-	tt.Frame()
+	frame(tt)
 	return tt
 }
 
@@ -77,18 +77,18 @@ func TestUpdatesRowEnabled(t *testing.T) {
 
 	// A check found a version: the platform redraws.
 	p.status.Available = "0.0.2"
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Version 0.0.2 is available") {
 		t.Errorf("no available version; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "options-updates-available-en.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "options-updates-available-dark-en.png")
 	tt.SetDark(false)
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"更新", "当前版本：0.0.1", "检查更新…", "自动检查更新", "新版本 0.0.2 已推出", "从 GitHub 下载", "开源地址"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -96,7 +96,7 @@ func TestUpdatesRowEnabled(t *testing.T) {
 	}
 	saveShot(t, tt, "options-updates-available-zh.png")
 	p.status.Available = ""
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "options-updates-zh.png")
 }
 
@@ -121,14 +121,14 @@ func TestUpdatesRowDisabled(t *testing.T) {
 	}
 
 	p.status = UpdateStatus{Blocked: UpdatesDevelopment}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.UpdatesDevelopment()) || !tt.HasText(locales.UpdatesVersionDevelopment()) || tt.HasText(locales.UpdatesManaged()) {
 		t.Errorf("no development build; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "options-updates-dev-en.png")
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"开发版本不会自行更新。", "当前版本：开发版本", "发布页面"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -136,7 +136,7 @@ func TestUpdatesRowDisabled(t *testing.T) {
 	}
 	saveShot(t, tt, "options-updates-dev-zh.png")
 	p.status = UpdateStatus{Version: "0.0.1", Blocked: UpdatesManaged}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.UpdatesManaged()) {
 		t.Errorf("no reason in Chinese; texts %q", tt.Texts())
 	}

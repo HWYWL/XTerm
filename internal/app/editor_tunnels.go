@@ -360,10 +360,10 @@ func (te *tunnelEditor) dialogView() {
 				})
 			}).Description(kindHint(f.kind))
 			ui.Field(locales.FieldListenPort(), func() {
-				textInput(&f.listenPort).OnSubmit(func() {
+				autoFocusOnce(textInput(&f.listenPort)).OnSubmit(func() {
 					defer touch()
 					te.saveDialog()
-				}).Style(style.Width(90)).AutoFocus()
+				}).Style(style.Width(90))
 			}).Error(errs[fieldListenPort])
 			loopback := locales.TunnelLoopbackNote()
 			if remoteSide(f.kind) {

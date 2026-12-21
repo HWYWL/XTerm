@@ -123,7 +123,10 @@ func (a *App) fileIconsPage() {
 // button that removes it when remove is not nil.
 func (a *App) iconThemeRow(chosen *string, key, label, detail string, remove func()) {
 	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinHeight(24)).Children(func() {
-		radio(chosen, key, label)
+		r := radio(chosen, key, label)
+		r.OnChange(func() {
+			a.changeSettings(func() { a.settings.FileIconTheme = key })
+		})
 		if detail != "" {
 			widgets.Muted(detail).Style(s.FontSize(12), s.SingleLine(true))
 		}

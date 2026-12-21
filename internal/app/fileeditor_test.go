@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -27,19 +28,39 @@ const (
 )
 
 // editorFixture is a session to an in-process server whose SFTP serves
+// sftpPath is the SFTP server's name of a local path: a Windows drive has
+// a leading slash and slashes forward.
+func sftpPath(local string) string {
+	p := filepath.ToSlash(local)
+	if runtime.GOOS == "windows" && len(p) >= 2 && p[1] == ':' {
+		p = "/" + p
+	}
+	return p
+}
+
 // dir, with the files of the tests in it, and the main window drawn.
 type editorFixture struct {
-	a   *App
-	p   *fakePlatform
-	s   *Session
-	tt  *ui.Tester
-	srv *sshtest.Server
-	dir string
+	a      *App
+	p      *fakePlatform
+	s      *Session
+	tt     *ui.Tester
+	srv    *sshtest.Server
+	dir    string
+	remote string
+}
+
+// rp is the path of the named parts on the SFTP server, which has the
+// drive of a Windows path after a leading slash.
+func (f *editorFixture) rp(parts ...string) string {
+	return sftpPath(filepath.Join(append([]string{f.dir}, parts...)...))
 }
 
 func newEditorFixture(t *testing.T) *editorFixture {
 	t.Helper()
 	dir := t.TempDir()
+	if long, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = long
+	}
 	write := func(name string, data []byte, mode os.FileMode) {
 		if err := os.WriteFile(filepath.Join(dir, name), data, mode); err != nil {
 			t.Fatal(err)
@@ -67,13 +88,16 @@ func newEditorFixture(t *testing.T) *editorFixture {
 			s.hostKeyQ.Answer <- true
 			s.hostKeyQ = nil
 		}
-		return s.status == statusFailed || s.files.cwd == dir && !s.files.loading
+		return s.status == statusFailed || s.files.cwd != "" && !s.files.loading
 	})
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))
 	}
+	remote := sftpPath(dir)
+	a.openDir(s, remote)
+	p.until(t, "the files", func() bool { return s.files.cwd == remote && !s.files.loading })
 	t.Cleanup(a.CloseAll)
-	return &editorFixture{a: a, p: p, s: s, tt: tt, srv: srv, dir: dir}
+	return &editorFixture{a: a, p: p, s: s, tt: tt, srv: srv, dir: dir, remote: remote}
 }
 
 // tab waits for the tab of name to be read, and returns it.
@@ -95,7 +119,7 @@ func (f *editorFixture) tab(t *testing.T, name string) *editTab {
 func (f *editorFixture) window(t *testing.T) *ui.Tester {
 	t.Helper()
 	w := f.p.show(t, WindowFileEditor)
-	w.Frame()
+	frame(w)
 	return w
 }
 
@@ -129,9 +153,8 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	if !ok {
 		t.Fatalf("no deploy.sh; texts %q", tt.Texts())
 	}
-	tt.ClickAt(ui.Point{X: box.X + 4, Y: box.Y + box.H/2})
-	tt.ClickAt(ui.Point{X: box.X + 4, Y: box.Y + box.H/2})
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: box.X + 4, Y: box.Y + box.H/2})
+	frame(tt)
 	if !a.windowOpen(WindowFileEditor) {
 		t.Fatal("a double click did not open the editor")
 	}
@@ -141,7 +164,7 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	}
 	w := f.window(t)
 	spec := p.windows[WindowFileEditor].spec
-	if p.windows[WindowFileEditor].title != "web-1:"+filepath.Join(f.dir, "deploy.sh") || spec.Parent != "" || spec.Modal || spec.Width < 900 {
+	if p.windows[WindowFileEditor].title != "web-1:"+f.rp("deploy.sh") || spec.Parent != "" || spec.Modal || spec.Width < 900 {
 		t.Errorf("title %q, spec %+v", p.windows[WindowFileEditor].title, spec)
 	}
 	for _, want := range []string{"Shell", "CRLF", "UTF-8", locales.EditorLineCol(1, 1), "deploy.sh"} {
@@ -156,7 +179,7 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	// Editing and saving preserves line endings and mode.
 	w.Key(ui.Cmd, ui.KeyEnd)
 	w.Type("echo done\n")
-	w.Frame()
+	frame(w)
 	if !sh.modified() || a.unsavedFiles() != 1 {
 		t.Fatal("typing did not modify it")
 	}
@@ -168,10 +191,10 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	if got := f.read(t, "deploy.sh"); got != deployScript+"echo done\r\n" {
 		t.Errorf("saved %q", got)
 	}
-	if fi, _ := os.Stat(filepath.Join(f.dir, "deploy.sh")); fi.Mode() != 0o750 {
+	if fi, _ := os.Stat(filepath.Join(f.dir, "deploy.sh")); runtime.GOOS != "windows" && fi.Mode() != 0o750 {
 		t.Errorf("mode %v", fi.Mode())
 	}
-	w.Frame()
+	frame(w)
 	if sh.modified() || !w.HasText(locales.EditorSaved()) {
 		t.Errorf("not shown saved; texts %q", w.Texts())
 	}
@@ -187,15 +210,15 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	if err := tt.RightClick("app.yaml"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.Edit()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, locales.Edit()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
 	yml := f.tab(t, "app.yaml")
-	w.Frame()
+	frame(w)
 	if len(a.fe.tabs) != 2 || a.fe.current() != yml || !w.HasText("YAML") || !strings.HasSuffix(p.windows[WindowFileEditor].title, "app.yaml") {
 		t.Fatalf("tabs %d; texts %q", len(a.fe.tabs), w.Texts())
 	}
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "deploy.sh"))
+	a.openRemoteFile(f.s, f.rp("deploy.sh"))
 	if len(a.fe.tabs) != 2 || a.fe.current() != sh {
 		t.Errorf("opened twice: %d tabs", len(a.fe.tabs))
 	}
@@ -205,10 +228,10 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	}
 
 	// A change shows as a dot on its tab, until it is saved.
-	w.Frame()
+	frame(w)
 	w.Key(ui.Cmd, ui.KeyEnd)
 	w.Type("  rotate: daily\n")
-	w.Frame()
+	frame(w)
 	if !yml.modified() || yml.code.Buffer.LineEnding() != "\n" {
 		t.Fatal("not modified")
 	}
@@ -219,12 +242,12 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	}
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
-		w.Frame()
+		frame(w)
 		saveShot(t, w, "editor-"+lang+".png")
 	}
 	p.SetLocale("")
 	w.Key(ui.Ctrl, ui.KeyTab)
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.Save()); err != nil { // the toolbar's
 		t.Fatal(err)
 	}
@@ -232,7 +255,7 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 	if got := f.read(t, "app.yaml"); got != appYAML+"  rotate: daily\n" {
 		t.Errorf("saved %q", got)
 	}
-	if fi, _ := os.Stat(filepath.Join(f.dir, "app.yaml")); fi.Mode() != 0o640 {
+	if fi, _ := os.Stat(filepath.Join(f.dir, "app.yaml")); runtime.GOOS != "windows" && fi.Mode() != 0o640 {
 		t.Errorf("mode %v", fi.Mode())
 	}
 }
@@ -240,7 +263,7 @@ func TestFileEditorOpenEditSave(t *testing.T) {
 func TestFileEditorConflict(t *testing.T) {
 	f := newEditorFixture(t)
 	a, p := f.a, f.p
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "app.yaml"))
+	a.openRemoteFile(f.s, f.rp("app.yaml"))
 	tab := f.tab(t, "app.yaml")
 	w := f.window(t)
 
@@ -250,17 +273,17 @@ func TestFileEditorConflict(t *testing.T) {
 	os.WriteFile(filepath.Join(f.dir, "app.yaml"), []byte(other), 0o640)
 	w.Key(ui.Cmd, ui.KeyS)
 	f.saved(t, tab)
-	w.Frame()
+	frame(w)
 	if !tab.conflict || !w.HasText(locales.EditorConflict("app.yaml")) || f.read(t, "app.yaml") != other {
 		t.Fatalf("no question; texts %q", w.Texts())
 	}
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
-		w.Frame()
+		frame(w)
 		saveShot(t, w, "editor-conflict-"+lang+".png")
 	}
 	p.SetLocale("")
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.Overwrite()); err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +298,7 @@ func TestFileEditorConflict(t *testing.T) {
 	os.WriteFile(filepath.Join(f.dir, "app.yaml"), []byte(other), 0o640)
 	w.Key(ui.Cmd, ui.KeyS)
 	f.saved(t, tab)
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.EditorReload()); err != nil {
 		t.Fatalf("%v; texts %q", err, w.Texts())
 	}
@@ -299,7 +322,7 @@ func TestFileEditorConflict(t *testing.T) {
 	w.Type("x")
 	a.saveTab(tab, false)
 	f.saved(t, tab)
-	w.Frame()
+	frame(w)
 	if !tab.conflictGone || !w.HasText(locales.EditorConflictGone("app.yaml")) {
 		t.Fatalf("no question; texts %q", w.Texts())
 	}
@@ -313,7 +336,7 @@ func TestFileEditorConflict(t *testing.T) {
 func TestFileEditorBinaryAndLarge(t *testing.T) {
 	f := newEditorFixture(t)
 	a, p := f.a, f.p
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "a.out"))
+	a.openRemoteFile(f.s, f.rp("a.out"))
 	bin := f.tab(t, "a.out")
 	w := f.window(t)
 	if bin.state != tabBinary || !w.HasText(locales.EditorBinary("a.out")) {
@@ -321,11 +344,11 @@ func TestFileEditorBinaryAndLarge(t *testing.T) {
 	}
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
-		w.Frame()
+		frame(w)
 		saveShot(t, w, "editor-binary-"+lang+".png")
 	}
 	p.SetLocale("")
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.EditorOpenWithApp()); err != nil {
 		t.Fatal(err)
 	}
@@ -341,9 +364,9 @@ func TestFileEditorBinaryAndLarge(t *testing.T) {
 	// A file over the limit asks first.
 	maxEditSize = 64 << 10
 	t.Cleanup(func() { maxEditSize = 10 << 20 })
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "big.log"))
+	a.openRemoteFile(f.s, f.rp("big.log"))
 	big := f.tab(t, "big.log")
-	w.Frame()
+	frame(w)
 	if big.state != tabTooLarge || !w.HasText(locales.EditorTooLarge("big.log", formatSize(big.total))) {
 		t.Fatalf("state %d; texts %q", big.state, w.Texts())
 	}
@@ -357,9 +380,9 @@ func TestFileEditorBinaryAndLarge(t *testing.T) {
 	}
 
 	// A file that is not there fails, in the tab.
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "missing.txt"))
+	a.openRemoteFile(f.s, f.rp("missing.txt"))
 	missing := f.tab(t, "missing.txt")
-	w.Frame()
+	frame(w)
 	if missing.state != tabFailed || !w.HasText(locales.EditorCannotOpen("missing.txt", locales.EditorNoSuchFile())) {
 		t.Errorf("state %d; texts %q", missing.state, w.Texts())
 	}
@@ -368,7 +391,7 @@ func TestFileEditorBinaryAndLarge(t *testing.T) {
 func TestFileEditorEncodings(t *testing.T) {
 	f := newEditorFixture(t)
 	a, p := f.a, f.p
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "legacy.ini"))
+	a.openRemoteFile(f.s, f.rp("legacy.ini"))
 	tab := f.tab(t, "legacy.ini")
 	w := f.window(t)
 	if !tab.notUTF8 || !w.HasText(locales.EditorNotUTF8()) {
@@ -378,12 +401,12 @@ func TestFileEditorEncodings(t *testing.T) {
 	if err := w.Click(locales.EditorReopenAs("GB18030")); err != nil {
 		t.Fatal(err)
 	}
-	w.Frame()
+	frame(w)
 	if got := tab.code.Buffer.String(); got != "# 配置说明\n名称=测试服务器\n" || tab.modified() || tab.enc != encGB18030 || !w.HasText("GB18030") || !w.HasText("CRLF") {
 		t.Fatalf("reopened %q, modified %v", got, tab.modified())
 	}
 	p.SetLocale("zh-Hans")
-	w.Frame()
+	frame(w)
 	saveShot(t, w, "editor-gb18030-zh-Hans.png")
 	p.SetLocale("")
 
@@ -409,13 +432,13 @@ func TestFileEditorEncodings(t *testing.T) {
 	if !errors.As(tab.saveErr, &enc) || enc.char != '🙂' {
 		t.Fatalf("save err %v", tab.saveErr)
 	}
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.EditorSaveFailed(tab.saveErr.Error())) {
 		t.Errorf("error not shown; texts %q", w.Texts())
 	}
 
 	// Switching before an edit reads the bytes again.
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "app.yaml"))
+	a.openRemoteFile(f.s, f.rp("app.yaml"))
 	yml := f.tab(t, "app.yaml")
 	a.setEncoding(yml, encGBK)
 	if yml.code.Buffer.String() != appYAML || yml.modified() {
@@ -426,8 +449,8 @@ func TestFileEditorEncodings(t *testing.T) {
 func TestFileEditorUnsavedPrompts(t *testing.T) {
 	f := newEditorFixture(t)
 	a, p := f.a, f.p
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "app.yaml"))
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "deploy.sh"))
+	a.openRemoteFile(f.s, f.rp("app.yaml"))
+	a.openRemoteFile(f.s, f.rp("deploy.sh"))
 	sh := f.tab(t, "deploy.sh")
 	yml := f.tab(t, "app.yaml")
 	w := f.window(t)
@@ -438,14 +461,14 @@ func TestFileEditorUnsavedPrompts(t *testing.T) {
 	if len(a.fe.tabs) != 1 || a.fe.current() != yml || !a.windowOpen(WindowFileEditor) {
 		t.Fatalf("tabs %d", len(a.fe.tabs))
 	}
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "deploy.sh"))
+	a.openRemoteFile(f.s, f.rp("deploy.sh"))
 	sh = f.tab(t, "deploy.sh")
-	w.Frame()
+	frame(w)
 
 	// A changed one asks; Cancel keeps it, Don't Save closes it.
 	w.Type("x")
 	w.Key(ui.Cmd, ui.KeyW)
-	w.Frame()
+	frame(w)
 	if a.fe.askTab != sh || !w.HasText(locales.EditorUnsavedTitle("deploy.sh")) {
 		t.Fatalf("no question; texts %q", w.Texts())
 	}
@@ -455,7 +478,7 @@ func TestFileEditorUnsavedPrompts(t *testing.T) {
 		t.Fatal("Cancel closed it")
 	}
 	w.Key(ui.Cmd, ui.KeyW)
-	w.Frame()
+	frame(w)
 	w.Click(locales.DontSave())
 	if len(a.fe.tabs) != 1 || f.read(t, "deploy.sh") != deployScript {
 		t.Fatalf("Don't Save: %d tabs", len(a.fe.tabs))
@@ -463,12 +486,12 @@ func TestFileEditorUnsavedPrompts(t *testing.T) {
 
 	// The window's close button asks about all of them; Save All saves
 	// and closes the window.
-	w.Frame()
+	frame(w)
 	w.Type("# more\n")
 	if p.userClose(WindowFileEditor) || !a.fe.askWindow {
 		t.Fatal("closed without asking")
 	}
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.EditorUnsavedFiles(1)) {
 		t.Fatalf("no question; texts %q", w.Texts())
 	}
@@ -491,31 +514,30 @@ func TestFileEditorUnsavedPrompts(t *testing.T) {
 
 	// Escape is the editor's: it closes the find bar, and never the
 	// window, with nothing left to cancel or with changes.
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "app.yaml"))
+	a.openRemoteFile(f.s, f.rp("app.yaml"))
 	tab := f.tab(t, "app.yaml")
 	w = f.window(t)
 	w.Key(ui.Cmd, ui.KeyF)
-	w.Frame()
 	w.Type("port")
-	w.Frame()
+	frame(w)
 	if n, _ := tab.code.FindMatches(); n != 1 {
 		t.Fatalf("find bar: %d matches", n)
 	}
 	w.Key(0, ui.KeyEscape)
-	w.Frame()
+	frame(w)
 	if n, _ := tab.code.FindMatches(); n != 0 || !a.windowOpen(WindowFileEditor) {
 		t.Fatalf("Escape in the find bar: %d matches, window open %v", n, a.windowOpen(WindowFileEditor))
 	}
 	for i := range 3 {
 		w.Key(0, ui.KeyEscape)
-		w.Frame()
+		frame(w)
 		if !a.windowOpen(WindowFileEditor) || a.fe.askWindow {
 			t.Fatalf("Escape %d with nothing to cancel closed the window or asked", i+1)
 		}
 	}
 	w.Type("x")
 	w.Key(0, ui.KeyEscape)
-	w.Frame()
+	frame(w)
 	if !a.windowOpen(WindowFileEditor) || a.fe.askWindow || !tab.modified() {
 		t.Error("Escape with changes closed the window or asked")
 	}
@@ -524,14 +546,14 @@ func TestFileEditorUnsavedPrompts(t *testing.T) {
 func TestFileEditorDisconnect(t *testing.T) {
 	f := newEditorFixture(t)
 	a, p := f.a, f.p
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "app.yaml"))
+	a.openRemoteFile(f.s, f.rp("app.yaml"))
 	tab := f.tab(t, "app.yaml")
 	w := f.window(t)
 	w.Type("# offline\n")
 
 	f.srv.DropConnections()
 	p.until(t, "the session lost", func() bool { return f.s.status != statusConnected })
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.EditorDisconnected("web-1")) || a.sftpFor(tab) != nil {
 		t.Fatalf("no note; texts %q", w.Texts())
 	}
@@ -573,8 +595,8 @@ func TestFileEditorMacKeysAndTray(t *testing.T) {
 	t.Cleanup(func() { macOS = wasMacOS })
 	f := newEditorFixture(t)
 	a, p := f.a, f.p
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "app.yaml"))
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "deploy.sh"))
+	a.openRemoteFile(f.s, f.rp("app.yaml"))
+	a.openRemoteFile(f.s, f.rp("deploy.sh"))
 	f.tab(t, "app.yaml")
 	sh := f.tab(t, "deploy.sh")
 	w := f.window(t)
@@ -590,7 +612,7 @@ func TestFileEditorMacKeysAndTray(t *testing.T) {
 	}
 
 	a.settings.CloseAction = config.CloseTray
-	w.Frame()
+	frame(w)
 	w.Type("x")
 	if a.CloseRequested() || !p.inTray || !a.windowOpen(WindowFileEditor) {
 		t.Fatalf("tray: in tray %v, editor open %v", p.inTray, a.windowOpen(WindowFileEditor))
@@ -602,7 +624,7 @@ func TestFileEditorMacKeysAndTray(t *testing.T) {
 	}
 
 	// Closing the last tab closes the window.
-	a.openRemoteFile(f.s, filepath.Join(f.dir, "app.yaml"))
+	a.openRemoteFile(f.s, f.rp("app.yaml"))
 	f.tab(t, "app.yaml")
 	w = f.window(t)
 	w.Key(ui.Super, ui.KeyW)
@@ -690,7 +712,7 @@ func TestSSHFileEditor(t *testing.T) {
 	// Through a link: the link stays, its target changes.
 	a.openRemoteFile(s, link)
 	lt := f.tab(t, name+"-link.conf")
-	w.Frame()
+	frame(w)
 	w.Key(ui.Cmd, ui.KeyEnd)
 	w.Type("b=2\n")
 	a.saveTab(lt, false)
@@ -703,7 +725,7 @@ func TestSSHFileEditor(t *testing.T) {
 	a.openRemoteFile(s, legacy)
 	gt := f.tab(t, name+".txt")
 	a.setEncoding(gt, encGB18030)
-	w.Frame()
+	frame(w)
 	w.Key(ui.Cmd, ui.KeyEnd)
 	w.Type("端口=22\n")
 	a.saveTab(gt, false)

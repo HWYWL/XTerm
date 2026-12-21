@@ -81,7 +81,7 @@ func TestConnectionTreeBrands(t *testing.T) {
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	tt.SetScale(2)
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "tree-brands-en.png")
 }
 

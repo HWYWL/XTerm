@@ -44,7 +44,7 @@ func (a *App) serialPage(ed *connEditor, errs map[editorField]string, input func
 				// while the editor was open.
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					if len(ed.serialPorts) == 0 || ed.serialPortCustom {
-						input(textInput(&ed.serialPort).Placeholder(locales.FieldSerialPortHint()).AutoFocus())
+						input(autoFocusOnce(textInput(&ed.serialPort).Placeholder(locales.FieldSerialPortHint())).Element)
 					} else {
 						names := append(slices.Clone(ed.serialPorts), locales.FieldSerialPortCustom())
 						chosen := ed.serialPort

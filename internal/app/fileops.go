@@ -303,7 +303,7 @@ func (a *App) fileDialogView(d *fileDialog) {
 		a.runFileDialog(d)
 	}
 	ui.Column().Style(style.Width(fileDialogWidth(win)), style.Gap(12)).Children(func() {
-		ui.Text(d.title()).Style(style.FontSize(16), style.FontWeight(style.Bold))
+		ui.Text(d.title()).Style(style.Width(style.Fill), style.FontSize(16), style.FontWeight(style.Bold))
 		if d.op == opDelete {
 			body := locales.DeleteFilesBody(len(d.names))
 			if d.dirs {
@@ -313,18 +313,18 @@ func (a *App) fileDialogView(d *fileDialog) {
 		} else {
 			in := textInput(&d.name)
 			if d.selectStem {
-				d.selectStem = false
-				in.SetTextSelection(0, stemLength(d.name, d.isDir))
+				setTextSelection(in, 0, stemLength(d.name, d.isDir))
 			}
 			in.OnChange(func() {
 				defer touch()
+				d.selectStem = false
 				d.err = nil
 			})
 			in.OnSubmit(func() {
 				defer touch()
 				submit()
 			})
-			in.Label(locales.FolderName()).AutoFocus()
+			autoFocusOnce(in.Label(locales.FolderName()))
 		}
 		if d.err != nil {
 			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))

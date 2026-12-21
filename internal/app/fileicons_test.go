@@ -109,11 +109,11 @@ func iconsSession(a *App) *Session {
 func waitIconTheme(t *testing.T, a *App, p *fakePlatform, tt *ui.Tester) {
 	t.Helper()
 	p.until(t, "the icon theme", func() bool {
-		tt.Frame()
+		frame(tt)
 		st := &a.iconThemes
 		return st.loaded && st.key == a.settings.FileIconTheme
 	})
-	tt.Frame()
+	frame(tt)
 }
 
 // The file panel shows each file's icon from Material by default, from
@@ -123,7 +123,7 @@ func TestFileIconsInFilePanel(t *testing.T) {
 	iconsSession(a)
 	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	waitIconTheme(t, a, p, tt)
 
 	th := a.iconThemes.theme
@@ -148,7 +148,7 @@ func TestFileIconsInFilePanel(t *testing.T) {
 	saveShot(t, tt, "file-icons-seti-en.png")
 
 	a.changeSettings(func() { a.settings.FileIconTheme = fileicons.KeyMinimal })
-	tt.Frame()
+	frame(tt)
 	if a.iconThemes.theme != nil || config.LoadSettings().FileIconTheme != fileicons.KeyMinimal {
 		t.Errorf("minimal: %v, saved %q", a.iconThemes.theme, config.LoadSettings().FileIconTheme)
 	}
@@ -168,7 +168,7 @@ func TestFileIconsPage(t *testing.T) {
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
 	waitIconTheme(t, a, p, tt)
-	p.until(t, "the list", func() bool { tt.Frame(); return a.iconThemes.scanned })
+	p.until(t, "the list", func() bool { frame(tt); return a.iconThemes.scanned })
 	for _, s := range []string{
 		locales.OptionsFileManager(), locales.OptionsFileIcons(), locales.FileIconsPreview(),
 		"Material Icon Theme", "Seti (Visual Studio Code)", locales.FileIconsMinimal(),
@@ -190,7 +190,7 @@ func TestFileIconsPage(t *testing.T) {
 	saveShot(t, tt, "options-file-icons-seti-en.png")
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"文件管理", "文件图标主题", "预览", "内置", "简洁", "从 VSIX 安装…"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -199,7 +199,7 @@ func TestFileIconsPage(t *testing.T) {
 	if err := tt.Click("简洁"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.settings.FileIconTheme != fileicons.KeyMinimal {
 		t.Fatalf("minimal: %q", a.settings.FileIconTheme)
 	}
@@ -218,8 +218,8 @@ func installVSIX(t *testing.T, a *App, p *fakePlatform, tt *ui.Tester, path stri
 	if err := tt.Click(locales.InstallVSIX()); err != nil {
 		t.Fatal(err)
 	}
-	p.until(t, "the install", func() bool { tt.Frame(); return !a.iconThemes.installing && !a.iconThemes.scanning })
-	tt.Frame()
+	p.until(t, "the install", func() bool { frame(tt); return !a.iconThemes.installing && !a.iconThemes.scanning })
+	frame(tt)
 }
 
 // A theme installed from a VSIX is copied into the settings folder,
@@ -289,7 +289,7 @@ func TestInstallIconTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the removal", func() bool {
-		tt.Frame()
+		frame(tt)
 		return a.settings.FileIconTheme == fileicons.KeyMaterial && !a.iconThemes.scanning
 	})
 	if qs := p.questions(); len(qs) != 1 || qs[0].Message != locales.RemoveIconThemeTitle("Test Icons") {
@@ -319,8 +319,8 @@ func TestDetectedIconTheme(t *testing.T) {
 	a.optionsNav.Page = pageFileIcons
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	p.until(t, "the list", func() bool { tt.Frame(); return a.iconThemes.scanned })
-	tt.Frame()
+	p.until(t, "the list", func() bool { frame(tt); return a.iconThemes.scanned })
+	frame(tt)
 	for _, s := range []string{locales.FileIconsDetected(), "Editor Icons", "VS Code · 1.4.0"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q; texts %q", s, tt.Texts())

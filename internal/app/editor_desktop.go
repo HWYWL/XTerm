@@ -23,7 +23,7 @@ func (a *App) rdpPage(ed *connEditor, errs map[editorField]string, input func(ui
 			})
 			ui.Field(locales.FieldHost(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
-				input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 			}).Error(errs[fieldAddr])
 			ui.Field(locales.FieldPort(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it
@@ -72,7 +72,7 @@ func (a *App) vncPage(ed *connEditor, errs map[editorField]string, input func(ui
 			})
 			ui.Field(locales.FieldHost(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.addr in a *ui.Signal and pass it
-				input(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 			}).Error(errs[fieldAddr])
 			ui.Field(locales.FieldPort(), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ed.port in a *ui.Signal and pass it

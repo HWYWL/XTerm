@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"runtime"
 	"slices"
 	"strings"
@@ -56,6 +57,11 @@ type cmdEditor struct {
 	changedAt   time.Time
 
 	focus bool // give the text the keyboard in the next frame
+	// watchKey is the text and selection the view last saw, so that the
+	// app is made again when they change in the editor.
+	watchKey string
+	// tabW is the width of the Commands tab, as the last frame laid it out.
+	tabW float32
 }
 
 const (
@@ -186,9 +192,9 @@ func (a *App) cmdEditorToggle() {
 	})
 }
 
-// withCmdEditor lays out the Commands tab, tab, with the editor when it
-// shows: commands are the groups and buttons, which it calls with the
-// buttons, the toolbar over them, to put beside the groups.
+// withCmdEditor lays out the Commands tab with the editor when it shows:
+// commands are the groups and buttons, which it calls with the buttons,
+// the toolbar over them, to put beside the groups.
 func (a *App) withCmdEditor(tab ui.Element, s *Session, live bool, commands func(buttons func()), buttons func()) {
 	b := &a.quickUI.box
 	if !b.shown {
@@ -198,19 +204,43 @@ func (a *App) withCmdEditor(tab ui.Element, s *Session, live bool, commands func
 	pane := func() { a.cmdEditorPane(s, live) }
 	// The tab's width is the last frame's: the first frame, of no width,
 	// has it beside.
-	if w := tab.Bounds().W; w > 0 && w < cmdEditorBeside {
+	if w := a.quickTabWidth(); w > 0 && w < cmdEditorBeside {
 		top := func() {
 			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { commands(buttons) })
 		}
 		// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep b.pct in a *ui.Signal and pass it
 		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
-		split := splitPanes(&b.pct, true, true, top, pane).Reset(defaultCmdEditorPct).Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
+		split := splitPanes(&b.pct, true, true, top, pane).Reset(defaultCmdEditorPct)
+		split.Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
 		a.splitMoved(split, &b.pct, cmdEditorStackLimits)
 		return
 	}
 	commands(func() {
 		a.endSplit(&b.width, defaultCmdEditorWidth, cmdEditorLimits, buttons, pane).Style(style.Grow(1), style.MinWidth(0))
 	})
+}
+
+// quickTabWidth is the width of the Commands tab in the window's layout,
+// so that the editor stacks under the buttons when it is narrow, as in
+// the right column.
+func (a *App) quickTabWidth() float32 {
+	width := ui.Current().Size().Get().Width
+	if width <= 0 {
+		return 0
+	}
+	if a.fullScreen.on {
+		return width - 2*cardGap
+	}
+	if !a.sideHidden {
+		width -= a.sideWidth + 1
+	}
+	if a.panelOnRight() {
+		return a.rightWidth - 2*cardGap
+	}
+	if a.monitorOnRight() {
+		width -= a.sideWidth + 1
+	}
+	return width - 2*cardGap
 }
 
 // cmdEditorPane is the editor: its header, the text, and the row that
@@ -222,6 +252,20 @@ func (a *App) cmdEditorPane(s *Session, live bool) {
 	code.Label = locales.CmdEditor()
 	code.Placeholder = locales.CmdEditorPlaceholder()
 	buf := code.Buffer
+	ui.Watch(func() string {
+		var k strings.Builder
+		fmt.Fprintf(&k, "%d", code.Version())
+		for _, sel := range code.Selections() {
+			fmt.Fprintf(&k, ",%d:%d", sel.Anchor, sel.Head)
+		}
+		return k.String()
+	}, func(now, _ string) {
+		if now == b.watchKey {
+			return
+		}
+		b.watchKey = now
+		touch()
+	})
 	ui.Column().Key("command-editor").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
 		ui.Row().Style(style.Padding(6, 8), style.Gap(8), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(locales.CmdEditor()).Style(style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
@@ -243,7 +287,7 @@ func (a *App) cmdEditorPane(s *Session, live bool) {
 		text := editor.View(code).Key("text").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
 		if b.focus {
 			b.focus = false
-			text.AutoFocus()
+			text.Focus()
 		}
 		text.OnShortcut(cmdSendKey.Mods, cmdSendKey.Key, func() {
 			defer touch()

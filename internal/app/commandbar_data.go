@@ -461,6 +461,10 @@ for d in $PATH; do ls -1 "$d" 2>/dev/null; done
 // script.
 var fallbackPath = []string{"/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"}
 
+// fallbackHomePath are the same folders under the SFTP working
+// directory, for servers that serve a rooted tree and so have no /usr.
+var fallbackHomePath = []string{"usr/local/bin", "usr/bin", "bin"}
+
 var errNoCommands = errors.New("no commands")
 
 // readCommandNames lists the server's commands: with the script, over
@@ -476,17 +480,30 @@ func readCommandNames(ctx context.Context, client *ssh.Client, sc *sftp.Client, 
 	if sc == nil {
 		return nil, errNoCommands
 	}
-	var names []string
-	for _, d := range fallbackPath {
-		infos, err := sc.ReadDir(d)
-		if err != nil {
-			continue
-		}
-		for _, fi := range infos {
-			if !fi.IsDir() && (fi.Mode()&0o111 != 0 || fi.Mode()&fs.ModeSymlink != 0) {
-				names = append(names, fi.Name())
+	// A Windows server reports paths with a drive, as "/C:/…", and its
+	// files carry no executable bits: any file there can be a command.
+	win := false
+	if wd, err := sc.Getwd(); err == nil && len(wd) >= 3 && wd[0] == '/' && wd[2] == ':' {
+		win = true
+	}
+	list := func(dirs []string) []string {
+		var names []string
+		for _, d := range dirs {
+			infos, err := sc.ReadDir(d)
+			if err != nil {
+				continue
+			}
+			for _, fi := range infos {
+				if !fi.IsDir() && (win || fi.Mode()&0o111 != 0 || fi.Mode()&fs.ModeSymlink != 0) {
+					names = append(names, fi.Name())
+				}
 			}
 		}
+		return names
+	}
+	names := list(fallbackPath)
+	if len(names) == 0 {
+		names = list(fallbackHomePath)
 	}
 	names = commandNameList(names)
 	if len(names) == 0 {

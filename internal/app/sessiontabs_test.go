@@ -197,17 +197,19 @@ func TestSessionTabsScrollSideways(t *testing.T) {
 	}
 	a, tt := tabsApp(t, 0, names...)
 
-	if a.tabsScroll.MaxX() <= 0 {
+	if a.sessionTabsState().MaxX() <= 0 {
 		t.Fatalf("12 tabs fit in the bar: nothing to scroll")
 	}
 	first, _ := tabBox(t, tt, names[0])
 	tt.Wheel(ui.Point{X: first.X + first.W/2, Y: sessionTabBarHeight / 2}, 0, 120, false, 0)
 	frame(tt)
-	if a.tabsScroll.X() <= 0 {
+	if a.sessionTabsState().X() <= 0 {
 		t.Error("the wheel did not scroll the tabs sideways")
 	}
-	if moved, _ := tabBox(t, tt, names[0]); moved.X >= first.X {
-		t.Errorf("the first tab stayed at %v, from %v", moved.X, first.X)
+	// MyGo 1.0 reports the visible (clipped) part of a scrolled tab, so
+	// the scrolled tab's right edge moves left rather than its X moving.
+	if moved, _ := tabBox(t, tt, names[0]); moved.X+moved.W >= first.X+first.W {
+		t.Errorf("the first tab stayed at %+v, from %+v", moved, first)
 	}
 }
 

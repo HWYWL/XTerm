@@ -56,7 +56,7 @@ func dynamicView(fn func()) {
 		}
 	})
 	type viewKey struct {
-		rev            int
+		rev           int
 		width, height float32
 	}
 	// DynamicOn tracks only the key: what the app's view reads while it
@@ -108,7 +108,7 @@ func dynamicView(fn func()) {
 
 var (
 	autoFocusPrev, autoFocusCur map[string]bool
-	buildingModal                      bool
+	buildingModal               bool
 )
 
 // autoFocusOnce is AutoFocus for a view made after every touch: the old UI
@@ -757,11 +757,11 @@ func (s *Selection[K]) ensureSet() *ui.Set[any] {
 	return s.set
 }
 
-func (s *Selection[K]) Has(k K) bool     { return s.ensureSet().Has(any(k)) }
-func (s *Selection[K]) Len() int         { return s.ensureSet().PeekLen() }
-func (s *Selection[K]) Add(k K)          { s.ensureSet().Add(any(k)) }
-func (s *Selection[K]) Remove(k K)       { s.ensureSet().Delete(any(k)) }
-func (s *Selection[K]) Clear()           { s.ensureSet().Clear() }
+func (s *Selection[K]) Has(k K) bool { return s.ensureSet().Has(any(k)) }
+func (s *Selection[K]) Len() int     { return s.ensureSet().PeekLen() }
+func (s *Selection[K]) Add(k K)      { s.ensureSet().Add(any(k)) }
+func (s *Selection[K]) Remove(k K)   { s.ensureSet().Delete(any(k)) }
+func (s *Selection[K]) Clear()       { s.ensureSet().Clear() }
 func (s *Selection[K]) All() iter.Seq[K] {
 	return func(yield func(K) bool) {
 		for _, k := range s.ensureSet().PeekKeys() {
@@ -835,7 +835,10 @@ func (s *ListState) ScrollTo(row int, align style.Alignment) {
 		s.scrollToFn(row, align)
 		return
 	}
-	touch()
+	// Called while the view is being made, before the list exists:
+	// finishList applies the pending scroll in this build. Calling
+	// touch() here would post a remake that can replace the list before
+	// its first layout, losing the scroll.
 }
 func (s *ListState) ScrollIntoView(row int) {
 	s.revealRow, s.hasReveal = row, true
@@ -1003,6 +1006,14 @@ func finishList(state *ListState, n int, sig *ui.Signal[any], set *ui.Set[any], 
 		state.submitted = true
 		touch()
 	})
+	if state.DragRows != nil {
+		dr := state.DragRows
+		l.DragRows(func(rows []int) any { return dr(rows) })
+	}
+	if state.Reorder != nil {
+		re := state.Reorder
+		l.Reorder(func(rows []int, to int) { re(rows, to) })
+	}
 	state.scrollToFn = func(row int, align style.Alignment) { l.ScrollTo(row, align) }
 	state.scrollEndFn = func() { l.ScrollToEnd() }
 	state.visibleFn = func() (int, int) { return l.Visible() }
@@ -1127,8 +1138,8 @@ type OutlineState[K comparable] struct {
 	Prefix     func(r OutlineRow)
 	Generation uint64
 
-	rows   []K
-	depths []int
+	rows    []K
+	depths  []int
 	openSig string
 }
 

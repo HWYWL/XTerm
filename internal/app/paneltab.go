@@ -171,7 +171,7 @@ func (a *App) panelRow(p *Session, active bool) (closed bool) {
 		m.Item(locales.Close()).Danger().OnClick(func() {
 			defer touch()
 
-			closed = true
+			a.closeSession(p)
 		})
 	})
 	row.Children(func() {
@@ -189,7 +189,7 @@ func (a *App) panelRow(p *Session, active bool) (closed bool) {
 		closeBtn.OnClick(func() {
 			defer touch()
 
-			closed = true
+			a.closeSession(p)
 		})
 	})
 	return closed

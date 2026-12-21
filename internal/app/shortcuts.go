@@ -633,11 +633,6 @@ func (a *App) shortcuts() {
 // has the focus for, if any: the terminal view receives keys before the
 // window's shortcuts and would send it to the shell.
 func (a *App) terminalShortcut(mods ui.Modifiers, key ui.Key) bool {
-	// Ctrl+F is the shell's key while the terminal has the keyboard, as
-	// the shell uses it; a focus elsewhere still opens the find bar.
-	if mods == ui.Ctrl && key == ui.KeyF {
-		return false
-	}
 	fn := a.shortcutFns[keyCombo{mods, key}]
 	if fn == nil {
 		return false

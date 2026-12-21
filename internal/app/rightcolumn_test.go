@@ -339,7 +339,9 @@ func TestPanelTabsWheel(t *testing.T) {
 		defer func() { a.setPanelOnRight(true); frame(tt) }()
 		return last().W
 	}()
-	if r := last(); r.W >= full || a.panelTabsScroll.MaxX() <= 0 {
+	// tt.Find reports the label's full box (unclipped) in MyGo 1.0: the
+	// label overflows the column when its right edge passes the button.
+	if r := last(); r.X+r.W <= hide.X || a.panelTabsState().MaxX() <= 0 {
 		t.Fatalf("Commands %+v in view at %v DIPs: nothing to scroll", r, a.rightWidth)
 	}
 	files, _ := tt.Find(locales.TabFiles())

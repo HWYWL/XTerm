@@ -691,6 +691,9 @@ func (a *App) managerTable(later *[]func()) {
 			attrs = append(attrs, style.Background(theme.Accent.Alpha(0.14)))
 		}
 		cell := ui.Row().Style(attrs...)
+		// MyGo 1.0's OutlineTable exposes no DragRows/Reorder: each cell
+		// drags the row (or the rows chosen) itself onto a drop zone.
+		cell.DragFrom(func() any { return m.chosenItems(it) })
 		cell.ContextMenu(func(menu *ui.Menu) {
 			if i := m.rowOfItem(it); i >= 0 {
 				m.row = i

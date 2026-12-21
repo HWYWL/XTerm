@@ -51,7 +51,15 @@ type fakePlatform struct {
 func newFakePlatform(t *testing.T) *fakePlatform {
 	p := &fakePlatform{posts: make(chan func(), 1024), downloads: t.TempDir(), fakeSecrets: newFakeSecrets()}
 	i18n.SetLocaleFunc(func() string { return p.locale })
-	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	t.Cleanup(func() {
+		// MyGo 1.0's Tester.SetLocale keeps a process-wide TesterLocale:
+		// clear it so a test that switched to zh-Hans does not leak its
+		// language into the next one.
+		if p.tt != nil {
+			p.tt.SetLocale("")
+		}
+		i18n.SetLocaleFunc(nil)
+	})
 	return p
 }
 

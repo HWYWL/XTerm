@@ -15,13 +15,18 @@ func (a *App) appearanceRow() {
 	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
 		ui.Text(locales.OptionsAppearance()).Style(s.FontWeight(s.Bold))
 		chosen := a.settings.Appearance.Normal()
+		pick := func(v config.Appearance) {
+			if v.Normal() != a.settings.Appearance.Normal() {
+				a.setAppearance(v)
+			}
+		}
 		ui.RadioGroup(func() {
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			radio(&chosen, config.AppearanceSystem, locales.AppearanceSystem())
+			radio(&chosen, config.AppearanceSystem, locales.AppearanceSystem()).OnChange(func() { pick(config.AppearanceSystem) })
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			radio(&chosen, config.AppearanceLight, locales.AppearanceLight())
+			radio(&chosen, config.AppearanceLight, locales.AppearanceLight()).OnChange(func() { pick(config.AppearanceLight) })
 			// TODO(mygo 1.0): ui.Radio takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			radio(&chosen, config.AppearanceDark, locales.AppearanceDark())
+			radio(&chosen, config.AppearanceDark, locales.AppearanceDark()).OnChange(func() { pick(config.AppearanceDark) })
 		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.OptionsAppearance())
 		widgets.Muted(locales.AppearanceNote()).Style(s.FontSize(12))
 		if chosen != a.settings.Appearance.Normal() {

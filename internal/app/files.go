@@ -151,8 +151,14 @@ func fileColumns() []ui.TableColumn {
 	}
 }
 
-// filePanel browses the active session's server over SFTP.
+// filePanel browses the active session's server over SFTP. It is a data
+// view: a folder read only makes the panel again, not the whole window
+// (and its terminal).
 func (a *App) filePanel() {
+	dataView(a.filePanelView)
+}
+
+func (a *App) filePanelView() {
 	s := a.connSession()
 	if s == nil || s.isNewTab() {
 		return

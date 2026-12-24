@@ -439,6 +439,10 @@ func diskTable(disks []monitor.Disk) {
 // sessionsPage is the list of open sessions, the page of the left column
 // it opens on (conntree.go).
 func (a *App) sessionsPage() {
+	dataView(a.sessionsPageView)
+}
+
+func (a *App) sessionsPageView() {
 	ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		// No Key: with one, the list follows the chosen session by it, and
 		// chooses none once that session is gone, even though a.active

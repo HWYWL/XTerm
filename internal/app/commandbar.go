@@ -129,6 +129,7 @@ func (a *App) commandBar(s *Session) {
 	live := barLive(s)
 	row := ui.Row().Key("command-bar").Style(style.Padding(4, 8), style.Gap(6), style.Align(style.Center), style.Background(theme.Background), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0))
 	var input *ui.TextInputElement
+	var barSig *ui.Signal[string]
 	toggleHistory := func() {
 		if b.popup == popupHistory {
 			b.popup = popupNone
@@ -144,7 +145,7 @@ func (a *App) commandBar(s *Session) {
 		if s.split() {
 			placeholder = locales.CmdBarFocusedPane()
 		}
-		input = textInput(&b.text)
+		input, barSig = textInputQuiet(&b.text)
 		input.Placeholder(placeholder)
 		input.Label(locales.CmdBarLabel())
 		input.Disabled(!live)
@@ -164,8 +165,34 @@ func (a *App) commandBar(s *Session) {
 		return
 	}
 	input.OnTextKey(func(k ui.TextKey) bool {
-		defer touch()
-		return a.barKey(s, k)
+		before := s.bar.popup
+		handled := a.barKey(s, k)
+		if handled {
+			// Sending the line (Enter with no popup) clears the field
+			// itself: only the popup, a movement or giving the keyboard
+			// back shows something to the rest of the window.
+			if before != popupNone || s.bar.popup != popupNone || k.Key != ui.KeyEnter {
+				defer touch()
+			}
+			return true
+		}
+		// The key edits or moves the caret without the app taking it:
+		// note where the caret ends, without remaking the view.
+		a.postUI(func() {
+			if !input.Valid() {
+				return
+			}
+			_, b.caret = input.TextSelection()
+			b.lastText = b.text
+		})
+		return false
+	})
+	ui.Watch(barSig.Get, func(text string, _ string) {
+		if b.text != text {
+			b.text = text
+		}
+		b.caret = b.barCaret(text)
+		b.lastText = text
 	})
 	input.OnFocus(func(on bool) {
 		b.focused = on

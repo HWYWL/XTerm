@@ -138,9 +138,10 @@ func (a *App) openLocalPaneCommand(s *Session, p *pane, cmd, env []string) (*ter
 	opts.NoExitMessage = true
 	var term *terminal.Terminal
 	opts.OnTitle = func(title string) {
-		a.post(func() {
-			if p.term == term {
+		a.postUI(func() {
+			if p.term == term && p.title != title {
 				p.title = title
+				a.dataChanged()
 			}
 		})
 	}

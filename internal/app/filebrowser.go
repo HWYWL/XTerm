@@ -172,9 +172,9 @@ func (a *App) listFolder(f *browserState, read browserDir, ctx context.Context, 
 	seq := f.seq
 	go func() {
 		entries, err := read(ctx, dir)
-		a.post(func() {
+		a.postData(func() bool {
 			if f.seq != seq {
-				return // a later folder was asked for
+				return false // a later folder was asked for
 			}
 			f.loading = false
 			if err != nil {
@@ -182,7 +182,7 @@ func (a *App) listFolder(f *browserState, read browserDir, ctx context.Context, 
 					f.err = &dirError{dir, err}
 					f.pathEdit = f.cwd
 				}
-				return
+				return true
 			}
 			f.err = nil
 			if dir != f.cwd {
@@ -216,6 +216,7 @@ func (a *App) listFolder(f *browserState, read browserDir, ctx context.Context, 
 			if dir != "/" && f.subdirs["/"] == nil {
 				loadSub("/")
 			}
+			return true
 		})
 	}()
 }
@@ -228,13 +229,14 @@ func (a *App) loadSubdirsInto(f *browserState, read browserDir, ctx context.Cont
 	f.treeBusy[dir] = true
 	go func() {
 		entries, err := read(ctx, dir)
-		a.post(func() {
+		a.postData(func() bool {
 			delete(f.treeBusy, dir)
 			if err != nil {
 				f.subdirs[dir] = []string{}
-				return
+				return true
 			}
 			f.subdirs[dir] = dirNames(dir, entries)
+			return true
 		})
 	}()
 }

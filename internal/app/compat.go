@@ -337,6 +337,24 @@ func textInput(v any) *ui.TextInputElement {
 	panic(fmt.Sprintf("textInput: unsupported %T", v))
 }
 
+// textInputQuiet is a text field bound to p whose typing updates p
+// without touching the view: for a bar where what is typed shows in the
+// field itself, and only keys the app takes need a remake.
+func textInputQuiet(p *string) (*ui.TextInputElement, *ui.Signal[string]) {
+	key := siteKey(2)
+	sig := stringSignal(key, p)
+	el := ui.TextInput(sig)
+	rememberTextEl(key, el)
+	opaqueField(el)
+	el.OnChange(func() { *p = sig.Peek() })
+	ui.Watch(sig.Get, func(v, _ string) {
+		if *p != v {
+			*p = v
+		}
+	})
+	return el, sig
+}
+
 func textArea(v any) *ui.TextAreaElement {
 	switch p := v.(type) {
 	case *string:

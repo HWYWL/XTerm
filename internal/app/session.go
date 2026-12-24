@@ -325,7 +325,7 @@ func (a *App) connect(s *Session, secret string) {
 				a.post(func() { a.notify(locales.AgentForwardFailed(describeError(msg))) })
 			}
 		}
-		a.post(func() { a.loggedIn(s.Host) })
+		a.postUI(func() { a.loggedIn(s.Host) })
 		if ctx.Err() != nil { // closed while connecting
 			client.Close()
 			return
@@ -411,20 +411,24 @@ func (a *App) connect(s *Session, secret string) {
 		}
 		sc, err := remotefs.NewClient(client)
 		if err != nil {
-			a.post(func() { s.files.err = &sftpError{err} })
+			a.postUI(func() {
+			s.files.err = &sftpError{err}
+			a.dataChanged()
+		})
 			return
 		}
 		home, _ := sc.Getwd()
 		if home == "" {
 			home = "/"
 		}
-		a.post(func() {
+		a.postUI(func() {
 			if ctx.Err() != nil {
 				sc.Close()
 				return
 			}
 			s.sftp = sc
 			a.openDir(s, home)
+			a.dataChanged()
 		})
 	}()
 }

@@ -8,7 +8,12 @@
 // touch when they finish.
 package uikit
 
-import "github.com/egoist/mygo/ui"
+import (
+	"reflect"
+	"unsafe"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // Rev is the revision signal every single-window bridge followed.
 var Rev = ui.NewSignal(0)
@@ -70,12 +75,38 @@ func ForgetWindow(c *ui.Context) {
 	delete(windowTouches, c)
 }
 
+// menuShowing reports whether a menu of c's window shows, drawn in the
+// window or by the system: a remake would close either.
+func menuShowing(c *ui.Context) bool {
+	if c.PopoverMenuOpen() {
+		return true
+	}
+	// The engine knows of a native menu too, in a field no public
+	// method asks about.
+	v := reflect.ValueOf(c).Elem()
+	f := v.FieldByName("e")
+	if !f.IsValid() || !f.CanAddr() {
+		return false
+	}
+	ef := reflect.NewAt(f.Type(), unsafe.Pointer(f.UnsafeAddr())).Elem()
+	if ef.IsNil() {
+		return false
+	}
+	ev := ef.Elem()
+	m := ev.FieldByName("menuOpen")
+	if !m.IsValid() || !m.CanAddr() {
+		return false
+	}
+	mv := reflect.NewAt(m.Type(), unsafe.Pointer(m.UnsafeAddr())).Elem()
+	return mv.Kind() == reflect.Interface && !mv.IsNil()
+}
+
 // HoldUpdate runs update now, or once the pointer lets go and no drawn
 // menu shows.
 func HoldUpdate(c *ui.Context, update func()) {
 	st := windowTouchOf(c)
 	st.update = update
-	if st.down || c.PopoverMenuOpen() {
+	if st.down || menuShowing(c) {
 		st.pending = true
 		return
 	}
@@ -87,7 +118,7 @@ func HoldUpdate(c *ui.Context, update func()) {
 func HoldDataUpdate(c *ui.Context, update func()) {
 	st := windowTouchOf(c)
 	st.dataUpdate = update
-	if st.down || c.PopoverMenuOpen() {
+	if st.down || menuShowing(c) {
 		st.dataPending = true
 		return
 	}
@@ -105,7 +136,7 @@ func FlushUpdate(c *ui.Context) {
 	st.scheduled = true
 	c.Post(func() {
 		st.scheduled = false
-		if st.down || c.PopoverMenuOpen() {
+		if st.down || menuShowing(c) {
 			return
 		}
 		whole := st.pending

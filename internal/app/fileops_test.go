@@ -23,6 +23,11 @@ func (f *editorFixture) settled(t *testing.T) {
 		d := f.a.fileDlg
 		return (d == nil || !d.busy && !d.motion.goingOut()) && !f.s.files.loading && len(f.s.files.treeBusy) == 0
 	})
+	// Let the dialog layer that just closed leave the frames before the
+	// panel takes a click.
+	for range 5 {
+		f.tt.Frame()
+	}
 }
 
 func (f *editorFixture) exists(name string) bool {
@@ -33,7 +38,15 @@ func (f *editorFixture) exists(name string) bool {
 // menu right-clicks the row of name and chooses item from its menu.
 func (f *editorFixture) menu(t *testing.T, name, item string) {
 	t.Helper()
-	f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, name)))
+	// A dialog that just closed may still be playing its exit over the
+	// panel for a few frames; wait for the right-click to reach the row.
+	for range 60 {
+		f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, name)))
+		if f.tt.SystemMenu() != nil || menuOpen(f.tt) {
+			break
+		}
+		f.tt.Frame()
+	}
 	if err := chooseMenuItem(f.tt, item); err != nil {
 		t.Fatalf("%s: %v; menu %q", name, err, menuLabels(f.tt))
 	}

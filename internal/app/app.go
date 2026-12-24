@@ -432,6 +432,12 @@ func New(plat Platform) *App {
 	return a
 }
 
+// postUI runs fn on the UI thread and redraws nothing by itself: fn
+// touches what it changed.
+func (a *App) postUI(fn func()) {
+	a.plat.Post(fn)
+}
+
 func (a *App) post(fn func()) {
 	a.plat.Post(func() {
 		fn()

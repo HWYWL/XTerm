@@ -54,10 +54,10 @@ func (f *editorFixture) showInTree(t *testing.T, p string) {
 	base := path.Base(p)
 	for i := range tree.Rows() {
 		if tree.Item(i) == p {
-			tree.List.ScrollIntoView(i)
 			// A virtual tree scrolls to a far row over frames, measuring
-			// the rows above it; draw frames until the row shows.
+			// the rows above it; aim it again each frame until it shows.
 			for range 5000 {
+				tree.List.ScrollIntoView(i)
 				f.tt.Frame()
 				if _, ok := f.tt.Find(base); ok {
 					return

@@ -289,6 +289,22 @@ func setTextSelection(el any, start, end int) {
 	set(el)
 }
 
+// opaqueField gives a text field the surface color it shows, opaque,
+// so that a frame repainting only the field for its blinking caret has
+// a color of its own over what is behind it rather than a translucent
+// fill the renderer's partial update can leave blinking.
+func opaqueField(el interface{ Style(...style.Attr) ui.Element }) {
+	bg := opaqueOver(theme.Surface, theme.Background)
+	el.Style(style.Background(bg), style.BorderColor(opaqueOver(theme.Border, bg)))
+}
+
+// opaqueOver composites fg over the opaque bg, as the window paints it.
+func opaqueOver(fg, bg style.Color) style.Color {
+	a := float32(fg.A) / 255
+	mix := func(f, b uint8) uint8 { return uint8(float32(f)*a + float32(b)*(1-a) + 0.5) }
+	return style.RGBA(mix(fg.R, bg.R), mix(fg.G, bg.G), mix(fg.B, bg.B), 1)
+}
+
 func textInput(v any) *ui.TextInputElement {
 	switch p := v.(type) {
 	case *string:
@@ -307,11 +323,16 @@ func textInput(v any) *ui.TextInputElement {
 			*p = v
 			touch()
 		})
+		opaqueField(el)
 		return el
 	case *ui.Signal[string]:
-		return ui.TextInput(p)
+		el := ui.TextInput(p)
+		opaqueField(el)
+		return el
 	case string:
-		return ui.TextInput(ui.NewSignal(p))
+		el := ui.TextInput(ui.NewSignal(p))
+		opaqueField(el)
+		return el
 	}
 	panic(fmt.Sprintf("textInput: unsupported %T", v))
 }
@@ -334,11 +355,16 @@ func textArea(v any) *ui.TextAreaElement {
 			*p = v
 			touch()
 		})
+		opaqueField(el)
 		return el
 	case *ui.Signal[string]:
-		return ui.TextArea(p)
+		el := ui.TextArea(p)
+		opaqueField(el)
+		return el
 	case string:
-		return ui.TextArea(ui.NewSignal(p))
+		el := ui.TextArea(ui.NewSignal(p))
+		opaqueField(el)
+		return el
 	}
 	panic(fmt.Sprintf("textArea: unsupported %T", v))
 }
@@ -349,6 +375,7 @@ func searchField(v any) *ui.TextInputElement {
 		key := siteKey(2)
 		sig := stringSignal(key, p)
 		el := ui.SearchField(sig)
+		opaqueField(el)
 		rememberTextEl(key, el)
 		el.OnChange(func() {
 			*p = sig.Peek()
@@ -363,9 +390,13 @@ func searchField(v any) *ui.TextInputElement {
 		})
 		return el
 	case *ui.Signal[string]:
-		return ui.SearchField(p)
+		el := ui.SearchField(p)
+		opaqueField(el)
+		return el
 	case string:
-		return ui.SearchField(ui.NewSignal(p))
+		el := ui.SearchField(ui.NewSignal(p))
+		opaqueField(el)
+		return el
 	}
 	panic(fmt.Sprintf("searchField: unsupported %T", v))
 }

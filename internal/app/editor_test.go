@@ -18,6 +18,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -64,14 +65,14 @@ func editorWindow(t *testing.T, a *App, p *fakePlatform) *ui.Tester {
 		t.Fatal("the connection editor is not open")
 	}
 	tt := p.show(t, WindowEditor)
-	tt.Frame()
+	frame(tt)
 	return tt
 }
 
 // fieldValue is the text of the text field labeled label.
 func fieldValue(t *testing.T, tt *ui.Tester, label string) string {
 	t.Helper()
-	for _, role := range []ui.Role{ui.RoleTextField, ui.RoleComboBox} {
+	for _, role := range []ui.AccessRole{ui.RoleTextField, ui.RoleComboBox} {
 		if f, ok := tt.AccessByRole(role, label); ok {
 			return f.Value
 		}
@@ -91,7 +92,7 @@ func typeInto(t *testing.T, tt *ui.Tester, label, text string) {
 		t.Fatalf("no field %q", label)
 	}
 	b := f.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	if !tt.Focused(label) {
 		t.Fatalf("%s not focused", label)
 	}
@@ -116,7 +117,7 @@ func savedHosts(a *App) *[]byte {
 func TestEditorNewFromManager(t *testing.T) {
 	a, p := testApp(t)
 	saved := savedHosts(a)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = mainWin
 	// With no hosts, the manager opens on a new one.
 	managerKey := a.shortcut(scManager)
@@ -154,13 +155,13 @@ func TestEditorNewFromManager(t *testing.T) {
 	}
 	saveShot(t, tt, "editor-errors-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("请填写主机") || !tt.HasText("端口应为 1 到 65535") || !tt.HasText("确定") {
 		t.Errorf("errors not in Chinese; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "editor-errors-zh.png")
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	// The errors follow the fields as they are fixed.
 	typeInto(t, tt, locales.FieldHost(), "example.com")
@@ -194,7 +195,7 @@ func TestEditorNewFromManager(t *testing.T) {
 		t.Errorf("redraws %d, manager %v", p.redraws-redraws, a.windowOpen(WindowManager))
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	if it, _ := a.manager.chosen(); it.host != h.ID || !manager.HasText("example.com") || !manager.HasText("2222") || !manager.HasText("deploy") {
 		t.Errorf("manager does not list it (chosen %v); texts %q", it, manager.Texts())
 	}
@@ -222,16 +223,16 @@ func TestEditorEditKeepsFields(t *testing.T) {
 	a.hosts.Add(&h)
 	a.passwords["h1"] = "phrase"
 	a.proxySecrets()["proxy/h1"] = "pp"
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = mainWin
 	a.openManager()
 	if a.windowOpen(WindowEditor) {
 		t.Fatal("the editor opened with hosts to list")
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
-	manager.RightClickAt(rowCenter(t, manager, "web"))
-	if err := manager.ChooseMenuItem(locales.Edit()); err != nil {
+	frame(manager)
+	manager.RightClickAt(ptOf(rowCenter(t, manager, "web")))
+	if err := chooseMenuItem(manager, locales.Edit()); err != nil {
 		t.Fatal(err)
 	}
 	if spec := p.windows[WindowEditor].spec; spec.Title() != locales.EditConnection() {
@@ -510,7 +511,7 @@ func TestEditorKeyFile(t *testing.T) {
 	if asked := p.pickers(); len(asked) != 1 || asked[0] != (filePick{WindowEditor, locales.ChooseKeyFile(), filepath.Join(home, ".ssh")}) {
 		t.Errorf("asked %+v", asked)
 	}
-	tt.Frame()
+	frame(tt)
 	if fieldValue(t, tt, locales.FieldKeyFile()) != key || tt.HasText(locales.ErrKeyFileRequired()) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -578,7 +579,7 @@ func TestEditorHostDeleted(t *testing.T) {
 			}
 			if how == "soft-deleted" {
 				p.SetLocale("zh-Hans")
-				tt.Frame()
+				frame(tt)
 				if !tt.HasText("此连接已被删除") {
 					t.Errorf("not in Chinese; texts %q", tt.Texts())
 				}
@@ -792,8 +793,8 @@ func TestKeySequences(t *testing.T) {
 				t.Skip("no terminal:", err)
 			}
 			defer term.Close()
-			tt := ui.NewTester(func(c *ui.Context) { terminal.View(c, term).Fill().AutoFocus() }, 400, 200)
-			tt.Frame()
+			tt := ui.NewTester(func() { terminal.View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, float32(400), float32(200))
+			frame(tt)
 			for _, k := range tc.keys {
 				tt.Key(k.mods, k.key)
 				if got := conn.sent(t, term); got != k.want {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -20,46 +21,46 @@ func newTheme(t *ui.Theme) *ui.Theme {
 	t.Font = "Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, WenQuanYi Zen Hei, system-ui"
 	t.Radius = 10
 	if t.Dark {
-		t.Background = ui.Hex("#070a13")
-		t.Surface = ui.RGBA(255, 255, 255, 0.055)
-		t.SurfaceHover = ui.RGBA(255, 255, 255, 0.085)
-		t.SurfacePressed = ui.RGBA(255, 255, 255, 0.115)
-		t.Border = ui.RGBA(255, 255, 255, 0.115)
-		t.Text = ui.Hex("#e9eefb")
-		t.TextMuted = ui.RGBA(233, 238, 251, 0.64)
-		t.Accent = ui.Hex("#63c8ff")
-		t.AccentHover = ui.Hex("#86d6ff")
-		t.AccentPressed = ui.Hex("#3aa9e0")
-		t.AccentText = ui.Hex("#04202e")
-		t.Danger = ui.Hex("#ff6b6b")
-		t.Warning = ui.Hex("#ffc861")
-		t.Success = ui.Hex("#3ddc97")
-		t.Selection = ui.RGBA(99, 200, 255, 0.30)
-		t.Focus = ui.Hex("#63c8ff")
-		t.Inverse = ui.Hex("#101422")
-		t.InverseText = ui.Hex("#e9eefb")
-		t.Scrollbar = ui.RGBA(255, 255, 255, 0.18)
+		t.Background = s.Hex("#070a13")
+		t.Surface = s.RGBA(255, 255, 255, 0.055)
+		t.SurfaceHover = s.RGBA(255, 255, 255, 0.085)
+		t.SurfacePressed = s.RGBA(255, 255, 255, 0.115)
+		t.Border = s.RGBA(255, 255, 255, 0.115)
+		t.Text = s.Hex("#e9eefb")
+		t.TextMuted = s.RGBA(233, 238, 251, 0.64)
+		t.Accent = s.Hex("#63c8ff")
+		t.AccentHover = s.Hex("#86d6ff")
+		t.AccentPressed = s.Hex("#3aa9e0")
+		t.AccentText = s.Hex("#04202e")
+		t.Danger = s.Hex("#ff6b6b")
+		t.Warning = s.Hex("#ffc861")
+		t.Success = s.Hex("#3ddc97")
+		t.Selection = s.RGBA(99, 200, 255, 0.30)
+		t.Focus = s.Hex("#63c8ff")
+		t.Inverse = s.Hex("#101422")
+		t.InverseText = s.Hex("#e9eefb")
+		t.Scrollbar = s.RGBA(255, 255, 255, 0.18)
 		return t
 	}
-	t.Background = ui.Hex("#eef2fa")
-	t.Surface = ui.RGBA(255, 255, 255, 0.62)
-	t.SurfaceHover = ui.RGBA(255, 255, 255, 0.78)
-	t.SurfacePressed = ui.RGBA(255, 255, 255, 0.90)
-	t.Border = ui.RGBA(13, 23, 40, 0.10)
-	t.Text = ui.Hex("#0d1728")
-	t.TextMuted = ui.RGBA(13, 23, 40, 0.64)
-	t.Accent = ui.Hex("#0a7cff")
-	t.AccentHover = ui.Hex("#2b8dff")
-	t.AccentPressed = ui.Hex("#0060d0")
-	t.AccentText = ui.Hex("#ffffff")
-	t.Danger = ui.Hex("#e0453f")
-	t.Warning = ui.Hex("#b8790a")
-	t.Success = ui.Hex("#12a878")
-	t.Selection = ui.RGBA(10, 124, 255, 0.22)
-	t.Focus = ui.Hex("#0a7cff")
-	t.Inverse = ui.Hex("#0d1728")
-	t.InverseText = ui.Hex("#ffffff")
-	t.Scrollbar = ui.RGBA(13, 23, 40, 0.22)
+	t.Background = s.Hex("#eef2fa")
+	t.Surface = s.RGBA(255, 255, 255, 0.62)
+	t.SurfaceHover = s.RGBA(255, 255, 255, 0.78)
+	t.SurfacePressed = s.RGBA(255, 255, 255, 0.90)
+	t.Border = s.RGBA(13, 23, 40, 0.10)
+	t.Text = s.Hex("#0d1728")
+	t.TextMuted = s.RGBA(13, 23, 40, 0.64)
+	t.Accent = s.Hex("#0a7cff")
+	t.AccentHover = s.Hex("#2b8dff")
+	t.AccentPressed = s.Hex("#0060d0")
+	t.AccentText = s.Hex("#ffffff")
+	t.Danger = s.Hex("#e0453f")
+	t.Warning = s.Hex("#b8790a")
+	t.Success = s.Hex("#12a878")
+	t.Selection = s.RGBA(10, 124, 255, 0.22)
+	t.Focus = s.Hex("#0a7cff")
+	t.Inverse = s.Hex("#0d1728")
+	t.InverseText = s.Hex("#ffffff")
+	t.Scrollbar = s.RGBA(13, 23, 40, 0.22)
 	return t
 }
 
@@ -80,109 +81,110 @@ var (
 
 // useTheme gives the frame c builds the app's theme for its appearance,
 // and makes it, with its palette, theme and colors.
-func useTheme(c *ui.Context) {
+func useTheme() {
+	c := ui.Current()
+	c.SetThemes(lightTheme, darkTheme)
 	theme, colors = lightTheme, &lightColors
 	if c.Theme().Dark {
 		theme, colors = darkTheme, &darkColors
 	}
-	c.SetTheme(theme)
 }
 
 // palette is the app's colors besides its theme's, for one appearance.
 type palette struct {
 	// sidebar is the gray of the side panel, as FinalShell's, and of the
 	// bars around the file editor's text.
-	sidebar ui.Color
+	sidebar s.Color
 	// line divides parts of a window: under tab strips and toolbars,
 	// between toolbar groups, around the file editor's text.
-	line ui.Color
+	line s.Color
 	// rowLine is the fainter line between the rows of a list.
-	rowLine ui.Color
+	rowLine s.Color
 	// frame outlines the side panel's tables and divides its halves.
-	frame ui.Color
+	frame s.Color
 	// procHeadText is the process table's header's text: the tables keep
 	// no background, only their border.
-	procHeadText ui.Color
+	procHeadText s.Color
 	// cpu, mem and swap fill the side panel's usage bars, with the
 	// theme's text over them. cpuRing, memRing and diskRing stroke the
 	// monitor's ring gauges, which need a color that reads on its own.
-	cpu, mem, swap, disk    ui.Color
-	cpuRing, memRing, diskRing ui.Color
+	cpu, mem, swap, disk       s.Color
+	cpuRing, memRing, diskRing s.Color
 	// tx and rx are the upload and download speeds.
-	tx, rx ui.Color
+	tx, rx s.Color
 	// tableHead is the header row of the start page's table; note is the
 	// box of details in a dialog.
-	tableHead, note ui.Color
+	tableHead, note s.Color
 	// dangerBanner and warningBanner fill the file editor's notes above
 	// the text.
-	dangerBanner, warningBanner ui.Color
+	dangerBanner, warningBanner s.Color
 	// problemText and warningText are the shortcuts page's notes on a
 	// key: one that cannot be used, and a conflict.
-	problemText, warningText ui.Color
+	problemText, warningText s.Color
 	// activeLine is the line with the caret in the file editor, and
 	// lineNumber its line numbers.
-	activeLine, lineNumber ui.Color
+	activeLine, lineNumber s.Color
 }
 
 var lightColors = palette{
-	sidebar:       ui.RGBA(255, 255, 255, 0.55),
-	line:          ui.RGBA(13, 23, 40, 0.07),
-	rowLine:       ui.RGBA(13, 23, 40, 0.04),
-	frame:         ui.RGBA(13, 23, 40, 0.10),
-	procHeadText:  ui.Hex("#0d1728"),
-	cpu:           ui.Hex("#2F6BFF").Alpha(0.38),
-	mem:           ui.Hex("#8250DF").Alpha(0.34),
-	swap:          ui.Hex("#93A3B8").Alpha(0.45),
-	cpuRing:       ui.Hex("#2F6BFF"),
-	memRing:       ui.Hex("#8250DF"),
-	diskRing:      ui.Hex("#128A3E"),
-	disk:          ui.Hex("#128A3E").Alpha(0.34),
-	tx:            ui.Hex("#c2580a"),
-	rx:            ui.Hex("#0b8256"),
-	tableHead:     ui.RGBA(255, 255, 255, 0.60),
-	note:          ui.RGBA(13, 23, 40, 0.05),
-	dangerBanner:  ui.RGBA(224, 69, 63, 0.10),
-	warningBanner: ui.RGBA(184, 121, 10, 0.12),
-	problemText:   ui.Hex("#b3261e"),
-	warningText:   ui.Hex("#8a5f00"),
-	activeLine:    ui.RGBA(10, 124, 255, 0.07),
-	lineNumber:    ui.RGBA(13, 23, 40, 0.40),
+	sidebar:       s.RGBA(255, 255, 255, 0.55),
+	line:          s.RGBA(13, 23, 40, 0.07),
+	rowLine:       s.RGBA(13, 23, 40, 0.04),
+	frame:         s.RGBA(13, 23, 40, 0.10),
+	procHeadText:  s.Hex("#0d1728"),
+	cpu:           s.Hex("#2F6BFF").Alpha(0.38),
+	mem:           s.Hex("#8250DF").Alpha(0.34),
+	swap:          s.Hex("#93A3B8").Alpha(0.45),
+	cpuRing:       s.Hex("#2F6BFF"),
+	memRing:       s.Hex("#8250DF"),
+	diskRing:      s.Hex("#128A3E"),
+	disk:          s.Hex("#128A3E").Alpha(0.34),
+	tx:            s.Hex("#c2580a"),
+	rx:            s.Hex("#0b8256"),
+	tableHead:     s.RGBA(255, 255, 255, 0.60),
+	note:          s.RGBA(13, 23, 40, 0.05),
+	dangerBanner:  s.RGBA(224, 69, 63, 0.10),
+	warningBanner: s.RGBA(184, 121, 10, 0.12),
+	problemText:   s.Hex("#b3261e"),
+	warningText:   s.Hex("#8a5f00"),
+	activeLine:    s.RGBA(10, 124, 255, 0.07),
+	lineNumber:    s.RGBA(13, 23, 40, 0.40),
 }
 
 // darkColors are lightColors for the dark theme's background (#18181b):
 // the panels a little lighter than it, the tables in them darker, and
 // the fills under text deep enough for the theme's light text.
 var darkColors = palette{
-	sidebar:       ui.RGBA(255, 255, 255, 0.020),
-	line:          ui.RGBA(255, 255, 255, 0.060),
-	rowLine:       ui.RGBA(255, 255, 255, 0.035),
-	frame:         ui.RGBA(255, 255, 255, 0.115),
-	procHeadText:  ui.Hex("#e9eefb"),
-	cpu:           ui.Hex("#2F6BFF").Alpha(0.60),
-	mem:           ui.Hex("#8250DF").Alpha(0.60),
-	swap:          ui.Hex("#93A3B8").Alpha(0.60),
-	cpuRing:       ui.Hex("#2F6BFF"),
-	memRing:       ui.Hex("#8250DF"),
-	diskRing:      ui.Hex("#128A3E"),
-	disk:          ui.Hex("#128A3E").Alpha(0.60),
-	tx:            ui.Hex("#ffb37a"),
-	rx:            ui.Hex("#7ee0c0"),
-	tableHead:     ui.RGBA(255, 255, 255, 0.045),
-	note:          ui.RGBA(255, 255, 255, 0.055),
-	dangerBanner:  ui.RGBA(255, 107, 107, 0.13),
-	warningBanner: ui.RGBA(255, 200, 97, 0.13),
-	problemText:   ui.Hex("#ff8a8a"),
-	warningText:   ui.Hex("#ffcb6b"),
-	activeLine:    ui.RGBA(255, 255, 255, 0.045),
-	lineNumber:    ui.RGBA(233, 238, 251, 0.38),
+	sidebar:       s.RGBA(255, 255, 255, 0.020),
+	line:          s.RGBA(255, 255, 255, 0.060),
+	rowLine:       s.RGBA(255, 255, 255, 0.035),
+	frame:         s.RGBA(255, 255, 255, 0.115),
+	procHeadText:  s.Hex("#e9eefb"),
+	cpu:           s.Hex("#2F6BFF").Alpha(0.60),
+	mem:           s.Hex("#8250DF").Alpha(0.60),
+	swap:          s.Hex("#93A3B8").Alpha(0.60),
+	cpuRing:       s.Hex("#2F6BFF"),
+	memRing:       s.Hex("#8250DF"),
+	diskRing:      s.Hex("#128A3E"),
+	disk:          s.Hex("#128A3E").Alpha(0.60),
+	tx:            s.Hex("#ffb37a"),
+	rx:            s.Hex("#7ee0c0"),
+	tableHead:     s.RGBA(255, 255, 255, 0.045),
+	note:          s.RGBA(255, 255, 255, 0.055),
+	dangerBanner:  s.RGBA(255, 107, 107, 0.13),
+	warningBanner: s.RGBA(255, 200, 97, 0.13),
+	problemText:   s.Hex("#ff8a8a"),
+	warningText:   s.Hex("#ffcb6b"),
+	activeLine:    s.RGBA(255, 255, 255, 0.045),
+	lineNumber:    s.RGBA(233, 238, 251, 0.38),
 }
 
 // Colors that read on both backgrounds.
 var (
 	// folderColor is the app's own folder icon.
-	folderColor = ui.Hex("#eab308")
+	folderColor = s.Hex("#eab308")
 	// The side panel's charts: upload, download and latency.
-	txChart, rxChart, latencyChart = ui.Hex("#fb923c"), ui.Hex("#60a5fa"), ui.Hex("#4ade80")
+	txChart, rxChart, latencyChart = s.Hex("#fb923c"), s.Hex("#60a5fa"), s.Hex("#4ade80")
 )
 
 // codeThemes are the file editor's colors on each theme: the editor's

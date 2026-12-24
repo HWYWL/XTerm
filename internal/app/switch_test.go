@@ -17,7 +17,7 @@ import (
 func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]color.RGBA) {
 	t.Helper()
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	shows := map[*Session]color.RGBA{}
@@ -28,7 +28,7 @@ func switchApp(t *testing.T, steps []string) (*App, *ui.Tester, map[*Session]col
 			coloredSession(t, a, step, len(shows))
 			a.active = len(a.sessions) - 1
 		}
-		tt.Frame()
+		frame(tt)
 		if s := a.current(); !s.isNewTab() {
 			shows[s] = tt.Image().RGBAAt(termSpotX, termSpotY)
 		}
@@ -77,7 +77,9 @@ func rowCenters(t *testing.T, a *App, tt *ui.Tester) [][2]float32 {
 }
 
 // checkShows fails unless row i is selected and its terminal shows, or
-// the start page for a new tab, in this frame and the next.
+// the start page for a new tab, in this frame and the next. The selected
+// terminal's view asks for a refresh as it is made, which MyGo 1.0 lays
+// out in the next frame, so the frame is drawn before the pixels are read.
 func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RGBA, i int, how string) {
 	t.Helper()
 	want := a.sessions[i]
@@ -85,6 +87,7 @@ func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RG
 		if got := a.current(); got != want {
 			t.Fatalf("%s row %d (%s): row %d selected%s", how, i, want.label(), a.active, when)
 		}
+		frame(tt)
 		px := tt.Image().RGBAAt(termSpotX, termSpotY)
 		start := tt.HasText(locales.QuickConnect())
 		if want.isNewTab() {
@@ -104,7 +107,6 @@ func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RG
 				t.Errorf("%s row %d (%s): the terminal shows %v, want %v%s", how, i, want.label(), px, shows[want], when)
 			}
 		}
-		tt.Frame()
 	}
 }
 
@@ -139,7 +141,7 @@ func TestClickSessionRowSelectsIt(t *testing.T) {
 				order = append(order, i)
 			}
 			for _, i := range order {
-				tt.ClickAt(centers[i][0], centers[i][1])
+				tt.ClickAt(ui.Point{X: centers[i][0], Y: centers[i][1]})
 				checkShows(t, a, tt, shows, i, "click")
 			}
 			if k.name == "interleaved" {
@@ -157,9 +159,9 @@ func TestClickSessionRowSelectsIt(t *testing.T) {
 			checkShows(t, a, tt, shows, n-1, "previous tab around to")
 			tt.Key(digit.Mods, digitKeys[1])
 			checkShows(t, a, tt, shows, 1, "switch tab to")
-			tt.ClickAt(centers[n-1][0], centers[n-1][1])
+			tt.ClickAt(ui.Point{X: centers[n-1][0], Y: centers[n-1][1]})
 			checkShows(t, a, tt, shows, n-1, "click after the keys")
-			tt.ClickAt(centers[0][0], centers[0][1])
+			tt.ClickAt(ui.Point{X: centers[0][0], Y: centers[0][1]})
 			checkShows(t, a, tt, shows, 0, "click after the keys")
 		})
 	}
@@ -176,23 +178,21 @@ func TestDoubleClickRowReconnects(t *testing.T) {
 	// Refused at once: the reconnect only has to start.
 	bravo.Host.Addr, bravo.Host.Port = "127.0.0.1", 1
 	a.passwords[bravo.Host.ID] = "secret"
-	tt.Frame()
+	frame(tt)
 	centers := rowCenters(t, a, tt)
 
-	tt.ClickAt(centers[1][0], centers[1][1])
-	tt.Frame()
+	tt.ClickAt(ui.Point{X: centers[1][0], Y: centers[1][1]})
+	frame(tt)
 	if a.current() != bravo || bravo.status != statusClosed {
 		t.Fatalf("a click: row %d selected, bravo %v", a.active, bravo.status)
 	}
-	tt.ClickAt(centers[0][0], centers[0][1])
-	tt.ClickAt(centers[0][0], centers[0][1])
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: centers[0][0], Y: centers[0][1]})
+	frame(tt)
 	if a.current() != alpha || alpha.status != statusConnected {
 		t.Fatalf("a double click on alpha: row %d selected, alpha %v", a.active, alpha.status)
 	}
-	tt.ClickAt(centers[1][0], centers[1][1])
-	tt.ClickAt(centers[1][0], centers[1][1])
-	tt.Frame()
+	doubleClickAt(tt, ui.Point{X: centers[1][0], Y: centers[1][1]})
+	frame(tt)
 	if a.current() != bravo || bravo.status != statusConnecting {
 		t.Fatalf("a double click on bravo: row %d selected, bravo %v", a.active, bravo.status)
 	}

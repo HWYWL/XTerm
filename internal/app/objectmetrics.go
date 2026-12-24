@@ -269,10 +269,12 @@ func (a *App) startObjectMonitor(s *Session, ctx context.Context, store objectst
 			case <-ctx.Done():
 				return
 			case now := <-sample.C:
-				a.post(func() {
-					if ctx.Err() == nil {
-						s.sampleObjectMeter(now)
+				a.postData(func() bool {
+					if ctx.Err() != nil {
+						return false
 					}
+					s.sampleObjectMeter(now)
+					return true
 				})
 			case <-probe.C:
 				a.probeObject(s, ctx, store)
@@ -289,10 +291,12 @@ func (a *App) probeObject(s *Session, ctx context.Context, store objectstore.Sto
 		defer cancel()
 		start := time.Now()
 		err := store.Probe(pctx)
-		a.post(func() {
-			if ctx.Err() == nil {
-				s.noteObjectProbe(start, err)
+		a.postData(func() bool {
+			if ctx.Err() != nil {
+				return false
 			}
+			s.noteObjectProbe(start, err)
+			return true
 		})
 	}()
 }

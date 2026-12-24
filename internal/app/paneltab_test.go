@@ -39,9 +39,9 @@ func panelApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, *Session, *Session
 	a.active = 0
 	a.processes.api = demoProcesses()
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, p, tt, web, db
 }
 
@@ -68,7 +68,7 @@ func TestPanelRow(t *testing.T) {
 	if err := tt.Click(locales.OpenPanelTab()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if got, want := rowNames(a), []string{"web-1", "web-1 | Processes", "db-1"}; !slices.Equal(got, want) {
 		t.Fatalf("rows %q, want %q", got, want)
 	}
@@ -80,7 +80,7 @@ func TestPanelRow(t *testing.T) {
 		t.Fatal("the panel row does not read its session")
 	}
 	p.until(t, "the processes", func() bool { return web.procs.loaded })
-	tt.Frame()
+	frame(tt)
 
 	// The bottom panel alone, at the top of the main area: no terminal.
 	if r, ok := tt.Find(locales.BackToTerminal()); !ok || r.Y > 40+2*cardGap {
@@ -108,26 +108,26 @@ func TestPanelRow(t *testing.T) {
 	if err := tt.Click(locales.TabNetwork()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if panel.panelTab != tabNetwork || a.bottomTab != tabProcesses || listLabel(panel) != "web-1 | Network" {
 		t.Errorf("panel on %d, session on %d, label %q", panel.panelTab, a.bottomTab, listLabel(panel))
 	}
 	inList("Network")
 	// The Processes tab opens on the panel row.
 	a.setLeftPage(leftSystem)
-	tt.Frame()
+	frame(tt)
 	a.openProcesses()
-	tt.Frame()
+	frame(tt)
 	if panel.panelTab != tabProcesses || a.current() != panel {
 		t.Errorf("after the monitor's click: tab %d, active %d", panel.panelTab, a.active)
 	}
 	a.setLeftPage(leftSessions)
-	tt.Frame()
+	frame(tt)
 
 	// Terminal actions do nothing on it.
 	fs := a.shortcut(scFullScreen)
 	tt.Key(fs.Mods, fs.Key)
-	tt.Frame()
+	frame(tt)
 	if a.fullScreen.on || a.terminalLive() {
 		t.Error("full screen on the panel row")
 	}
@@ -142,26 +142,26 @@ func TestPanelRow(t *testing.T) {
 
 	// Its context menu: back to the terminal, or close.
 	if r, ok := tt.Find(locales.TabProcesses()); ok {
-		tt.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	}
-	if got, want := tt.Menu(), []string{locales.BackToTerminal(), "-", locales.Close()}; !slices.Equal(got, want) {
+	if got, want := menuLabels(tt), []string{locales.BackToTerminal(), "-", locales.Close()}; !slices.Equal(got, want) {
 		t.Errorf("menu %q, want %q", got, want)
 	}
-	if err := tt.ChooseMenuItem(locales.BackToTerminal()); err != nil {
+	if err := chooseMenuItem(tt, locales.BackToTerminal()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.current() != web || tt.Image().RGBAAt(termSpotX, termSpotY) != termColor {
 		t.Errorf("Back to terminal selected %d", a.active)
 	}
 
 	// The button again selects the same panel row, on its own tab.
 	a.bottomTab = tabFiles
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.OpenPanelTab()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.sessions) != 3 || a.current() != panel || panel.panelTab != tabProcesses {
 		t.Fatalf("rows %q, active %d, tab %d", rowNames(a), a.active, panel.panelTab)
 	}
@@ -169,7 +169,7 @@ func TestPanelRow(t *testing.T) {
 	if err := tt.Click(locales.BackToTerminal()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.current() != web || len(a.sessions) != 3 {
 		t.Errorf("Back to terminal: active %d, rows %q", a.active, rowNames(a))
 	}
@@ -177,7 +177,7 @@ func TestPanelRow(t *testing.T) {
 	// Closing the session closes its panel row, and only that session.
 	a.active = 1
 	a.closeSession(web)
-	tt.Frame()
+	frame(tt)
 	if got := rowNames(a); !slices.Equal(got, []string{"db-1"}) || a.current() != db {
 		t.Errorf("after closing web-1: rows %q, active %d", got, a.active)
 	}
@@ -187,11 +187,11 @@ func TestPanelRow(t *testing.T) {
 
 	// Closing a panel row ends nothing.
 	a.openPanelTab(db, tabFiles)
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.Close()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if got := rowNames(a); !slices.Equal(got, []string{"db-1"}) || a.current() != db || db.status != statusConnected {
 		t.Errorf("after closing the panel row: rows %q, active %d, status %v", got, a.active, db.status)
 	}
@@ -240,9 +240,9 @@ func TestPanelRowDrag(t *testing.T) {
 	demoSession(a, "bravo", "2")
 	a.active = 0
 	a.openPanelTab(x, tabFiles)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	fx, fy := rowCenter(t, tt, "alpha")
 	_, by := rowCenter(t, tt, "bravo")
 	dragTo(tt, fx, fy, fx, by+14)
@@ -318,7 +318,7 @@ func TestPanelRowSharesConnection(t *testing.T) {
 	h := &config.Host{ID: "web", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
@@ -327,11 +327,14 @@ func TestPanelRowSharesConnection(t *testing.T) {
 			s.hostKeyQ.Answer <- true
 			s.hostKeyQ = nil
 		}
-		return s.status == statusFailed || s.files.cwd == home && !s.files.loading
+		return s.status == statusFailed || s.files.cwd != "" && !s.files.loading
 	})
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))
 	}
+	// The server's own path for its home, as pkg/sftp spells it on this
+	// system (a Windows path comes back as /C:/...).
+	remote := s.files.cwd
 	t.Cleanup(a.CloseAll)
 
 	// Files: the panel row browses the session's folder, and the
@@ -339,25 +342,25 @@ func TestPanelRowSharesConnection(t *testing.T) {
 	if err := tt.Click(locales.OpenPanelTab()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	panel := a.current()
 	if !panel.isPanelTab() || panel.panelTab != tabFiles || !tt.HasText("srv") {
 		t.Fatalf("panel row on %d; texts %q", panel.panelTab, tt.Texts())
 	}
-	a.openDir(s, path.Join(home, "srv/www"))
-	p.until(t, "srv/www", func() bool { return s.files.cwd == path.Join(home, "srv/www") && !s.files.loading })
-	tt.Frame()
+	a.openDir(s, path.Join(remote, "srv/www"))
+	p.until(t, "srv/www", func() bool { return s.files.cwd == path.Join(remote, "srv/www") && !s.files.loading })
+	frame(tt)
 	if !tt.HasText("index.html") {
 		t.Errorf("the panel row does not list srv/www; texts %q", tt.Texts())
 	}
 	if err := tt.Click(locales.ParentFolder()); err != nil {
 		t.Fatal(err)
 	}
-	p.until(t, "srv", func() bool { return s.files.cwd == path.Join(home, "srv") && !s.files.loading })
+	p.until(t, "srv", func() bool { return s.files.cwd == path.Join(remote, "srv") && !s.files.loading })
 	if err := tt.Click(locales.BackToTerminal()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.current() != s || !tt.HasText("www") || tt.HasText("index.html") {
 		t.Errorf("the session's row does not show srv; texts %q", tt.Texts())
 	}
@@ -365,13 +368,13 @@ func TestPanelRowSharesConnection(t *testing.T) {
 	// Processes: read over the session's connection, while the panel row
 	// shows them.
 	a.openPanelTab(s, tabFiles)
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.TabProcesses()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the processes", func() bool { return s.procs.loaded })
-	tt.Frame()
+	frame(tt)
 	asked := procs.asked()
 	if len(asked) == 0 || slices.ContainsFunc(asked, func(c *ssh.Client) bool { return c != s.client }) {
 		t.Errorf("read over %v, want the session's %p", asked, s.client)
@@ -418,34 +421,34 @@ func TestPanelRowScreenshots(t *testing.T) {
 	if err := tt.Click(locales.OpenPanelTab()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if got, want := rowNames(a), []string{"web-1", "web-1 | Network", "db-1"}; !slices.Equal(got, want) {
 		t.Fatalf("rows %q, want %q", got, want)
 	}
 	for _, lang := range []string{"en", "zh-Hans"} {
 		a.setLanguage(lang)
 		a.current().panelTab = tabNetwork
-		tt.Frame()
+		frame(tt)
 		if lang == "zh-Hans" && (!tt.HasText("网络") || listLabel(a.current()) != "web-1 | 网络") {
 			t.Errorf("Chinese: %q; texts %q", listLabel(a.current()), tt.Texts())
 		}
 		saveShot(t, tt, "panel-row-network-"+lang+".png")
 		a.current().panelTab = tabProcesses
-		tt.Frame()
+		frame(tt)
 		p.until(t, "the processes", func() bool { return s.procs.loaded })
 		s.procs.pid = 7267
-		tt.Frame()
+		frame(tt)
 		saveShot(t, tt, "panel-row-processes-"+lang+".png")
 	}
 	// The session's row, with the button that opens the panel row.
 	a.backToTerminal(a.current())
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.Find(locales.OpenPanelTab()); !ok {
 		t.Error("no button on the session's row")
 	}
 	saveShot(t, tt, "panel-row-session-zh-Hans.png")
 	a.setLanguage("en")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "panel-row-session-en.png")
 }
 
@@ -455,19 +458,19 @@ func TestPanelRowRename(t *testing.T) {
 	a, tt, _ := renameApp(t)
 	alpha := a.sessions[0]
 	a.openPanelTab(alpha, tabNetwork)
-	tt.Frame()
+	frame(tt)
 	x, y := rowCenter(t, tt, locales.TabNetwork()) // the list's row comes first
 	if x > a.sideWidth {
 		t.Fatalf("Network at %v, not in the list", x)
 	}
-	tt.RightClickAt(x, y)
-	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.BackToTerminal()) {
+	tt.RightClickAt(ui.Point{X: x, Y: y})
+	if menu := menuLabels(tt); slices.Contains(menu, locales.Rename()) || !slices.Contains(menu, locales.BackToTerminal()) {
 		t.Errorf("panel row's menu %q", menu)
 	}
-	tt.CloseMenu()
-	tt.ClickAt(x, y) // the list takes the focus
+	closeMenu(tt)
+	tt.ClickAt(ui.Point{X: x, Y: y}) // the list takes the focus
 	tt.Key(0, ui.KeyF2)
-	tt.Frame()
+	frame(tt)
 	if a.current() != a.sessions[1] || a.rename.s != nil || canRename(a.current()) {
 		t.Errorf("F2 on the panel row: active %d, renaming %v", a.active, a.rename.s != nil)
 	}
@@ -475,7 +478,7 @@ func TestPanelRowRename(t *testing.T) {
 	renameFromMenu(t, tt, alpha)
 	tt.Type("build\n")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if alpha.label() != "build" || listLabel(a.sessions[1]) != "build | Network" {
 		t.Errorf("label %q, panel row %q", alpha.label(), listLabel(a.sessions[1]))
 	}

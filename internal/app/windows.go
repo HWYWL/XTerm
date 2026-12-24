@@ -4,6 +4,9 @@ import (
 	"runtime"
 	"slices"
 
+	"finallyshell/internal/uikit"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -77,20 +80,6 @@ type WindowSpec struct {
 // secondary window; tests set it.
 var macOS = runtime.GOOS == "darwin"
 
-// closeWindowShortcut tells whether the key that closes a secondary
-// window on macOS was pressed in it, as in every Mac app: Cmd+W, and the
-// key of closing a tab when the user moved it. The app's menu bar has no
-// File menu, whose Close Window would take Cmd+W (see main.go), so the
-// window takes it. Elsewhere Escape and the system close it.
-func (a *App) closeWindowShortcut(c *ui.Context) bool {
-	if !macOS {
-		return false
-	}
-	closeTab := a.shortcut(scCloseTab)
-	return c.Shortcut(ui.Super, ui.KeyW) ||
-		!closeTab.none() && closeTab != (keyCombo{ui.Super, ui.KeyW}) && c.Shortcut(closeTab.Mods, closeTab.Key)
-}
-
 // sheets tells whether a modal window is a sheet of its parent, without a
 // title bar, as on macOS.
 var sheets = runtime.GOOS == "darwin"
@@ -99,7 +88,7 @@ var sheets = runtime.GOOS == "darwin"
 // the front when it is open already. The view is the window's alone: it
 // has the app's theme, and Escape closes the window unless something in
 // it takes the key first.
-func (a *App) openWindow(spec WindowSpec, view func(c *ui.Context)) {
+func (a *App) openWindow(spec WindowSpec, view func()) {
 	if a.windows[spec.Kind] {
 		a.plat.FocusWindow(spec.Kind)
 		return
@@ -110,31 +99,54 @@ func (a *App) openWindow(spec WindowSpec, view func(c *ui.Context)) {
 	spec.Width, spec.Height = max(spec.Width, spec.MinWidth), max(spec.Height, spec.MinHeight)
 	a.windows[spec.Kind] = true
 	kind, title, sheet, ownKeys, closed := spec.Kind, spec.Title, spec.Modal && sheets, spec.OwnKeys, spec.Closed
-	a.plat.OpenWindow(spec, func(c *ui.Context) {
-		useTheme(c)
-		a.dark = c.Theme().Dark
-		// The window's own background, as the main window's: without it the
-		// dialog shows the system's, not the app's.
-		a.backdrop(c, kind)
-		if !ownKeys && (c.Shortcut(0, ui.KeyEscape) || a.closeWindowShortcut(c)) {
-			if kind == WindowEditor {
-				a.focusBack = true
+	a.plat.OpenWindow(spec, func() {
+		dynamicView(func() {
+			c := ui.Current()
+			useTheme()
+			a.dark = c.Theme().Dark
+			// The window's own background, as the main window's: without it the
+			// dialog shows the system's, not the app's.
+			a.backdrop(kind)
+			// Escape closes the window, and on macOS so does Cmd+W, and
+			// the key of closing a tab when the user moved it: the app's
+			// menu bar has no File menu, whose Close Window would take
+			// Cmd+W (see main.go), so the window takes it. Elsewhere
+			// Escape and the system close it.
+			if !ownKeys {
+				close := func() {
+					defer touch()
+					if kind == WindowEditor {
+						a.focusBack = true
+					}
+					a.closeWindow(kind)
+				}
+				ui.Shortcut(0, ui.KeyEscape, close)
+				if macOS {
+					ui.Shortcut(ui.Super, ui.KeyW, close)
+					closeTab := a.shortcut(scCloseTab)
+					if !closeTab.none() && closeTab != (keyCombo{ui.Super, ui.KeyW}) {
+						ui.Shortcut(closeTab.Mods, closeTab.Key, close)
+					}
+				}
 			}
-			a.closeWindow(kind)
-		}
-		if !sheet {
-			// The bar the window's buttons sit in, as the main window's:
-			// the window has no title bar of its own.
-			ui.Column(c).Fill().Children(func() {
-				a.chromeBar(c, title())
-				ui.Column(c).Grow(1).MinHeight(0).Children(func() { view(c) })
+			if !sheet {
+				// The bar the window's buttons sit in, as the main window's:
+				// the window has no title bar of its own.
+				root := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+				root.Children(func() {
+					a.chromeBar(title())
+					ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
+				})
+				uikit.ObservePointer(root)
+				return
+			}
+			root := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+			root.Children(func() {
+				ui.Text(title()).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
+				ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 			})
-			return
-		}
-		ui.Column(c).Fill().Children(func() {
-			ui.Text(c, title()).Bold().TextAlign(ui.Center).Padding(10, 16, 2, 16).Shrink(0)
-			ui.Column(c).Grow(1).MinHeight(0).Children(func() { view(c) })
-		})
+			uikit.ObservePointer(root)
+		}, nil)
 	}, func() {
 		delete(a.windows, kind)
 		if closed != nil {

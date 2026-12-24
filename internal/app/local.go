@@ -12,6 +12,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -137,9 +138,10 @@ func (a *App) openLocalPaneCommand(s *Session, p *pane, cmd, env []string) (*ter
 	opts.NoExitMessage = true
 	var term *terminal.Terminal
 	opts.OnTitle = func(title string) {
-		a.post(func() {
-			if p.term == term {
+		a.postUI(func() {
+			if p.term == term && p.title != title {
 				p.title = title
+				a.dataChanged()
 			}
 		})
 	}
@@ -198,10 +200,12 @@ func (a *App) connectWSL(s *Session) {
 		go monitor.RunWSL(ctx, func(ctx context.Context, script string) (string, error) {
 			return wsl.RunScript(ctx, settings, script)
 		}, monitor.Interval, func(st monitor.Stats) {
-			a.post(func() {
-				if ctx.Err() == nil {
-					s.stats = st
+			a.postData(func() bool {
+				if ctx.Err() != nil {
+					return false
 				}
+				s.stats = st
+				return true
 			})
 		})
 	}
@@ -226,52 +230,55 @@ func (s *Session) target() string {
 // row of the list (active) the computer takes the row's text color, as
 // its thin lines would not show in the dot's on the accent; the line
 // under the name says the state.
-func sessionMark(c *ui.Context, s *Session, active bool) {
+func sessionMark(s *Session, active bool) {
 	if !s.isLocal() {
-		widgets.StatusDot(c, s.statusColor(theme))
+		widgets.StatusDot(s.statusColor(theme))
 		return
 	}
 	color := s.statusColor(theme)
 	if active {
 		color = theme.AccentText
 	}
-	ui.Box(c).Size(8, 8).Center().Shrink(0).Children(func() {
-		ui.Icon(c, icons.Get("laptop")).FontSize(13).TextColor(color)
+	ui.Box().Style(style.Width(8), style.Height(8), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icons.Get("laptop")).Style(style.FontSize(13), style.TextColor(color))
 	})
 }
 
 // localUnavailable is what a page of the bottom panel that reads a
 // server shows for a local terminal.
-func localUnavailable(c *ui.Context) {
-	ui.Column(c.Key("local-unavailable")).Grow(1).Children(func() {
-		widgets.Muted(c, locales.LocalNotAvailable()).Padding(12)
+func localUnavailable() {
+	ui.Column().Key("local-unavailable").Style(style.Grow(1)).Children(func() {
+		widgets.Muted(locales.LocalNotAvailable()).Style(style.Padding(12))
 	})
 }
 
 // localMonitor is the server monitor's place for a local terminal: a
 // muted line, then this computer's traffic — the one server it has.
-func (a *App) localMonitor(c *ui.Context) {
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(6).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Get("laptop")).FontSize(14).TextColor(theme.TextMuted)
-			widgets.Muted(c, locales.LocalTerminal()).SingleLine().MinWidth(0).Shrink(1)
+func (a *App) localMonitor() {
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Get("laptop")).Style(style.FontSize(14), style.TextColor(theme.TextMuted))
+			widgets.Muted(locales.LocalTerminal()).Style(style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
 		})
-		localNetGraph(c, &a.localNet)
+		localNetGraph(&a.localNet)
 	})
 }
 
 // localShellOption is the Local terminal part of the Terminal page: the
 // program local terminals run.
-func (a *App) localShellOption(c *ui.Context) {
-	ui.Column(c).Gap(8).Padding(16, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.LocalTerminal()).Bold()
-		ui.Form(c, func() {
-			ui.Field(c, locales.OptionLocalShell(), func() {
+func (a *App) localShellOption() {
+	ui.Column().Style(style.Gap(8), style.Padding(16, 0, 0, 0)).Children(func() {
+		ui.Text(locales.LocalTerminal()).Style(style.FontWeight(style.Bold))
+		ui.Form(func() {
+			ui.Field(locales.OptionLocalShell(), func() {
 				v := a.settings.LocalShell
-				if ui.TextInput(c, &v).Placeholder(locales.OptionLocalShellDefault()).Width(360).Shrink(1).MinWidth(120).
-					Label(locales.OptionLocalShell()).Changed() {
+				in := textInput(&v).Placeholder(locales.OptionLocalShellDefault())
+				in.OnChange(func() {
+					defer touch()
 					a.changeSettings(func() { a.settings.LocalShell = v })
-				}
+				})
+				in.Label(locales.OptionLocalShell()).Style(style.Width(360), style.Shrink(1), style.MinWidth(120))
 			}).Description(locales.OptionLocalShellNote())
 		})
 	})

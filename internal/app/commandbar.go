@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/icons"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -72,7 +73,7 @@ type cmdBar struct {
 	// filter, or the text), to start the highlight over as it changes.
 	shown string
 	cols  int // the columns of the grid, as the last frame laid it out
-	list  ui.ListState
+	list  ListState
 
 	data barData // what the popups show, read from the server
 }
@@ -123,58 +124,98 @@ func historyKey(goos string) keyCombo {
 }
 
 // commandBar is s's bar, under its terminal, and its popups.
-func (a *App) commandBar(c *ui.Context, s *Session) {
+func (a *App) commandBar(s *Session) {
 	b := &s.bar
 	live := barLive(s)
-	row := ui.Row(c.Key("command-bar")).Padding(4, 8).Gap(6).AlignItems(ui.Center).
-		Background(theme.Background).BorderWidth(1, 0, 0, 0).BorderColor(colors.line)
-	var input ui.Element
-	var button bool // History clicked
-	row.Children(func() {
-		// The icon says what the bar is for: it has no placeholder, but
-		// for which pane it sends to while the session has several.
-		ui.Icon(c, icons.Get("terminal")).FontSize(13).TextColor(theme.TextMuted)
-		input = ui.TextInput(c, &b.text).Grow(1).MinWidth(0).Label(locales.CmdBarLabel()).Disabled(!live)
-		placeholder := ""
-		if s.split() {
-			placeholder = locales.CmdBarFocusedPane()
-		}
-		input.Placeholder(placeholder)
-		if a.historyOn() {
-			// FinalShell's History button, at the bar's end.
-			button = ui.Button(c, locales.CmdBarHistory()).Shrink(0).Disabled(!live).Clicked()
-		}
-		a.splitButton(c, s) // the panes' menu (paneview.go)
-	})
-	if !live {
-		b.popup, b.focused = popupNone, false
-		return
-	}
-	input.OnTextKey(func(k ui.TextKey) bool { return a.barKey(s, k) })
-	if b.caretSet {
-		input.SetTextSelection(b.newCaret, b.newCaret)
-		b.caret, b.caretSet = b.newCaret, false
-	} else {
-		_, b.caret = input.TextAnchorCaret()
-	}
-	b.lastText = b.text
-	if b.focus {
-		input.Focus()
-		b.focus = false
-	}
-	b.focused = input.Focused()
-	history := historyKey(runtime.GOOS)
-	if a.historyOn() && (button || row.Shortcut(history.Mods, history.Key)) {
+	row := ui.Row().Key("command-bar").Style(style.Padding(4, 8), style.Gap(6), style.Align(style.Center), style.Background(theme.Background), style.BorderColor(colors.line), style.BorderWidth(1, 0, 0, 0))
+	var input *ui.TextInputElement
+	var barSig *ui.Signal[string]
+	toggleHistory := func() {
 		if b.popup == popupHistory {
 			b.popup = popupNone
 		} else {
 			a.openHistory(s)
 		}
-		if button {
-			input.Focus() // the keys stay the bar's, for the picker
-		}
 	}
-	a.barPopover(c, s, row)
+	row.Children(func() {
+		// The icon says what the bar is for: it has no placeholder, but
+		// for which pane it sends to while the session has several.
+		ui.Icon(icons.Get("terminal")).Style(style.FontSize(13), style.TextColor(theme.TextMuted))
+		placeholder := ""
+		if s.split() {
+			placeholder = locales.CmdBarFocusedPane()
+		}
+		input, barSig = textInputQuiet(&b.text)
+		input.Placeholder(placeholder)
+		input.Label(locales.CmdBarLabel())
+		input.Disabled(!live)
+		input.Style(style.Grow(1), style.MinWidth(0))
+		if a.historyOn() {
+			// FinalShell's History button, at the bar's end.
+			ui.Button(locales.CmdBarHistory()).Style(style.NoShrink(true)).Disabled(!live).OnClick(func() {
+				defer touch()
+				toggleHistory()
+				input.Focus() // the keys stay the bar's, for the picker
+			})
+		}
+		a.splitButton(s) // the panes' menu (paneview.go)
+	})
+	if !live {
+		b.popup, b.focused = popupNone, false
+		return
+	}
+	input.OnTextKey(func(k ui.TextKey) bool {
+		before := s.bar.popup
+		handled := a.barKey(s, k)
+		if handled {
+			// Sending the line (Enter with no popup) clears the field
+			// itself: only the popup, a movement or giving the keyboard
+			// back shows something to the rest of the window.
+			if before != popupNone || s.bar.popup != popupNone || k.Key != ui.KeyEnter {
+				defer touch()
+			}
+			return true
+		}
+		// The key edits or moves the caret without the app taking it:
+		// note where the caret ends, without remaking the view.
+		a.postUI(func() {
+			if !input.Valid() {
+				return
+			}
+			_, b.caret = input.TextSelection()
+			b.lastText = b.text
+		})
+		return false
+	})
+	ui.Watch(barSig.Get, func(text string, _ string) {
+		if b.text != text {
+			b.text = text
+		}
+		b.caret = b.barCaret(text)
+		b.lastText = text
+	})
+	input.OnFocus(func(on bool) {
+		b.focused = on
+	})
+	if b.caretSet {
+		setTextSelection(input, b.newCaret, b.newCaret)
+		b.caret, b.caretSet = b.newCaret, false
+	} else {
+		_, b.caret = input.TextSelection()
+	}
+	b.lastText = b.text
+	if b.focus {
+		input.Focus()
+		b.focus, b.focused = false, true
+	}
+	history := historyKey(runtime.GOOS)
+	if a.historyOn() {
+		row.OnShortcut(history.Mods, history.Key, func() {
+			defer touch()
+			toggleHistory()
+		})
+	}
+	a.barPopover(s, row)
 }
 
 // barCaret is where the caret is in text as a key comes: where the last
@@ -227,7 +268,7 @@ func (a *App) barKey(s *Session, k ui.TextKey) bool {
 		a.openHistory(s)
 		return true
 	case k.Key == ui.KeyEscape && k.Mods == 0:
-		b.toTerm = true
+		b.toTerm, b.focused = true, false
 		return true
 	}
 	return false
@@ -298,7 +339,7 @@ func (a *App) complete(s *Session, e barEdit, caret int) {
 func (a *App) openPopup(s *Session, p barPopup, start int) {
 	b := &s.bar
 	b.popup, b.start, b.sel, b.field, b.reveal, b.shown = p, start, 0, -1, true, ""
-	b.list = ui.ListState{}
+	b.list = ListState{}
 	if p == popupPaths {
 		b.data.dirs = nil // listed again as the picker opens
 	}
@@ -567,7 +608,7 @@ const (
 )
 
 // barPopover shows the open popup above the bar, row.
-func (a *App) barPopover(c *ui.Context, s *Session, row ui.Element) {
+func (a *App) barPopover(s *Session, row ui.Element) {
 	b := &s.bar
 	if b.popup != popupNone && (!a.popupOn(b.popup) || !b.stillOpen(b.text, b.caret)) {
 		b.popup = popupNone
@@ -601,56 +642,64 @@ func (a *App) barPopover(c *ui.Context, s *Session, row ui.Element) {
 	if b.popup == popupHistory {
 		b.cols = 1
 	}
-	open := true
-	ui.PopoverBase(c, row, &open, func(panel ui.Element) {
-		panel.AttachTo(row, ui.AnchorTopLeft, ui.AnchorBottomLeft).Margin(0, 0, 2, 0).Left(popupInset).
-			Width(panelW).Padding(4).Gap(2).
-			Background(theme.Background).Border(1, theme.Border).Radius(6).
-			Shadow(0, 4, 16, 0, ui.RGBA(0, 0, 0, 0.25)).Label(view.title)
-		a.popupHeader(c, s, view)
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(on bool, _ bool) {
+		if on {
+			return
+		}
+		b.popup = popupNone
+		touch()
+	})
+	ui.PopoverBase(row, open, func(panel ui.Element) {
+		panel.Style(
+			style.Margin(0, 0, 2, 0),
+			style.Width(panelW), style.Padding(4), style.Gap(2),
+			style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6),
+			style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 16, Spread: 0, Color: style.RGBA(0, 0, 0, 0.25)}),
+		).Label(view.title)
+		a.popupHeader(s, view)
 		switch {
 		case len(view.items) == 0 && view.err != "":
-			ui.Text(c, view.err).TextColor(theme.Danger).Padding(6, 8)
+			ui.Text(view.err).Style(style.TextColor(theme.Danger), style.Padding(6, 8))
 		case len(view.items) == 0 && !view.loading:
-			ui.Text(c, locales.CmdBarNoMatches()).TextColor(theme.TextMuted).Padding(6, 8)
+			ui.Text(locales.CmdBarNoMatches()).Style(style.TextColor(theme.TextMuted), style.Padding(6, 8))
 		case b.popup == popupHistory:
-			a.historyRows(c, s, view)
+			a.historyRows(s, view)
 		case len(view.items) > 0:
-			a.gridRows(c, s, view)
+			a.gridRows(s, view)
 		}
-	})
-	if !open {
-		b.popup = popupNone
-	}
+	}, ui.Placement{Side: ui.SideTop, Align: style.Start, Offset: 2, EdgeMargin: popupInset})
 	b.reveal = false
 }
 
 // popupHeader is the line above a popup's items: the folder or what it
 // lists, and the keys, or Clear list in the history.
-func (a *App) popupHeader(c *ui.Context, s *Session, view popupContent) {
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(2, 6).Children(func() {
-		ui.Text(c, view.title).FontSize(12).TextColor(theme.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+func (a *App) popupHeader(s *Session, view popupContent) {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(2, 6)).Children(func() {
+		ui.Text(view.title).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 		if view.loading {
-			ui.Spinner(c).FontSize(11)
+			ui.Spinner().Style(style.FontSize(11))
 		}
-		ui.Box(c).Grow(1)
+		ui.Box().Style(style.Grow(1))
 		hint := locales.CmdBarPickHint()
 		if s.bar.popup == popupHistory {
 			hint = locales.CmdBarHistoryHint()
 		}
-		ui.Text(c, hint).FontSize(11).TextColor(theme.TextMuted).SingleLine().Shrink(0)
+		ui.Text(hint).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.SingleLine(true), style.NoShrink(true))
 		if s.bar.popup == popupHistory && len(view.items) > 0 {
-			clear := ui.Text(c, locales.CmdBarClearList()).FontSize(12).TextColor(theme.Accent).Cursor(ui.CursorPointer).Shrink(0)
-			if clear.Clicked() {
+			clear := ui.Text(locales.CmdBarClearList()).Style(style.FontSize(12), style.TextColor(theme.Accent), style.Cursor(style.CursorPointer), style.NoShrink(true))
+			clear.OnClick(func() {
+				defer touch()
+
 				a.clearHostHistory(s)
-			}
+			})
 		}
 	})
 }
 
 // gridRows lists the path picker's entries, or command names, in rows of
 // b.cols columns, left to right.
-func (a *App) gridRows(c *ui.Context, s *Session, view popupContent) {
+func (a *App) gridRows(s *Session, view popupContent) {
 	b := &s.bar
 	cols := b.cols
 	items := view.items
@@ -662,100 +711,114 @@ func (a *App) gridRows(c *ui.Context, s *Session, view popupContent) {
 	if b.reveal {
 		b.list.ScrollIntoView(b.sel / cols)
 	}
-	ui.List(c, &b.list, n, func(r int) {
+	listView(&b.list, n, func(r int) {
 		if r == rows {
-			ui.Text(c, locales.CmdBarMore(view.more)).FontSize(12).TextColor(theme.TextMuted).Padding(4, 8)
+			ui.Text(locales.CmdBarMore(view.more)).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.Padding(4, 8))
 			return
 		}
-		ui.Row(c).Children(func() {
+		ui.Row().Children(func() {
 			for i := r * cols; i < min((r+1)*cols, len(items)); i++ {
-				a.gridCell(c, s, view, i)
+				a.gridCell(s, view, i)
 			}
 		})
-	}).MaxHeight(popupMaxHeight)
+	}).Style(style.MaxHeight(popupMaxHeight))
 }
 
 // gridCell is entry i: its icon and name.
-func (a *App) gridCell(c *ui.Context, s *Session, view popupContent, i int) {
+func (a *App) gridCell(s *Session, view popupContent, i int) {
 	b := &s.bar
 	it := view.items[i]
 	on := i == b.sel
-	cell := ui.Row(c).Width(popupCellWidth).Gap(6).AlignItems(ui.Center).Padding(3, 6).Radius(4)
 	text := theme.Text
 	if it.hidden {
 		text = theme.TextMuted
 	}
+	attrs := []style.Attr{style.Width(popupCellWidth), style.Gap(6), style.Align(style.Center), style.Padding(3, 6), style.Radius(4)}
 	if it.bad {
-		cell.Opacity(0.5).Tooltip(locales.CmdBarControlName())
+		attrs = append(attrs, ui.LiveOpacity(0.5))
 	} else {
-		cell.Cursor(ui.CursorPointer)
+		attrs = append(attrs, style.Cursor(style.CursorPointer))
 	}
 	if on {
-		cell.Background(theme.Accent)
+		attrs = append(attrs, style.Background(theme.Accent))
 		text = theme.AccentText
+	}
+	cell := ui.Row().Style(attrs...)
+	if it.bad {
+		cell = cell.Tooltip(locales.CmdBarControlName())
 	}
 	cell.Children(func() {
 		if b.popup == popupPaths {
-			a.fileIcon(c, it.name, it.dir, false, false)
+			a.fileIcon(it.name, it.dir, false, false)
 		}
 		name := it.shownName()
 		if it.dir {
 			name += "/"
 		}
-		ui.Text(c, name).TextColor(text).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1)
+		ui.Text(name).Style(style.TextColor(text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1))
 	})
-	if cell.Clicked() && !it.bad {
-		b.sel = i
-		a.chooseInView(s, view, i)
+	if !it.bad {
+		cell.OnClick(func() {
+			defer touch()
+			b.sel = i
+			a.chooseInView(s, view, i)
+		})
 	}
 }
 
 // historyRows lists the history picker's commands, the newest at the
 // bottom, next to the bar, and the fields of the one highlighted.
-func (a *App) historyRows(c *ui.Context, s *Session, view popupContent) {
+func (a *App) historyRows(s *Session, view popupContent) {
 	b := &s.bar
 	n := len(view.items)
 	if b.reveal {
 		b.list.ScrollIntoView(n - 1 - b.sel)
 	}
-	ui.List(c, &b.list, n, func(r int) {
+	listView(&b.list, n, func(r int) {
 		i := n - 1 - r
 		it := view.items[i]
 		on := i == b.sel
-		row := ui.Row(c).Padding(3, 8).Radius(4).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+		attrs := []style.Attr{style.Padding(3, 8), style.Radius(4), style.Align(style.Center), style.Cursor(style.CursorPointer)}
 		if on && b.field < 0 {
-			row.Background(theme.Accent)
+			attrs = append(attrs, style.Background(theme.Accent))
 		} else if on {
-			row.Background(theme.Selection)
+			attrs = append(attrs, style.Background(theme.Selection))
 		}
-		field := -1 // a field clicked
+		row := ui.Row().Style(attrs...)
+		pick := func(field int) {
+			b.sel, b.field = i, field
+			a.chooseInView(s, view, i)
+		}
 		row.Children(func() {
 			if !on || b.field < 0 {
-				t := ui.Text(c, it.name).SingleLine().Ellipsis("…").MinWidth(0).Padding(0, 3)
+				tAttrs := []style.Attr{style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Padding(0, 3)}
 				if on {
-					t.TextColor(theme.AccentText)
+					tAttrs = append(tAttrs, style.TextColor(theme.AccentText))
 				}
+				ui.Text(it.name).Style(tAttrs...)
 				return
 			}
 			// One text a field, the one highlighted in the accent color.
 			rs := []rune(it.name)
 			for fi, f := range commandFields(it.name) {
-				t := ui.Text(c, string(rs[f.start:f.end])).SingleLine().Padding(0, 3).Radius(3)
+				tAttrs := []style.Attr{style.SingleLine(true), style.Padding(0, 3), style.Radius(3)}
 				if fi == b.field {
-					t.Background(theme.Accent).TextColor(theme.AccentText).Shrink(0)
+					tAttrs = append(tAttrs, style.Background(theme.Accent), style.TextColor(theme.AccentText), style.NoShrink(true))
 				} else {
-					t.Ellipsis("…").MinWidth(0)
+					tAttrs = append(tAttrs, style.Ellipsis("…"), style.MinWidth(0))
 				}
-				if t.Clicked() {
-					field = fi
-				}
+				t := ui.Text(string(rs[f.start:f.end])).Style(tAttrs...)
+				t.OnClick(func() {
+					defer touch()
+					pick(fi)
+				})
 			}
 		})
-		if row.Clicked() || field >= 0 {
-			b.sel, b.field = i, field
-			a.chooseInView(s, view, i)
-		}
-	}).MaxHeight(popupMaxHeight)
+		row.OnClick(func() {
+			defer touch()
+			pick(-1)
+		})
+	}).Style(style.MaxHeight(popupMaxHeight))
 }
 
 // chooseInView takes item i of the popup as a click does, the view
@@ -771,7 +834,7 @@ func (a *App) chooseInView(s *Session, view popupContent, i int) {
 func (a *App) barFocus(s *Session, view ui.Element) {
 	if s.bar.toTerm {
 		view.Focus()
-		s.bar.toTerm = false
+		s.bar.toTerm, s.bar.focused = false, false
 	}
 }
 

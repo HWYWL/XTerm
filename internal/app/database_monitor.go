@@ -13,6 +13,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -87,7 +88,8 @@ type dbMonitorPrev struct {
 
 // dbMonitorTick starts a read now and then every monitorEvery while the
 // panel is drawn, and asks for the frame that makes the next one.
-func (a *App) dbMonitorTick(c *ui.Context, s *Session) {
+func (a *App) dbMonitorTick(s *Session) {
+	c := ui.Current()
 	st := &s.dbState
 	if (s.db == nil && st.mongo == nil) || !st.monitorReady || st.monitorBusy {
 		return
@@ -96,7 +98,7 @@ func (a *App) dbMonitorTick(c *ui.Context, s *Session) {
 	if st.monitorNext.IsZero() {
 		st.monitorNext = now.Add(monitorEvery)
 		a.dbLoadMonitor(s)
-		c.After(monitorEvery)
+		c.After(monitorEvery, a.dataChanged)
 		return
 	}
 	if now.Before(st.monitorNext) {
@@ -104,7 +106,7 @@ func (a *App) dbMonitorTick(c *ui.Context, s *Session) {
 	}
 	st.monitorNext = now.Add(monitorEvery)
 	a.dbLoadMonitor(s)
-	c.After(monitorEvery)
+	c.After(monitorEvery, a.dataChanged)
 }
 
 // dbLoadMonitor reads the server's numbers on a goroutine.
@@ -129,16 +131,15 @@ func (a *App) dbLoadMonitor(s *Session) {
 		} else {
 			m, err = dbReadMonitor(ctx, db, dialect, prev)
 		}
-		a.post(func() {
+		a.postData(func() bool {
 			if (client != nil && st.mongo != client) || (client == nil && s.db != db) {
 				st.monitorBusy = false
-				return
+				return false
 			}
 			st.monitorBusy = false
 			if err != nil {
 				st.monitorErr = err.Error()
-				a.redraw()
-				return
+				return true
 			}
 			st.monitorErr = ""
 			st.monitor = m
@@ -156,7 +157,7 @@ func (a *App) dbLoadMonitor(s *Session) {
 			if len(st.monitorHistory) > 40 {
 				st.monitorHistory = st.monitorHistory[len(st.monitorHistory)-40:]
 			}
-			a.redraw()
+			return true
 		})
 	}()
 }
@@ -575,104 +576,109 @@ func mysqlReplication(ctx context.Context, db *sql.DB) (known, running bool, lag
 // databasePanel is the System page of a database tab: the server's
 // connections, queries, transactions, storage and replication, with the
 // icons of the section each is in.
-func (a *App) databasePanel(c *ui.Context, s *Session) {
+func (a *App) databasePanel(s *Session) {
 	st := &s.dbState
 	noMonitor := s.Host.IsSQLite()
 	if !noMonitor {
-		a.dbMonitorTick(c, s)
+		a.dbMonitorTick(s)
 	}
 	m := st.monitor
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(7).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			a.hostIcon(c, s.Host, 16, theme.Text)
-			ui.Text(c, s.Host.Title()).FontSize(12).Bold().SingleLine().MinWidth(0)
-			ui.Spacer(c)
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(7)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			a.hostIcon(s.Host, 16, theme.Text)
+			ui.Text(s.Host.Title()).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.MinWidth(0))
+			ui.Spacer()
 			if st.monitorBusy {
-				ui.Spinner(c).FontSize(11).TextColor(theme.TextMuted)
+				ui.Spinner().Style(style.FontSize(11), style.TextColor(theme.TextMuted))
 			}
-			if !noMonitor && widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
-				st.monitorNext = time.Now().Add(monitorEvery)
-				a.dbLoadMonitor(s)
+			refresh := widgets.IconButton("refresh-cw", locales.Refresh())
+			if !noMonitor {
+				refresh = refresh.OnClick(func() {
+					defer touch()
+					st.monitorNext = time.Now().Add(monitorEvery)
+					a.dbLoadMonitor(s)
+				})
 			}
 		})
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(5, 5).Radius(3).Background(theme.Success)
-			ui.Text(c, s.Host.Target()).FontSize(11).SingleLine().MinWidth(0)
-			ui.Spacer(c)
+		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(5), style.Height(5), style.Radius(3), style.Background(theme.Success))
+			ui.Text(s.Host.Target()).Style(style.FontSize(11), style.SingleLine(true), style.MinWidth(0))
+			ui.Spacer()
 			if m.at.IsZero() {
-				widgets.Muted(c, "—").FontSize(11)
+				widgets.Muted("—").Style(style.FontSize(11))
 			} else {
-				widgets.Muted(c, dbDurationText(m.latency)).FontSize(10.5)
+				widgets.Muted(dbDurationText(m.latency)).Style(style.FontSize(10.5))
 			}
 		})
 		database := s.dbCurrentDatabase()
 		if database == "" {
 			database = locales.DatabaseDefault()
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.Get("database")).FontSize(11).TextColor(theme.TextMuted)
-			widgets.Muted(c, database).FontSize(11).SingleLine().MinWidth(0)
-			ui.Spacer(c)
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Icon(icons.Get("database")).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
+			widgets.Muted(database).Style(style.FontSize(11), style.SingleLine(true), style.MinWidth(0))
+			ui.Spacer()
 			if m.version != "" {
-				widgets.Muted(c, m.version).FontSize(10).SingleLine().Ellipsis("…").
-					MaxWidth(150).Tooltip(m.version)
+				widgets.Muted(m.version).Style(style.FontSize(10), style.SingleLine(true), style.Ellipsis("…"), style.MaxWidth(150)).Tooltip(m.version)
 			}
 		})
 		if noMonitor {
-			widgets.Muted(c, fmt.Sprintf(locales.DatabaseMonitorUnsupportedEngine(), dbEngineLabel(s.Host))).
-				FontSize(11.5).Wrap()
+			widgets.Muted(fmt.Sprintf(locales.DatabaseMonitorUnsupportedEngine(), dbEngineLabel(s.Host))).
+				Style(style.FontSize(11.5), style.Wrap(true))
 			return
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if m.at.IsZero() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(8, 0).Children(func() {
-				ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
-				widgets.Muted(c, locales.DatabaseMonitorLoading()).FontSize(11.5)
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(8, 0)).Children(func() {
+				ui.Spinner().Style(style.FontSize(14), style.TextColor(theme.TextMuted))
+				widgets.Muted(locales.DatabaseMonitorLoading()).Style(style.FontSize(11.5))
 			})
 			if st.monitorErr != "" {
-				ui.Text(c, fmt.Sprintf(locales.DatabaseMonitorFailed(), st.monitorErr)).
-					FontSize(10.5).TextColor(theme.Danger).Wrap()
+				ui.Textf(locales.DatabaseMonitorFailed(), st.monitorErr).
+					Style(style.FontSize(10.5), style.TextColor(theme.Danger))
 			}
 			return
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.monitorErr != "" {
-			ui.Text(c, fmt.Sprintf(locales.DatabaseMonitorFailed(), st.monitorErr)).
-				FontSize(10.5).TextColor(theme.Danger).Wrap()
+			ui.Textf(locales.DatabaseMonitorFailed(), st.monitorErr).
+				Style(style.FontSize(10.5), style.TextColor(theme.Danger))
 		}
 
-		a.dbMonitorGauges(c, m)
+		a.dbMonitorGauges(m)
 
 		if m.hasSessions {
-			dbSection(c, "plug", locales.DatabaseConnections())
+			dbSection("plug", locales.DatabaseConnections())
 			used := 0.0
 			if m.maxConn > 0 {
 				used = float64(m.conn) / float64(m.maxConn)
 			}
-			widgets.UsageBar(c, "", used, dbConnUsage(m.conn, m.maxConn), theme.Accent)
-			dbStatRow(c,
+			widgets.UsageBar("", used, dbConnUsage(m.conn, m.maxConn), theme.Accent)
+			dbStatRow(
 				dbStatItem{"users", locales.DatabaseActiveSessions(), strconv.Itoa(m.active), theme.Success},
 				dbStatItem{"moon", locales.DatabaseIdleSessions(), strconv.Itoa(m.idle), theme.TextMuted})
 		}
 
 		if m.hasCounts {
-			dbSection(c, "database", locales.DatabaseServer())
+			dbSection("database", locales.DatabaseServer())
 			switch {
 			case s.Host.IsMongo():
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"columns-2", locales.DatabaseCollections(), strconv.Itoa(m.collections), theme.Accent},
 					dbStatItem{"hard-drive", locales.DatabaseMemory(), formatBytes(float64(m.memUsed)), theme.TextMuted})
 			case s.Host.IsPresto():
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"git-branch", locales.DatabaseNodes(), strconv.Itoa(m.nodes), theme.Accent},
 					dbStatItem{"timer", locales.DatabaseQueuedQueries(), strconv.Itoa(m.queued), theme.Warning})
 			default:
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"database", locales.DatabaseDatabases(), strconv.Itoa(m.databases), theme.Accent},
 					dbStatItem{"columns-2", locales.DatabaseTables(), strconv.Itoa(m.tables), theme.TextMuted})
 			}
 		}
 
 		if m.hasRates {
-			dbSection(c, "activity", locales.DatabaseQueries())
+			dbSection("activity", locales.DatabaseQueries())
 			rate, rateLabel := m.qps, locales.DatabaseQPS()
 			switch {
 			case s.Host.IsPostgres():
@@ -689,7 +695,7 @@ func (a *App) databasePanel(c *ui.Context, s *Session) {
 			case !s.Host.IsPostgres():
 				other, otherLabel = dbCount(m.slowTotal), locales.DatabaseSlowQueries()
 			}
-			dbStatRow(c,
+			dbStatRow(
 				dbStatItem{"activity", rateLabel, fmt.Sprintf("%.1f", rate), theme.Accent},
 				dbStatItem{"timer", otherLabel, other, theme.Warning})
 			if m.hasCache {
@@ -697,47 +703,47 @@ func (a *App) databasePanel(c *ui.Context, s *Session) {
 				if m.cacheHit >= 0.95 {
 					hitColor = theme.Success
 				}
-				widgets.UsageBar(c, locales.DatabaseCacheHit(), m.cacheHit, percentText(m.cacheHit), hitColor)
+				widgets.UsageBar(locales.DatabaseCacheHit(), m.cacheHit, percentText(m.cacheHit), hitColor)
 			}
 			if len(st.monitorHistory) > 1 {
-				widgets.Sparkline(c, 40, [][]float64{st.monitorHistory}, []ui.Color{theme.Accent},
+				widgets.Sparkline(40, [][]float64{st.monitorHistory}, []style.Color{theme.Accent},
 					func(v float64) string { return fmt.Sprintf("%.1f", v) })
 			}
 		} else if len(st.monitorHistory) > 1 {
-			dbSection(c, "activity", locales.DatabaseLatency())
-			dbStatRow(c,
+			dbSection("activity", locales.DatabaseLatency())
+			dbStatRow(
 				dbStatItem{"timer", locales.DatabaseLatency(), dbDurationText(m.latency), theme.Success})
-			widgets.Sparkline(c, 40, [][]float64{st.monitorHistory}, []ui.Color{theme.Accent},
+			widgets.Sparkline(40, [][]float64{st.monitorHistory}, []style.Color{theme.Accent},
 				func(v float64) string { return fmt.Sprintf("%d ms", int64(v)) })
 		}
 
 		if m.hasTxn {
-			dbSection(c, "lock", locales.DatabaseTransactions())
-			dbStatRow(c,
+			dbSection("lock", locales.DatabaseTransactions())
+			dbStatRow(
 				dbStatItem{"check", locales.DatabaseCommits(), dbCount(m.commitTotal), theme.Success},
 				dbStatItem{"undo-2", locales.DatabaseRollbacks(), dbCount(m.rollbackTotal), theme.Warning})
-			dbStatRow(c,
+			dbStatRow(
 				dbStatItem{"triangle-alert", locales.DatabaseDeadlocks(), dbCount(m.deadlocks), theme.Danger},
 				dbStatItem{"lock", locales.DatabaseWaitingLocks(), strconv.FormatInt(int64(m.waitLocks), 10), theme.Warning})
-			dbStatRow(c,
+			dbStatRow(
 				dbStatItem{"timer", locales.DatabaseLongTxn(), dbDurationText(m.longTxn), theme.TextMuted},
 				dbStatItem{"activity", locales.DatabaseLongQuery(), dbDurationText(m.longQuery), theme.TextMuted})
 		}
 
 		if m.hasStorage {
-			dbSection(c, "hard-drive", locales.DatabaseStorage())
+			dbSection("hard-drive", locales.DatabaseStorage())
 			if s.Host.IsMongo() {
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"database", locales.DatabaseSize(), formatBytes(float64(m.dbSize)), theme.Accent},
 					dbStatItem{"columns-2", locales.DatabaseCollections(), strconv.Itoa(m.collections), theme.TextMuted})
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"hard-drive", locales.DatabaseMemory(), formatBytes(float64(m.memUsed)), theme.TextMuted},
 					dbStatItem{"timer", locales.DatabaseUptime(), dbDurationText(m.uptime), theme.TextMuted})
 			} else if s.Host.IsOracle() {
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"database", locales.DatabaseSize(), formatBytes(float64(m.dbSize)), theme.Accent},
 					dbStatItem{"columns-2", locales.DatabaseOpenTables(), strconv.Itoa(m.openTables), theme.TextMuted})
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"hard-drive", locales.DatabaseMemory(), formatBytes(float64(m.memUsed)), theme.TextMuted},
 					dbStatItem{"timer", locales.DatabaseUptime(), dbDurationText(m.uptime), theme.TextMuted})
 			} else {
@@ -749,17 +755,17 @@ func (a *App) databasePanel(c *ui.Context, s *Session) {
 				if m.openFiles == 0 {
 					files = "—"
 				}
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"database", locales.DatabaseSize(), formatBytes(float64(m.dbSize)), theme.Accent},
 					dbStatItem{"columns-2", locales.DatabaseOpenTables(), open, theme.TextMuted})
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"file", locales.DatabaseOpenFiles(), files, theme.TextMuted},
 					dbStatItem{"timer", locales.DatabaseUptime(), dbDurationText(m.uptime), theme.TextMuted})
 			}
 		}
 
 		if m.hasRepl {
-			dbSection(c, "git-branch", locales.DatabaseReplication())
+			dbSection("git-branch", locales.DatabaseReplication())
 			status, statusColor := locales.DatabaseReplNone(), theme.TextMuted
 			if m.replKnown {
 				if m.replRunning {
@@ -768,30 +774,30 @@ func (a *App) databasePanel(c *ui.Context, s *Session) {
 					status, statusColor = locales.DatabaseReplStopped(), theme.Danger
 				}
 			}
-			dbStatRow(c,
+			dbStatRow(
 				dbStatItem{"git-branch", locales.DatabaseReplication(), status, statusColor},
 				dbStatItem{"timer", locales.DatabaseReplLag(), dbDurationText(m.replLag), theme.Warning})
 		}
 
 		if m.hasErrors {
-			dbSection(c, "triangle-alert", locales.DatabaseErrors())
+			dbSection("triangle-alert", locales.DatabaseErrors())
 			switch {
 			case s.Host.IsMongo():
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"unplug", locales.DatabaseFailedQueries(), dbCount(m.failed), theme.Danger},
 					dbStatItem{"triangle-alert", locales.DatabaseAssertions(), dbCount(m.conflicts), theme.Warning})
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"lock", locales.DatabaseWaitingLocks(), strconv.FormatInt(int64(m.waitLocks), 10), theme.Warning},
 					dbStatItem{"triangle-alert", locales.DatabaseDeadlocks(), dbCount(m.deadlocks), theme.Danger})
 			case s.Host.IsPresto():
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"unplug", locales.DatabaseFailedQueries(), dbCount(m.failed), theme.Danger},
 					dbStatItem{"timer", locales.DatabaseLongQuery(), dbDurationText(m.longQuery), theme.Warning})
 			default:
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"unplug", locales.DatabaseAbortedConnects(), dbCount(m.abortedConnects), theme.Danger},
 					dbStatItem{"plug", locales.DatabaseAbortedClients(), dbCount(m.abortedClients), theme.Warning})
-				dbStatRow(c,
+				dbStatRow(
 					dbStatItem{"triangle-alert", locales.DatabaseConflicts(), dbCount(m.conflicts), theme.Danger},
 					dbStatItem{"triangle-alert", locales.DatabaseDeadlocks(), dbCount(m.deadlocks), theme.Danger})
 			}
@@ -802,8 +808,8 @@ func (a *App) databasePanel(c *ui.Context, s *Session) {
 // dbMonitorGauges is the row of rings at the top of the monitor: the
 // sessions in use, how many are busy, the cache's hits and, where there is
 // no session count, the round-trip time.
-func (a *App) dbMonitorGauges(c *ui.Context, m dbMonitor) {
-	ui.Row(c).Gap(4).Padding(2, 0, 2, 0).Children(func() {
+func (a *App) dbMonitorGauges(m dbMonitor) {
+	ui.Row().Style(style.Gap(4), style.Padding(2, 0, 2, 0)).Children(func() {
 		if m.hasSessions {
 			used := 0.0
 			if m.maxConn > 0 {
@@ -816,62 +822,61 @@ func (a *App) dbMonitorGauges(c *ui.Context, m dbMonitor) {
 			case used >= 0.7:
 				color = theme.Warning
 			}
-			widgets.Donut(c, locales.DatabaseConnections(), used, strconv.Itoa(m.conn), color)
+			widgets.Donut(locales.DatabaseConnections(), used, strconv.Itoa(m.conn), color)
 			busy := 0.0
 			if m.conn > 0 {
 				busy = float64(m.active) / float64(m.conn)
 			}
-			widgets.Donut(c, locales.DatabaseActiveSessions(), busy, strconv.Itoa(m.active), theme.Success)
+			widgets.Donut(locales.DatabaseActiveSessions(), busy, strconv.Itoa(m.active), theme.Success)
 		} else if m.hasRates {
 			total := m.running + m.queued
 			frac := 0.0
 			if total > 0 {
 				frac = float64(m.running) / float64(total)
 			}
-			widgets.Donut(c, locales.DatabaseRunningQueries(), frac, strconv.Itoa(m.running), theme.Accent)
+			widgets.Donut(locales.DatabaseRunningQueries(), frac, strconv.Itoa(m.running), theme.Accent)
 		}
 		if m.hasCache {
 			color := theme.Warning
 			if m.cacheHit >= 0.95 {
 				color = theme.Success
 			}
-			widgets.Donut(c, locales.DatabaseCacheHit(), m.cacheHit, percentText(m.cacheHit), color)
+			widgets.Donut(locales.DatabaseCacheHit(), m.cacheHit, percentText(m.cacheHit), color)
 		} else {
 			health := 1 - math.Min(float64(m.latency.Milliseconds())/500, 1)
 			color := theme.Success
 			if health < 0.5 {
 				color = theme.Warning
 			}
-			widgets.Donut(c, locales.DatabaseLatency(), health, dbDurationText(m.latency), color)
+			widgets.Donut(locales.DatabaseLatency(), health, dbDurationText(m.latency), color)
 		}
 	})
 }
 
 // dbSection is a titled group of the database's page.
-func dbSection(c *ui.Context, icon, title string) {
-	ui.Row(c).Height(20).Gap(5).Margin(6, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-		ui.Icon(c, icons.Get(icon)).FontSize(12).TextColor(theme.Accent).Shrink(0)
-		ui.Text(c, title).FontSize(12).FontWeight(600).SingleLine()
+func dbSection(icon, title string) {
+	ui.Row().Style(style.Height(20), style.Gap(5), style.Margin(6, 0, 0, 0), style.Align(style.Center)).Children(func() {
+		ui.Icon(icons.Get(icon)).Style(style.FontSize(12), style.TextColor(theme.Accent), style.NoShrink(true))
+		ui.Text(title).Style(style.FontSize(12), style.FontWeight(600), style.SingleLine(true))
 	})
-	ui.Box(c).Height(1).Margin(0, 0, 2, 0).Background(colors.frame)
+	ui.Box().Style(style.Height(1), style.Margin(0, 0, 2, 0), style.Background(colors.frame))
 }
 
 type dbStatItem struct {
 	icon, label, value string
-	color              ui.Color
+	color              style.Color
 }
 
-func dbStatRow(c *ui.Context, items ...dbStatItem) {
-	ui.Row(c).Gap(6).Children(func() {
+func dbStatRow(items ...dbStatItem) {
+	ui.Row().Style(style.Gap(6)).Children(func() {
 		for _, item := range items {
-			ui.Column(c).Basis(0).Grow(1).Shrink(1).MinWidth(0).Gap(2).Padding(6).Radius(6).
-				Border(1, colors.frame).Children(func() {
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, icons.Get(item.icon)).FontSize(10).TextColor(item.color).Shrink(0)
-					ui.Text(c, item.label).FontSize(10).TextColor(theme.TextMuted).SingleLine().
-						Ellipsis("…").MinWidth(0)
+			ui.Column().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2), style.Padding(6), style.Radius(6), style.BorderWidth(1), style.BorderColor(colors.frame)).Children(func() {
+				ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(item.color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Icon(icons.Get(item.icon)).Style(style.FontSize(10), style.TextColor(item.color), style.NoShrink(true))
+					ui.Text(item.label).Style(style.FontSize(10), style.TextColor(theme.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 				})
-				ui.Text(c, item.value).FontSize(13).FontWeight(600).SingleLine().Ellipsis("…").
+				ui.Text(item.value).Style(style.FontSize(13), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…")).
 					Tooltip(item.value)
 			})
 		}

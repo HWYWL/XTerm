@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	filippo.io/edwards25519 v1.2.0
 	github.com/beltran/gohive v1.8.1
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.14
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/hirochachacha/go-smb2 v1.1.0
 	github.com/jackc/pgx/v5 v5.9.2

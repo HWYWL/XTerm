@@ -4,6 +4,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -63,12 +64,12 @@ func (a *App) setPanelOnRight(right bool) {
 // its right holding top and bottom, either of which may be nil: with
 // both, top is above bottom, divided at rightMonitorPct; with one, it
 // fills the column; with neither, main takes the whole width.
-func (a *App) withRightColumn(c *ui.Context, main, top, bottom func()) {
+func (a *App) withRightColumn(main, top, bottom func()) {
 	if top == nil && bottom == nil {
 		main()
 		return
 	}
-	column := func() { a.rightColumn(c, top, bottom) }
+	column := func() { a.rightColumn(top, bottom) }
 	// A monitor alone in the right column is the same width as the left
 	// column, and shares its divider width: moving it from one side to the
 	// other changes where the panel is, not how much room it takes.
@@ -76,17 +77,21 @@ func (a *App) withRightColumn(c *ui.Context, main, top, bottom func()) {
 	if top != nil && bottom == nil && a.monitorOnRight() && !a.panelOnRight() {
 		width, reset, limits = &a.sideWidth, defaultSideWidth, sidebarLimits
 	}
-	a.endSplit(c, width, reset, limits, main, column).Fill()
+	a.endSplit(width, reset, limits, main, column).Style(s.Width(s.Fill), s.Height(s.Fill))
 }
 
 // rightColumn is the right column's content: top over bottom, or the one
 // of them that is there.
-func (a *App) rightColumn(c *ui.Context, top, bottom func()) {
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
+func (a *App) rightColumn(top, bottom func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(theme.Background)).Children(func() {
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case top != nil && bottom != nil:
-			split := ui.SplitVerticalPercent(c, &a.rightMonitorPct, top, bottom).SplitReset(defaultRightMonitorPct).Fill()
-			a.splitMoved(c, split, &a.rightMonitorPct, rightMonitorLimits)
+			// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.rightMonitorPct in a *ui.Signal and pass it
+			// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+			split := splitPanes(&a.rightMonitorPct, true, true, top, bottom).Reset(defaultRightMonitorPct)
+			split.Style(s.Width(s.Fill), s.Height(s.Fill))
+			a.splitMoved(split, &a.rightMonitorPct, rightMonitorLimits)
 		case top != nil:
 			top()
 		default:
@@ -98,21 +103,22 @@ func (a *App) rightColumn(c *ui.Context, top, bottom func()) {
 // hiddenPanelStrip is the thin strip at the terminal's right edge while
 // the panel on the right is hidden: the button that shows it, and the
 // panel's context menu.
-func (a *App) hiddenPanelStrip(c *ui.Context) {
+func (a *App) hiddenPanelStrip() {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c).FillHeight().Shrink(0).PaddingY(t.Space(1)).PaddingX(2).AlignItems(ui.Center).
-		Background(theme.Background).BorderColor(colors.line).BorderWidth(0, 0, 0, 1).
+	// TODO(mygo 1.0): .PaddingY(t.Space(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(s.Height(s.Fill), s.NoShrink(true), s.Padding(t.Space(1), 2, t.Space(1), 2), s.Align(s.Center), s.Background(theme.Background), s.BorderColor(colors.line), s.BorderWidth(0, 0, 0, 1)).
 		ContextMenu(a.bottomPanelMenu).Children(func() {
-		a.bottomPanelButton(c)
+		a.bottomPanelButton()
 	})
 }
 
 // hiddenRightMainArea is the main area while the panel on the right is
 // hidden: the terminal, and the strip on its right.
-func (a *App) hiddenRightMainArea(c *ui.Context) {
-	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(theme.Background).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.terminalArea(c) })
-		a.hiddenPanelStrip(c)
+func (a *App) hiddenRightMainArea() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(theme.Background)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() { a.terminalArea() })
+		a.hiddenPanelStrip()
 	})
 }
 
@@ -148,16 +154,16 @@ func (a *App) setMonitorOnRight(right bool) {
 
 // rightMonitor is the monitor in the right column, on the left column's
 // color, as it is there.
-func (a *App) rightMonitor(c *ui.Context) {
-	ui.Column(c).Fill().Background(colors.sidebar).Children(func() { a.monitorPanel(c) })
+func (a *App) rightMonitor() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(colors.sidebar)).Children(func() { a.monitorPanel() })
 }
 
 // monitorOverTabs is the right column with the monitor and the hidden
 // panel: the monitor over the panel's row of tabs.
-func (a *App) monitorOverTabs(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() { a.rightMonitor(c) })
-		a.panelTabRow(c, a.bottomTabs(), &a.bottomTab, true)
+func (a *App) monitorOverTabs() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() { a.rightMonitor() })
+		a.panelTabRow(a.bottomTabs(), &a.bottomTab, true)
 	})
 }
 

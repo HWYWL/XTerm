@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -89,25 +90,26 @@ func hostLabels(hosts []*config.Host) []string {
 
 // runCmdView is the window: the note, the host and the script with the button
 // that runs it, then the output.
-func (a *App) runCmdView(c *ui.Context) {
-	ui.Column(c).Fill().Padding(12, 14, 12, 14).Gap(10).Children(func() {
-		ui.Text(c, locales.RunCmdNote()).FontSize(11).TextColor(theme.TextMuted).MaxLines(3)
+func (a *App) runCmdView() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 14, 12, 14), style.Gap(10)).Children(func() {
+		ui.Text(locales.RunCmdNote()).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.MaxLines(3))
 		hosts := a.hosts.Live()
 		if len(hosts) == 0 {
-			widgets.Muted(c, locales.RunCmdNoHosts())
+			widgets.Muted(locales.RunCmdNoHosts())
 			return
 		}
-		a.runCmdHostRow(c, hosts)
-		ui.Field(c, locales.RunCmdScript(), func() {
-			ui.TextArea(c, &a.runCmd.script).Font("monospace").Lines(4, 8).FillWidth()
+		a.runCmdHostRow(hosts)
+		ui.Field(locales.RunCmdScript(), func() {
+			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep a.runCmd.script in a *ui.Signal and pass it
+			textArea(&a.runCmd.script).Lines(4, 8).Style(style.Font("monospace"), style.Width(style.Fill))
 		})
-		a.runCmdOutput(c)
+		a.runCmdOutput()
 	})
 }
 
 // runCmdHostRow is the host to run on and the button, which waits for a
 // script and for the run before it.
-func (a *App) runCmdHostRow(c *ui.Context, hosts []*config.Host) {
+func (a *App) runCmdHostRow(hosts []*config.Host) {
 	labels := hostLabels(hosts)
 	i := slices.IndexFunc(hosts, func(h *config.Host) bool { return h.ID == a.runCmd.host })
 	if i < 0 {
@@ -116,47 +118,52 @@ func (a *App) runCmdHostRow(c *ui.Context, hosts []*config.Host) {
 		a.runCmd.host = hosts[0].ID
 	}
 	chosen := labels[i]
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		if ui.Select(c, &chosen, labels).Label(locales.RunCmdHost()).Width(320).Changed() {
-			if i := slices.Index(labels, chosen); i >= 0 {
-				a.runCmd.host = hosts[i].ID
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		selectInput(&chosen, labels).Label(locales.RunCmdHost()).Style(style.Width(320)).OnChange(func() {
+			defer touch()
+			if j := slices.Index(labels, chosen); j >= 0 {
+				a.runCmd.host = hosts[j].ID
 			}
-		}
-		ui.Spacer(c)
+		})
+		ui.Spacer()
 		label := locales.RunCmdRun()
 		if a.runCmd.busy {
 			label = locales.RunCmdRunning()
 		}
 		ready := !a.runCmd.busy && strings.TrimSpace(a.runCmd.script) != ""
-		if ui.PrimaryButton(c, label).Disabled(!ready).Clicked() {
+		ui.PrimaryButton(label).Disabled(!ready).OnClick(func() {
+			defer touch()
+
 			a.runRunCmd()
-		}
+		})
 	})
 }
 
 // runCmdOutput is what the last run wrote, with its host, what it failed with,
 // and the note of a clipped output.
-func (a *App) runCmdOutput(c *ui.Context) {
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.RunCmdOutput()).FontSize(11).TextColor(theme.TextMuted)
+func (a *App) runCmdOutput() {
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text(locales.RunCmdOutput()).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.runCmd.who != "" {
-			ui.Text(c, a.runCmd.who).FontSize(11).SingleLine().MinWidth(0)
+			ui.Text(a.runCmd.who).Style(style.FontSize(11), style.SingleLine(true), style.MinWidth(0))
 		}
-		ui.Spacer(c)
+		ui.Spacer()
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.runCmd.err != "" {
-			ui.Text(c, a.runCmd.err).FontSize(11).TextColor(theme.Danger).SingleLine()
+			ui.Text(a.runCmd.err).Style(style.FontSize(11), style.TextColor(theme.Danger), style.SingleLine(true))
 		}
 	})
-	ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
+	scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 		if a.runCmd.who == "" {
-			widgets.Muted(c, locales.RunCmdIdle())
+			widgets.Muted(locales.RunCmdIdle())
 			return
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.runCmd.clipped {
-			ui.Text(c, locales.RunCmdClipped(formatSize(runCmdOutLimit))).FontSize(10).
-				TextColor(theme.TextMuted)
+			ui.Text(locales.RunCmdClipped(formatSize(runCmdOutLimit))).Style(style.FontSize(10), style.TextColor(theme.TextMuted))
 		}
-		ui.Text(c, a.runCmd.out).Font("monospace").FontSize(11).Selectable()
+		ui.Text(a.runCmd.out).Style(style.Font("monospace"), style.FontSize(11)).Selectable()
 	})
 }
 

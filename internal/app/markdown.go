@@ -6,6 +6,7 @@ import (
 
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -336,20 +337,20 @@ func mdSpecial(b byte) bool {
 
 // aiAnswer shows t's answer as the page it is written as, parsing it again
 // only when the answer grew.
-func (a *App) aiAnswer(c *ui.Context, t *aiTurn) {
+func (a *App) aiAnswer(t *aiTurn) {
 	if t.renderedFrom != t.answer {
 		t.blocks = parseMarkdown(t.answer)
 		t.renderedFrom = t.answer
 	}
-	ui.Column(c).Gap(6).Selectable().Children(func() {
+	ui.Column().Style(style.Gap(6)).Selectable().Children(func() {
 		for _, b := range t.blocks {
-			a.aiBlock(c, b)
+			a.aiBlock(b)
 		}
 	})
 }
 
 // aiBlock shows one block of an answer.
-func (a *App) aiBlock(c *ui.Context, b mdBlock) {
+func (a *App) aiBlock(b mdBlock) {
 	switch b.kind {
 	case mdHeading:
 		sizes := [...]float32{15.5, 14.5, 13.5, 13, 12.5, 12}
@@ -358,74 +359,78 @@ func (a *App) aiBlock(c *ui.Context, b mdBlock) {
 		for i := range spans {
 			spans[i].bold = true
 		}
-		ui.Column(c).Padding(4, 0).Children(func() {
-			a.aiInline(c, spans, size)
+		ui.Column().Style(style.Padding(4, 0)).Children(func() {
+			a.aiInline(spans, size)
 		})
 	case mdCode:
-		ui.Column(c).Gap(4).Padding(8, 10).Radius(6).Background(theme.Surface).
-			BorderWidth(1).BorderColor(theme.Border).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Column().Style(style.Gap(4), style.Padding(8, 10), style.Radius(6), style.Background(theme.Surface), style.BorderWidth(1), style.BorderColor(theme.Border)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 				if b.lang != "" {
-					ui.Text(c, b.lang).FontSize(10).TextColor(theme.TextMuted).Grow(1).SingleLine()
+					ui.Text(b.lang).Style(style.FontSize(10), style.TextColor(theme.TextMuted), style.Grow(1), style.SingleLine(true))
 				} else {
-					ui.Spacer(c)
+					ui.Spacer()
 				}
-				if ui.Button(c, locales.Copy()).FontSize(10).Clicked() {
-					a.copyToClipboard(c, b.text)
-				}
+				ui.Button(locales.Copy()).Style(style.FontSize(10)).OnClick(func() {
+					defer touch()
+
+					a.copyToClipboard(b.text)
+				})
 			})
-			ui.Text(c, b.text).Font("monospace").FontSize(11.5).Wrap()
+			ui.Text(b.text).Style(style.Font("monospace"), style.FontSize(11.5))
 		})
 	case mdList:
-		ui.Column(c).Gap(4).Children(func() {
+		ui.Column().Style(style.Gap(4)).Children(func() {
 			for i, item := range b.items {
 				marker := "•"
 				if b.ordered {
 					marker = fmt.Sprintf("%d.", i+1)
 				}
-				ui.Row(c).Gap(8).PaddingStart(float32(item.level) * 14).AlignItems(ui.Start).Children(func() {
-					ui.Text(c, marker).FontSize(12).TextColor(theme.TextMuted).Shrink(0)
-					a.aiInline(c, item.spans, 12).Grow(1).MinWidth(0)
+				// TODO(mygo 1.0): .PaddingStart(float32(item.level) * 14) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.PaddingStart(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(style.Gap(8), style.PaddingStart(float32(item.level)*14), style.Align(style.Start)).Children(func() {
+					ui.Text(marker).Style(style.FontSize(12), style.TextColor(theme.TextMuted), style.NoShrink(true))
+					a.aiInline(item.spans, 12).Style(style.Grow(1), style.MinWidth(0))
 				})
 			}
 		})
 	case mdQuote:
-		ui.Row(c).Gap(8).AlignItems(ui.Stretch).Children(func() {
-			ui.Box(c).Width(3).Radius(2).Background(theme.Accent).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				a.aiInlineMuted(c, b.spans)
+		ui.Row().Style(style.Gap(8), style.Align(style.Stretch)).Children(func() {
+			ui.Box().Style(style.Width(3), style.Radius(2), style.Background(theme.Accent), style.NoShrink(true))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				a.aiInlineMuted(b.spans)
 			})
 		})
 	case mdTable:
-		ui.Column(c).Gap(0).BorderWidth(1).BorderColor(theme.Border).Radius(6).Children(func() {
+		ui.Column().Style(style.Gap(0), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6)).Children(func() {
 			for i, row := range b.rows {
 				row := row
 				header := i == 0
-				line := ui.Row(c).Gap(12).Padding(6, 8)
+				lineStyle := []style.Attr{style.Gap(12), style.Padding(6, 8)}
 				if i > 0 {
-					line.BorderWidth(1, 0, 0, 0).BorderColor(theme.Border)
+					lineStyle = append(lineStyle, style.BorderWidth(1, 0, 0, 0), style.BorderColor(theme.Border))
 				}
+				line := ui.Row().Style(lineStyle...)
 				line.Children(func() {
 					for _, cell := range row {
-						text := ui.Text(c, cell).FontSize(11.5).Grow(1).MinWidth(0).Wrap()
+						cellStyle := []style.Attr{style.FontSize(11.5), style.Grow(1), style.MinWidth(0)}
 						if header {
-							text.Bold().TextColor(theme.TextMuted)
+							cellStyle = append(cellStyle, style.FontWeight(style.Bold), style.TextColor(theme.TextMuted))
 						}
+						ui.Text(cell).Style(cellStyle...)
 					}
 				})
 			}
 		})
 	case mdRule:
-		ui.Box(c).Height(1).Background(theme.Border)
+		ui.Box().Style(style.Height(1), style.Background(theme.Border))
 	default:
-		ui.Column(c).Children(func() {
-			a.aiInline(c, b.spans, 12)
+		ui.Column().Children(func() {
+			a.aiInline(b.spans, 12)
 		})
 	}
 }
 
 // aiInline shows spans of text wrapped as a paragraph, in size.
-func (a *App) aiInline(c *ui.Context, spans []mdSpan, size float32) ui.Element {
+func (a *App) aiInline(spans []mdSpan, size float32) ui.Element {
 	linked := false
 	for _, sp := range spans {
 		if sp.url != "" && sp.text != "" {
@@ -434,56 +439,57 @@ func (a *App) aiInline(c *ui.Context, spans []mdSpan, size float32) ui.Element {
 		}
 	}
 	if !linked {
-		return ui.RichText(c, mdUISpans(spans)...).FontSize(size).Wrap()
+		return ui.Spans(mdUISpans(spans)).Style(style.FontSize(size), style.Wrap(true))
 	}
 	// A link keeps its words clickable: the paragraph is built of text
 	// elements, which continue each other.
-	return ui.RichText(c).FontSize(size).Wrap().Children(func() {
+	return ui.RichText(func() {
 		for _, sp := range spans {
 			switch {
 			case sp.url != "" && sp.text != "":
-				ui.Link(c, sp.text, sp.url)
+				ui.Link(sp.text, sp.url)
 			case sp.code:
-				ui.Text(c, sp.text).Font("monospace").FontSize(size - 0.5).
-					Background(theme.SurfacePressed).Radius(3)
+				ui.Text(sp.text).Style(style.Font("monospace"), style.FontSize(size-0.5), style.Background(theme.SurfacePressed), style.Radius(3))
 			default:
-				text := ui.Text(c, sp.text)
+				var attrs []style.Attr
 				if sp.bold {
-					text.Bold()
+					attrs = append(attrs, style.FontWeight(style.Bold))
 				}
 				if sp.italic {
-					text.Italic()
+					attrs = append(attrs, style.Italic(true))
 				}
+				ui.Text(sp.text).Style(attrs...)
 			}
 		}
-	})
+	}).Style(style.FontSize(size), style.Wrap(true))
 }
 
 // aiInlineMuted is a quote's words, quieter than an answer's.
-func (a *App) aiInlineMuted(c *ui.Context, spans []mdSpan) {
-	ui.RichText(c, mdUISpans(spans)...).FontSize(12).Wrap().
-		TextColor(theme.TextMuted).Grow(1).MinWidth(0)
+func (a *App) aiInlineMuted(spans []mdSpan) {
+	ui.Spans(mdUISpans(spans)).Style(style.FontSize(12), style.Wrap(true), style.TextColor(theme.TextMuted), style.Grow(1), style.MinWidth(0))
 }
 
 // mdUISpans turns an answer's spans into rich text spans.
 func mdUISpans(spans []mdSpan) []ui.Span {
 	out := make([]ui.Span, 0, len(spans))
 	for _, sp := range spans {
-		u := ui.Span{Text: sp.text}
+		var attrs []style.Attr
 		if sp.bold {
-			u.Weight = 650
+			attrs = append(attrs, style.FontWeight(style.Weight(650)))
 		}
 		if sp.italic {
-			u.Italic = true
+			attrs = append(attrs, style.Italic(true))
 		}
 		if sp.code {
-			u.Font = "monospace"
-			u.Size = 11.5
-			u.Background = theme.SurfacePressed
-			u.Radius = 3
-			u.PaddingX = 3
+			attrs = append(attrs,
+				style.Font("monospace"),
+				style.FontSize(11.5),
+				style.Background(theme.SurfacePressed),
+				style.Radius(3),
+				style.PaddingX(3),
+			)
 		}
-		out = append(out, u)
+		out = append(out, ui.Span{Text: sp.text, Style: style.Of(attrs...)})
 	}
 	return out
 }

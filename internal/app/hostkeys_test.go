@@ -23,7 +23,7 @@ func TestHostKeysWindow(t *testing.T) {
 
 	a.openPlugin(pluginHostKeys)
 	w := p.show(t, WindowHostKeys)
-	w.Frame()
+	frame(w)
 	if !w.HasText("host1") || !w.HasText("host2, host3") {
 		t.Errorf("hosts missing; texts %q", w.Texts())
 	}
@@ -35,14 +35,14 @@ func TestHostKeysWindow(t *testing.T) {
 	if err := w.Click(locales.HostKeysDelete()); err != nil {
 		t.Fatal(err)
 	}
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.HostKeysConfirm()) {
 		t.Errorf("no confirmation; texts %q", w.Texts())
 	}
 	if err := w.Click(locales.HostKeysConfirm()); err != nil {
 		t.Fatal(err)
 	}
-	w.Frame()
+	frame(w)
 	entries, err := config.LoadKnownHosts()
 	if err != nil {
 		t.Fatal(err)

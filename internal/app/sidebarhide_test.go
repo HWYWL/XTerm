@@ -15,9 +15,9 @@ import (
 func TestSidebarHideAndShow(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "10.0.0.1")
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	tab, _ := tabBox(t, tt, "web-1")
 	if tab.X <= a.sideWidth {
@@ -27,7 +27,7 @@ func TestSidebarHideAndShow(t *testing.T) {
 	if err := tt.Click(locales.HideSidebar()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.sideHidden || !config.LoadSettings().SidebarHidden {
 		t.Fatalf("hidden %v, saved %v", a.sideHidden, config.LoadSettings().SidebarHidden)
 	}
@@ -41,7 +41,7 @@ func TestSidebarHideAndShow(t *testing.T) {
 	if err := tt.Click(locales.ShowSidebar()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sideHidden || config.LoadSettings().SidebarHidden {
 		t.Fatalf("hidden %v, saved %v after Show sidebar", a.sideHidden, config.LoadSettings().SidebarHidden)
 	}
@@ -55,28 +55,28 @@ func TestSidebarHideAndShow(t *testing.T) {
 func TestSidebarMenuAndShortcut(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "10.0.0.1")
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	// A right click on the row, past the tabs and the +.
-	tt.RightClickAt(winW-30, sessionTabBarHeight/2)
-	if err := tt.ChooseMenuItem(locales.HideSidebar()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	tt.RightClickAt(ui.Point{X: winW - 30, Y: sessionTabBarHeight / 2})
+	if err := chooseMenuItem(tt, locales.HideSidebar()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.sideHidden {
 		t.Fatal("the menu did not hide the sidebar")
 	}
 
 	k := a.shortcut(scSidebar)
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if a.sideHidden {
 		t.Fatal("the shortcut did not show the sidebar")
 	}
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if !a.sideHidden {
 		t.Fatal("the shortcut did not hide the sidebar")
 	}
@@ -90,8 +90,8 @@ func TestSidebarHiddenRestored(t *testing.T) {
 	if !b.sideHidden {
 		t.Error("not read back")
 	}
-	tt := ui.NewTester(b.View, winW, winH)
-	tt.Frame()
+	tt := ui.NewTester(b.View, float32(winW), float32(winH))
+	frame(tt)
 	if _, ok := tt.Find(locales.ShowSidebar()); !ok {
 		t.Errorf("no Show sidebar at the next start; texts %q", tt.Texts())
 	}

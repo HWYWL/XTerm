@@ -11,8 +11,6 @@ import (
 	"finallyshell/internal/ai"
 	"finallyshell/internal/config"
 	"finallyshell/locales"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // The AI tab of a session's panel asks an OpenAI-compatible service about
@@ -60,6 +58,7 @@ type aiState struct {
 	newModel string
 }
 
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // aiChat is one session's conversation with the assistant: the turns, the
 // request that answers the last of them, and what it waits for.
 type aiChat struct {
@@ -77,7 +76,7 @@ type aiChat struct {
 	// its place is dropped.
 	seq int
 	// list is the turns as a list, which follows the answer down.
-	list ui.ListState
+	list ListState
 	// caret is where the caret is in input as the page was built, and
 	// lastInput the text it had then: a newline typed with Ctrl+Enter goes
 	// where the caret is, before the next frame shows it.

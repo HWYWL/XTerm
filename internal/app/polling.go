@@ -73,10 +73,12 @@ func (a *App) startPoll(p *sessionPoll, client *ssh.Client, every time.Duration,
 			if ctx.Err() != nil {
 				return
 			}
-			a.post(func() {
+			a.postData(func() bool {
 				if p.run == run && apply != nil {
 					apply()
+					return true
 				}
+				return false
 			})
 			select {
 			case <-ctx.Done():

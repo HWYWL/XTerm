@@ -12,18 +12,20 @@ import (
 	"finallyshell/internal/cloudsync"
 	"finallyshell/internal/config"
 	"finallyshell/internal/importer"
+	"finallyshell/internal/uikit"
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // Platform is what the app asks of the system. The program passes the
 // real one; tests pass a fake.
 type Platform interface {
-	// Post runs fn on the UI thread, then draws every open window again.
-	// It returns without waiting.
+	// Post runs fn on the UI thread. It returns without waiting; the
+	// caller redraws what fn changed, with Touch or TouchData.
 	Post(fn func())
 	// OpenFiles asks for files to upload, or one folder with folder set:
 	// nil when canceled. It blocks; the app calls it on a goroutine.
@@ -83,7 +85,7 @@ type Platform interface {
 	// It calls closed once the window is gone, however it went: closed by
 	// the user, by CloseWindow, or with its parent. Titles follow the
 	// language as it changes.
-	OpenWindow(spec WindowSpec, view func(c *ui.Context), closed func())
+	OpenWindow(spec WindowSpec, view func(), closed func())
 	// RetitleWindow sets the title of the open window of kind again, from
 	// its spec's Title, as it changed.
 	RetitleWindow(kind WindowKind)
@@ -137,6 +139,8 @@ type Platform interface {
 	SetAutomaticUpdateChecks(on bool)
 }
 
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // App is the state of the window.
 type App struct {
 	plat     Platform
@@ -159,7 +163,7 @@ type App struct {
 	secrets   secretStore       // the system's credential store (secrets.go)
 	sessions  []*Session        // new tabs included
 	active    int
-	sessList  ui.ListState
+	sessList  ListState
 	start     startState // the start page shown while no row is selected
 
 	rename renameState // the session row being renamed (rename.go)
@@ -168,6 +172,9 @@ type App struct {
 	notices []string
 	// cmd is the quick launcher over the window (commandpalette.go).
 	cmd commandPalette
+	// shortcutFns are the window's shortcuts by key, for a key the
+	// terminal has the focus for (shortcuts.go).
+	shortcutFns map[keyCombo]func()
 	// moving is the pane whose grip is pressed, to drag it, and the last
 	// line of its screen, which the copy following the pointer shows
 	// (paneview.go): nil while none is.
@@ -194,12 +201,6 @@ type App struct {
 	sideHidden bool
 	// bottomHidden collapses the bottom panel to its tabs (panelhide.go).
 	bottomHidden bool
-	// panelTabsScroll is how far the bottom panel's tabs are scrolled
-	// sideways, where they do not fit.
-	panelTabsScroll ui.ScrollState
-	// tabsScroll is how far the session tabs above the terminal are
-	// scrolled sideways, where they do not fit (sessiontabs.go).
-	tabsScroll ui.ScrollState
 	// bottomSide is where the bottom panel is: "" under the terminal,
 	// config.PanelRight in the right column (rightcolumn.go), rightWidth
 	// wide. rightMonitorPct is the monitor's share of the column when
@@ -214,6 +215,12 @@ type App struct {
 	// The pane sizes changed since they were saved, last at layoutAt.
 	layoutDirty bool
 	layoutAt    time.Time
+	// layoutAfter cancels the pending frame that saves the sizes once the
+	// dividers rest, so that an old timer does not save mid-drag.
+	layoutAfter func()
+	// pointerAt is when the pointer last moved over the window, so that
+	// the layout is not saved while it is still being moved.
+	pointerAt time.Time
 
 	saveHosts    func(*config.Store) error
 	saveSettings func(config.Settings) error
@@ -379,6 +386,7 @@ type App struct {
 
 // New makes the app's state, with the hosts and settings saved on disk.
 func New(plat Platform) *App {
+	resetUIBridge()
 	a := &App{
 		plat:            plat,
 		passwords:       map[string]string{},
@@ -424,7 +432,34 @@ func New(plat Platform) *App {
 	return a
 }
 
-func (a *App) post(fn func()) { a.plat.Post(fn) }
+// postUI runs fn on the UI thread and redraws nothing by itself: fn
+// touches what it changed.
+func (a *App) postUI(fn func()) {
+	a.plat.Post(fn)
+}
+
+func (a *App) post(fn func()) {
+	a.plat.Post(func() {
+		fn()
+		touch()
+	})
+}
+
+// postData runs fn on the UI thread and redraws only the parts of the
+// window that show live data (DataView), not the whole view: making the
+// whole view again would remake the terminal's view and flash it every
+// time the data refreshes. fn returns whether anything shown changed.
+func (a *App) postData(fn func() bool) {
+	a.plat.Post(func() {
+		if fn() {
+			uikit.TouchData()
+		}
+	})
+}
+
+// dataChanged redraws the live data parts, as postData does, for a timer
+// or a meter that changed the data on the UI thread.
+func (a *App) dataChanged() { uikit.TouchData() }
 
 func (a *App) current() *Session {
 	if a.active >= 0 && a.active < len(a.sessions) {
@@ -434,48 +469,58 @@ func (a *App) current() *Session {
 }
 
 // View builds the window.
-func (a *App) View(c *ui.Context) {
+func (a *App) View() { dynamicView(a.viewBody, a.stopUnseenPolls) }
+
+// viewBody is the body of View, made again whenever touch runs.
+func (a *App) viewBody() {
+	c := ui.Current()
 	defer a.stopUnseenPolls()
-	useTheme(c)
+	useTheme()
 	a.dark = c.Theme().Dark
-	a.backdrop(c, WindowMain)
-	a.showNotices(c)
-	a.shortcuts(c)
-	a.saveLayoutAtRest(c)
-	a.saveCmdTextAtRest(c)
-	a.syncTick(c)
-	ui.Column(c).Fill().Children(func() {
-		a.titleBar(c)
-		ui.Column(c).Grow(1).MinHeight(0).Children(func() { a.workspace(c) })
+	a.backdrop(WindowMain)
+	a.showNotices()
+	a.shortcuts()
+	a.saveLayoutAtRest()
+	a.saveCmdTextAtRest()
+	a.syncTick()
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
+	root.OnPointerMove(func(float32, float32) { a.pointerAt = c.Now() })
+	root.Children(func() {
+		a.titleBar()
+		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.workspace() })
 	})
-	a.dialogs(c)
-	a.redisKeysDialogs(c)
-	a.commandPaletteView(c)
+	uikit.ObservePointer(root)
+	a.dialogs()
+	a.redisKeysDialogs()
+	a.commandPaletteView()
 }
 
 // workspace is the window's panes: the left column beside the main area,
 // the terminal alone in full screen or with the left column hidden.
-func (a *App) workspace(c *ui.Context) {
+func (a *App) workspace() {
 	if a.fullScreen.on {
 		if s := a.current(); s != nil && s.isDesktop() && s.status == statusConnected && s.desktop().bmp != nil {
-			a.desktopFull(c, s)
+			a.desktopFull(s)
 			return
 		}
 		if s := a.current(); s.isDatabase() {
-			a.databaseArea(c, s)
+			a.databaseArea(s)
 		} else if s.isPanelTab() {
-			a.panelArea(c, s)
+			a.panelArea(s)
 		} else {
-			a.terminalArea(c)
+			a.terminalArea()
 		}
 		return
 	}
 	if a.sideHidden {
-		a.mainArea(c)
+		a.mainArea()
 		return
 	}
-	split := ui.Split(c, &a.sideWidth, func() { a.sidebar(c) }, func() { a.mainArea(c) }).SplitReset(defaultSideWidth).Fill()
-	a.splitMoved(c, split, &a.sideWidth, sidebarLimits)
+	// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep a.sideWidth in a *ui.Signal and pass it
+	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+	split := splitPanes(&a.sideWidth, false, false, func() { a.sidebar() }, func() { a.mainArea() }).Reset(defaultSideWidth)
+	split.Style(style.Width(style.Fill), style.Height(style.Fill))
+	a.splitMoved(split, &a.sideWidth, sidebarLimits)
 }
 
 func (a *App) cycle(d int) {
@@ -489,22 +534,23 @@ func (a *App) cycle(d int) {
 // The row and the page are panes of their own, with the gap of the panes
 // between them, as the row of session tabs and the terminal are; the page
 // keeps the row of its buttons at its top.
-func (a *App) sidebar(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).Padding(cardGap, cardGap, 0, cardGap).Children(func() { a.leftTabBar(c) })
-		ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-			card(c, ui.Color{}, func() {
-				ui.Column(c).Fill().Children(func() {
-					a.leftToolBar(c)
+func (a *App) sidebar() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(colors.sidebar)).Children(func() {
+		ui.Column().Style(style.Padding(cardGap, cardGap, 0, cardGap)).Children(func() { a.leftTabBar() })
+		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			card(style.Color{}, func() {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+					a.leftToolBar()
+					// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					switch a.leftPage() {
 					case leftSystem:
-						ui.Column(c).Grow(1).MinHeight(0).Children(func() { a.monitorPanel(c) })
+						ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.monitorPanel() })
 					case leftConnections:
-						a.connectionPage(c)
+						a.connectionPage()
 					case leftNotes:
-						a.notesPage(c)
+						a.notesPage()
 					default:
-						a.sessionsPage(c)
+						a.sessionsPage()
 					}
 				})
 			})
@@ -514,13 +560,13 @@ func (a *App) sidebar(c *ui.Context) {
 
 // mainArea is the row of session tabs over the terminal and the panel
 // (sessiontabs.go), which mainContent builds.
-func (a *App) mainArea(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
+func (a *App) mainArea() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		// The row of tabs keeps the gap of the panes at its top and sides,
 		// so that it starts level with them and its corners show as theirs
 		// do.
-		ui.Column(c).Padding(cardGap, cardGap, 0, cardGap).Children(func() { a.sessionTabs(c) })
-		ui.Column(c).Grow(1).MinHeight(0).Children(func() { a.mainContent(c) })
+		ui.Column().Style(style.Padding(cardGap, cardGap, 0, cardGap)).Children(func() { a.sessionTabs() })
+		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.mainContent() })
 	})
 }
 
@@ -530,18 +576,18 @@ func (a *App) mainArea(c *ui.Context) {
 // (rightcolumn.go); or a panel row's panel (paneltab.go). With the
 // monitor on the right, the right column holds it too, on top, over the
 // panel when that is there.
-func (a *App) mainContent(c *ui.Context) {
+func (a *App) mainContent() {
 	// The notes page shows the chosen note in the main area, in place of
 	// the sessions.
 	if a.leftPage() == leftNotes {
-		a.notesArea(c)
+		a.notesArea()
 		return
-	}	// A Redis tab shows its command line alone, a serial or Telnet tab
+	} // A Redis tab shows its command line alone, a serial or Telnet tab
 	// its terminal, and an RDP or VNC tab its desktop: the panel's tabs,
 	// the monitor and the rest are the shell's, which these protocols
 	// have not.
 	if s := a.current(); s.isRedis() || s.isRaw() || s.isDesktop() {
-		a.terminalArea(c)
+		a.terminalArea()
 		return
 	}
 	// A database shows its SQL console and result grid: no terminal and no
@@ -549,9 +595,9 @@ func (a *App) mainContent(c *ui.Context) {
 	// when it is on the right.
 	if s := a.current(); s.isDatabase() {
 		if a.monitorOnRight() {
-			a.withRightColumn(c, func() { a.databaseArea(c, s) }, func() { a.rightMonitor(c) }, nil)
+			a.withRightColumn(func() { a.databaseArea(s) }, func() { a.rightMonitor() }, nil)
 		} else {
-			a.databaseArea(c, s)
+			a.databaseArea(s)
 		}
 		return
 	}
@@ -559,45 +605,48 @@ func (a *App) mainContent(c *ui.Context) {
 	// beside, and no panel of the shell's tabs. An SFTP-only session shows
 	// its files the same way.
 	if s := a.current(); s.isObject() {
-		a.objectArea(c)
+		a.objectArea()
 		return
 	}
 	if s := a.current(); s.isSFTP() {
-		a.sftpArea(c)
+		a.sftpArea()
 		return
 	}
 	var monitor func()
 	if a.monitorOnRight() {
-		monitor = func() { a.rightMonitor(c) }
+		monitor = func() { a.rightMonitor() }
 	}
-	terminal := func() { a.terminalArea(c) }
+	terminal := func() { a.terminalArea() }
 	if s := a.current(); s.isPanelTab() {
-		a.withRightColumn(c, func() { a.panelArea(c, s) }, monitor, nil)
+		a.withRightColumn(func() { a.panelArea(s) }, monitor, nil)
 		return
 	}
 	if a.panelOnRight() {
 		switch {
 		case !a.bottomHidden:
-			a.withRightColumn(c, terminal, monitor, func() { a.bottomPanel(c, &a.bottomTab) })
+			a.withRightColumn(terminal, monitor, func() { a.bottomPanel(&a.bottomTab) })
 		case monitor != nil:
-			a.withRightColumn(c, terminal, func() { a.monitorOverTabs(c) }, nil)
+			a.withRightColumn(terminal, func() { a.monitorOverTabs() }, nil)
 		default:
-			a.hiddenRightMainArea(c)
+			a.hiddenRightMainArea()
 		}
 		return
 	}
-	a.withRightColumn(c, func() { a.terminalOverPanel(c) }, monitor, nil)
+	a.withRightColumn(func() { a.terminalOverPanel() }, monitor, nil)
 }
 
 // terminalOverPanel is the terminal over the bottom panel, or over its
 // tabs alone while it is collapsed.
-func (a *App) terminalOverPanel(c *ui.Context) {
+func (a *App) terminalOverPanel() {
 	if a.bottomHidden {
-		a.collapsedMainArea(c)
+		a.collapsedMainArea()
 		return
 	}
-	split := ui.SplitVerticalPercent(c, &a.terminalPct, func() { a.terminalArea(c) }, func() { a.bottomPanel(c, &a.bottomTab) }).SplitReset(defaultTerminalPct).Fill()
-	a.splitMoved(c, split, &a.terminalPct, terminalLimits)
+	// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep a.terminalPct in a *ui.Signal and pass it
+	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+	split := splitPanes(&a.terminalPct, true, true, func() { a.terminalArea() }, func() { a.bottomPanel(&a.bottomTab) }).Reset(defaultTerminalPct)
+	split.Style(style.Width(style.Fill), style.Height(style.Fill))
+	a.splitMoved(split, &a.terminalPct, terminalLimits)
 }
 
 // The bottom panel's tabs, in order: their index in a.bottomTab, a panel
@@ -615,7 +664,7 @@ const (
 // bottomTab is a tab of the bottom panel: its label, and its page.
 type bottomTab struct {
 	label string
-	page  func(c *ui.Context)
+	page  func()
 }
 
 // bottomTabs are the bottom panel's tabs, by their constants.
@@ -653,7 +702,7 @@ func (a *App) bottomTabs() []bottomTab {
 // bottomPanel is the files of the active session, the transfers, and
 // the session's other tabs, on the tab *tab: a.bottomTab under the
 // terminal, a panel row's own in it.
-func (a *App) bottomPanel(c *ui.Context, tab *int) {
+func (a *App) bottomPanel(tab *int) {
 	tabs := a.bottomTabs()
 	// The column at the right is narrow already: its panel fills it.
 	gap := float32(cardGap)
@@ -663,10 +712,10 @@ func (a *App) bottomPanel(c *ui.Context, tab *int) {
 	if len(tabs) > 0 && (*tab < 0 || *tab >= len(tabs)) {
 		*tab = 0 // a tab of a protocol with more of them
 	}
-	cardInset(c, gap, ui.Color{}, func() {
-		a.panelTabRow(c, tabs, tab, false)
+	cardInset(gap, style.Color{}, func() {
+		a.panelTabRow(tabs, tab, false)
 		if *tab >= 0 && *tab < len(tabs) {
-			tabs[*tab].page(c)
+			tabs[*tab].page()
 		}
 	})
 }

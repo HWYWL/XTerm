@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,24 +19,30 @@ import (
 type redisSectionsDialog struct {
 	s       *Session
 	section string
+	open    bool
 }
 
 // openRedisSections opens the dialog on a section of the session's INFO,
 // one dialog at a time.
 func (a *App) openRedisSections(s *Session, section string) {
-	a.redisSectionsDlg = &redisSectionsDialog{s: s, section: section}
+	a.redisSectionsDlg = &redisSectionsDialog{s: s, section: section, open: true}
 }
 
 // redisSectionsDialogs draws the dialog while it is open, and closes it
 // when its session goes.
-func (a *App) redisSectionsDialogs(c *ui.Context) {
+func (a *App) redisSectionsDialogs() {
 	d := a.redisSectionsDlg
 	if d == nil {
 		return
 	}
-	open := true
-	ui.Modal(c, &open, func() { a.redisSectionsView(c, d, &open) })
-	if !open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
+	if !d.open || d.s.status != statusConnected || !slices.Contains(a.sessions, d.s) {
+		if a.redisSectionsDlg == d {
+			a.redisSectionsDlg = nil
+		}
+		return
+	}
+	modal(&d.open, func() { a.redisSectionsView(d, &d.open) })
+	if !d.open {
 		if a.redisSectionsDlg == d {
 			a.redisSectionsDlg = nil
 		}
@@ -44,14 +51,15 @@ func (a *App) redisSectionsDialogs(c *ui.Context) {
 
 // redisSectionsView is the dialog: the sections, the chosen one in the
 // accent color, and the table of its fields.
-func (a *App) redisSectionsView(c *ui.Context, d *redisSectionsDialog, open *bool) {
+func (a *App) redisSectionsView(d *redisSectionsDialog, open *bool) {
 	in := d.s.redisInfo
 	if len(in.Sections) == 0 {
-		ui.Column(c).Width(420).Gap(10).Children(func() {
-			widgets.Muted(c, locales.ReadingServerInfo())
-			if ui.Button(c, locales.Close()).Clicked() {
+		ui.Column().Style(style.Width(420), style.Gap(10)).Children(func() {
+			widgets.Muted(locales.ReadingServerInfo())
+			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
 				*open = false
-			}
+			})
 		})
 		return
 	}
@@ -63,27 +71,27 @@ func (a *App) redisSectionsView(c *ui.Context, d *redisSectionsDialog, open *boo
 	if addr == "" && d.s.Host != nil {
 		addr = d.s.Host.Target()
 	}
-	ui.Column(c).Width(780).MaxWidth(920).Children(func() {
-		ui.Row(c).Padding(12, 16).Gap(10).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Box(c).Size(3, 18).Radius(2).Background(theme.Accent).Shrink(0)
-			ui.Text(c, locales.RedisSectionsTitle()).FontSize(15).Bold().Shrink(0)
-			widgets.Muted(c, addr).SingleLine().Shrink(1).MinWidth(0)
-			ui.Spacer(c)
-			if ui.Button(c, locales.Close()).Clicked() {
+	ui.Column().Style(style.Width(780), style.MaxWidth(920)).Children(func() {
+		ui.Row().Style(style.Padding(12, 16), style.Gap(10), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Box().Style(style.Width(3), style.Height(18), style.Radius(2), style.Background(theme.Accent), style.NoShrink(true))
+			ui.Text(locales.RedisSectionsTitle()).Style(style.FontSize(15), style.FontWeight(style.Bold), style.NoShrink(true))
+			widgets.Muted(addr).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
+
 				*open = false
-			}
+			})
 		})
-		ui.Scroll(c).MaxHeight(560).Children(func() {
-			ui.Column(c).Padding(14, 16, 16, 16).Gap(12).Children(func() {
-				a.redisSectionPills(c, d, in)
-				ui.Column(c).FillWidth().Children(func() {
-					ui.Row(c).Padding(6, 8).Gap(10).AlignItems(ui.Center).
-						BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-						widgets.Muted(c, locales.RedisColField()).Width(200).Shrink(0).FontSize(11)
-						widgets.Muted(c, locales.RedisColValue()).Width(220).Shrink(0).FontSize(11)
-						widgets.Muted(c, locales.RedisColMeaning()).Grow(1).FontSize(11)
-						widgets.Muted(c, strconv.Itoa(len(sec.Fields))).Shrink(0).FontSize(11)
+		scrollView().Style(style.MaxHeight(560)).Children(func() {
+			ui.Column().Style(style.Padding(14, 16, 16, 16), style.Gap(12)).Children(func() {
+				a.redisSectionPills(d, in)
+				ui.Column().Style(style.Width(style.Fill)).Children(func() {
+					ui.Row().Style(style.Padding(6, 8), style.Gap(10), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+						widgets.Muted(locales.RedisColField()).Style(style.Width(200), style.NoShrink(true), style.FontSize(11))
+						widgets.Muted(locales.RedisColValue()).Style(style.Width(220), style.NoShrink(true), style.FontSize(11))
+						widgets.Muted(locales.RedisColMeaning()).Style(style.Grow(1), style.FontSize(11))
+						widgets.Muted(strconv.Itoa(len(sec.Fields))).Style(style.NoShrink(true), style.FontSize(11))
 					})
 					for _, f := range sec.Fields {
 						meaning := redisInfoDoc(f.Key)
@@ -91,12 +99,11 @@ func (a *App) redisSectionsView(c *ui.Context, d *redisSectionsDialog, open *boo
 						if shown == "" { // a field of a newer server than the app knows
 							shown = locales.RedisNoMeaning()
 						}
-						ui.Row(c).Padding(5, 8).Gap(10).AlignItems(ui.Center).
-							BorderWidth(0, 0, 1, 0).BorderColor(colors.rowLine).Children(func() {
-							ui.Text(c, f.Key).Width(200).Shrink(0).FontSize(11.5).SingleLine().Tooltip(f.Key)
-							ui.Text(c, f.Value).Width(220).Shrink(0).FontSize(11.5).SingleLine().
+						ui.Row().Style(style.Padding(5, 8), style.Gap(10), style.Align(style.Center), style.BorderColor(colors.rowLine), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+							ui.Text(f.Key).Style(style.Width(200), style.NoShrink(true), style.FontSize(11.5), style.SingleLine(true)).Tooltip(f.Key)
+							ui.Text(f.Value).Style(style.Width(220), style.NoShrink(true), style.FontSize(11.5), style.SingleLine(true)).
 								Selectable().Tooltip(f.Value)
-							widgets.Muted(c, shown).Grow(1).MinWidth(0).FontSize(11).SingleLine().
+							widgets.Muted(shown).Style(style.Grow(1), style.MinWidth(0), style.FontSize(11), style.SingleLine(true)).
 								Tooltip(shown)
 						})
 					}
@@ -109,29 +116,31 @@ func (a *App) redisSectionsView(c *ui.Context, d *redisSectionsDialog, open *boo
 // redisSectionPills is the sections of INFO as pills, the chosen one in
 // the accent color; one chosen stays chosen as the dialog, and the page
 // behind it, shows it.
-func (a *App) redisSectionPills(c *ui.Context, d *redisSectionsDialog, in redis.Info) {
-	ui.Row(c).Gap(6).Wrap().Children(func() {
+func (a *App) redisSectionPills(d *redisSectionsDialog, in redis.Info) {
+	ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 		for _, sec := range in.Sections {
 			chosen := sec.Name == d.section
-			pill := ui.Row(c).Height(24).Padding(0, 11).Radius(12).Border(1, theme.Border).
-				AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer)
-			switch {
-			case chosen:
-				pill.Background(theme.Accent)
-			case pill.Hovered():
-				pill.Background(theme.SurfaceHover)
+			pillAttrs := []style.Attr{style.Height(24), style.Padding(0, 11), style.Radius(12), style.BorderWidth(1), style.BorderColor(theme.Border), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)}
+			if chosen {
+				pillAttrs = append(pillAttrs, style.Background(theme.Accent))
+			} else {
+				pillAttrs = append(pillAttrs, style.Hover(style.Background(theme.SurfaceHover)))
 			}
+			pill := ui.Row().Style(pillAttrs...)
 			pill.Children(func() {
-				t := ui.Text(c, sec.Name).FontSize(11.5).SingleLine()
+				textAttrs := []style.Attr{style.FontSize(11.5), style.SingleLine(true)}
 				if chosen {
-					t.TextColor(theme.AccentText).FontWeight(600)
+					textAttrs = append(textAttrs, style.TextColor(theme.AccentText), style.FontWeight(600))
 				} else {
-					t.TextColor(theme.TextMuted)
+					textAttrs = append(textAttrs, style.TextColor(theme.TextMuted))
 				}
+				ui.Text(sec.Name).Style(textAttrs...)
 			})
-			if pill.Clicked() {
+			sec := sec
+			pill.OnClick(func() {
+				defer touch()
 				d.section, a.redisSection = sec.Name, sec.Name
-			}
+			})
 		}
 	})
 }

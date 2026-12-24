@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,11 +26,11 @@ const (
 
 // dialogGlass is the fill and the stroke of a dialog in t: a sheet of
 // light over the window, in the night and in the day.
-func dialogGlass(t *ui.Theme) (from, to, stroke ui.Color) {
+func dialogGlass(t *ui.Theme) (from, to, stroke s.Color) {
 	if t.Dark {
-		return ui.RGBA(20, 26, 44, 0.72), ui.RGBA(16, 20, 34, 0.62), ui.RGBA(255, 255, 255, 0.115)
+		return s.RGBA(20, 26, 44, 0.72), s.RGBA(16, 20, 34, 0.62), s.RGBA(255, 255, 255, 0.115)
 	}
-	return ui.RGBA(255, 255, 255, 0.92), ui.RGBA(255, 255, 255, 0.80), ui.RGBA(255, 255, 255, 0.95)
+	return s.RGBA(255, 255, 255, 0.92), s.RGBA(255, 255, 255, 0.80), s.RGBA(255, 255, 255, 0.95)
 }
 
 // dialogMotion is how a dialog comes in, and goes out.
@@ -76,28 +77,48 @@ func clamp01(v float32) float32 { return max(0, min(v, 1)) }
 // the frame it closes. The backdrop and the panel here are the same, with
 // the glass look and the motion m gives: *open is cleared by Escape and by
 // a click outside the panel, as before.
-func (a *App) dialogModal(c *ui.Context, m *dialogMotion, open *bool, fn func()) {
+func (a *App) dialogModal(m *dialogMotion, open *bool, fn func()) {
+	c := ui.Current()
 	now := time.Now()
 	p := m.fade(now)
 	if p < 1 {
-		c.Invalidate() // the next frame shows it further in, or out
+		// The next frame shows it further in, or out.
+		c.After(16*time.Millisecond, func() { touch() })
 	}
 	winW, winH := a.plat.WindowSize(WindowMain)
 	t := theme
 	from, to, stroke := dialogGlass(t)
-	ui.DialogBase(c, open, func(back, panel ui.Element) {
-		panel.Padding(t.Space(6)).Gap(t.Space(3)).Radius(dialogRadius).
-			Gradient(from, to, 180).
-			Border(1, stroke).
-			Shadow(0, 20, 50, -18, ui.RGBA(0, 0, 0, 0.72)).
-			InsetShadow(0, 1, 0, 0, ui.RGBA(255, 255, 255, 0.16)).
-			Material(glass.Blur{Radius: dialogBlur}).
-			MaxWidth(float32(winW)-t.Space(10)).MaxHeight(float32(winH)-t.Space(10)).
-			Opacity(p).
-			TransformOrigin(0.5, 0.5).
-			Translate(0, (1-p)*dialogRise).
-			Scale(0.98+0.02*p, 0.98+0.02*p).
-			Role(ui.RoleDialog)
+	key := siteKey(2)
+	st := modalStates[key]
+	if st == nil {
+		st = &modalState{}
+		modalStates[key] = st
+	}
+	if !st.carryClosed(open) {
+		return
+	}
+	sig := ui.NewSignal(true)
+	ui.Watch(sig.Get, func(on bool, _ bool) {
+		if !on {
+			st.ptr, st.closed = nil, true
+			*open = false
+			touch()
+		}
+	})
+	ui.DialogBase(sig, func(back, panel ui.Element) {
+		panel.Style(
+			s.Padding(t.Space(6)), s.Gap(t.Space(3)), s.Radius(dialogRadius),
+			ui.GradientFill(ui.LinearGradient{From: from, To: to, Angle: 180}),
+			s.BorderWidth(1), s.BorderColor(stroke),
+			s.Shadow(
+				s.BoxShadow{Y: 20, Blur: 50, Spread: -18, Color: s.RGBA(0, 0, 0, 0.72)},
+				s.BoxShadow{Y: 1, Color: s.RGBA(255, 255, 255, 0.16), Inset: true},
+			),
+			s.MaxWidth(float32(winW)-t.Space(10)), s.MaxHeight(float32(winH)-t.Space(10)),
+			ui.LiveOpacity(p),
+			s.Origin(0.5, 0.5),
+			s.Translate(0, (1-p)*dialogRise),
+		).Material(glass.Blur{Radius: dialogBlur})
 		fn()
 	})
 }

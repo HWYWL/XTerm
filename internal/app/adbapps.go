@@ -15,6 +15,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -27,20 +28,21 @@ type adbApp struct {
 
 // adbAppsState is a session's apps tab.
 type adbAppsState struct {
-	list      []adbApp
-	loaded    bool
-	loading   bool
-	err       string
-	filter    string
-	system    bool // the list includes the system's apps
-	unzip     bool // the device has unzip, so labels cost little
-	table     ui.ListState
-	row       int
-	inited    bool
-	ask       *adbAppAsk        // a question before deleting what it changes
-	info      map[string]*appInfo // labels and icons, by package
-	asking    map[string]bool     // the apps whose label is being read
-	failed    map[string]bool     // the apps whose label could not be read
+	list     []adbApp
+	loaded   bool
+	loading  bool
+	err      string
+	filter   string
+	system   bool // the list includes the system's apps
+	unzip    bool // the device has unzip, so labels cost little
+	table    ListState
+	row      int
+	inited   bool
+	dragOver bool                // files are dragged over the install box
+	ask      *adbAppAsk          // a question before deleting what it changes
+	info     map[string]*appInfo // labels and icons, by package
+	asking   map[string]bool     // the apps whose label is being read
+	failed   map[string]bool     // the apps whose label could not be read
 }
 
 // adbAppAsk asks before an action that cannot be undone.
@@ -88,7 +90,8 @@ func (st *adbAppsState) chosen() (adbApp, bool) {
 
 // adbAppsTab is the page: install an APK, and manage the apps already on
 // the device.
-func (a *App) adbAppsTab(c *ui.Context) {
+func (a *App) adbAppsTab() {
+	c := ui.Current()
 	s := a.connSession()
 	if s == nil || !s.isADB() {
 		return
@@ -103,27 +106,37 @@ func (a *App) adbAppsTab(c *ui.Context) {
 	}
 	ins := &a.adbInstall
 
-	ui.Column(c).Fill().Padding(10, 12).Gap(8).Children(func() {
-		zone := ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(6, 10).Radius(8).
-			Border(1, theme.Border)
-		if zone.FileDragOver() {
-			zone.Border(2, theme.Accent).Background(theme.Accent.Alpha(0.06))
+	dataView(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(10, 12), style.Gap(8)).Children(func() {
+		zoneAttrs := []style.Attr{style.Gap(10), style.Align(style.Center), style.Padding(6, 10), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border)}
+		if st.dragOver {
+			zoneAttrs = append(zoneAttrs, style.BorderWidth(2), style.BorderColor(theme.Accent), style.Background(theme.Accent.Alpha(0.06)))
 		}
-		zone.Children(func() {
-			ui.Icon(c, icons.Get("upload")).FontSize(20).TextColor(theme.TextMuted)
-			ui.Column(c).Gap(1).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, locales.AdbInstallDrop()).FontSize(12).SingleLine()
-				widgets.Muted(c, locales.AdbSplitHint()).FontSize(10.5).SingleLine()
-			})
-			if ui.Button(c, locales.AdbInstallPick()).Shrink(0).Clicked() {
-				a.pickAPK(s)
+		zone := ui.Row().Style(zoneAttrs...)
+		zone.OnFileDragOver(func(over bool) {
+			defer touch()
+			st.dragOver = over
+		})
+		zone.OnFileDrop(func(files []string) {
+			defer touch()
+			if len(files) > 0 {
+				a.installAPKs(s, apkFiles(files))
 			}
 		})
-		if files := zone.DroppedFiles(); len(files) > 0 {
-			a.installAPKs(s, apkFiles(files))
-		}
+		zone.Children(func() {
+			ui.Icon(icons.Get("upload")).Style(style.FontSize(20), style.TextColor(theme.TextMuted))
+			ui.Column().Style(style.Gap(1), style.Grow(1), style.MinWidth(0)).Children(func() {
+				ui.Text(locales.AdbInstallDrop()).Style(style.FontSize(12), style.SingleLine(true))
+				widgets.Muted(locales.AdbSplitHint()).Style(style.FontSize(10.5), style.SingleLine(true))
+			})
+			ui.Button(locales.AdbInstallPick()).Style(style.NoShrink(true)).OnClick(func() {
+				defer touch()
+
+				a.pickAPK(s)
+			})
+		})
 		if !hasConn {
-			widgets.Muted(c, locales.AdbInstallNoDevice()).FontSize(12)
+			widgets.Muted(locales.AdbInstallNoDevice()).Style(style.FontSize(12))
 			return
 		}
 		switch {
@@ -132,45 +145,46 @@ func (a *App) adbAppsTab(c *ui.Context) {
 			if ins.total > 0 {
 				frac = float64(ins.sent) / float64(ins.total)
 			}
-			widgets.UsageBar(c, ins.name, frac, fmt.Sprintf("%.0f%% · %s / %s",
+			widgets.UsageBar(ins.name, frac, fmt.Sprintf("%.0f%% · %s / %s",
 				frac*100, formatBytes(float64(ins.sent)), formatBytes(float64(ins.total))), theme.Accent)
 		case ins.msg != "":
 			color := theme.Success
 			if ins.failed {
 				color = theme.Danger
 			}
-			ui.Text(c, ins.msg).FontSize(11.5).TextColor(color).Wrap()
+			ui.Text(ins.msg).Style(style.FontSize(11.5), style.TextColor(color))
 		}
 
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.SearchField(c, &st.filter).Placeholder(locales.AdbAppsFilter()).
-				Label(locales.AdbAppsFilter()).Grow(1).MinWidth(120)
-			sys := st.system
-			if ui.Checkbox(c, &sys, locales.AdbAppsSystem()).FontSize(11).Changed() {
-				st.system = sys
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			searchField(&st.filter).Placeholder(locales.AdbAppsFilter()).
+				Label(locales.AdbAppsFilter()).Style(style.Grow(1), style.MinWidth(120))
+			checkbox(&st.system, locales.AdbAppsSystem()).Style(style.FontSize(11)).OnChange(func() {
+				defer touch()
 				st.loaded = false
 				a.loadADBApps(s)
-			}
-			if widgets.IconButton(c, "refresh-cw", locales.Refresh()).Clicked() {
+			})
+			widgets.IconButton("refresh-cw", locales.Refresh()).OnClick(func() {
+				defer touch()
+
 				a.loadADBApps(s)
-			}
+			})
 			if st.loading {
-				ui.Spinner(c)
+				ui.Spinner()
 			}
-			widgets.Muted(c, fmt.Sprintf(locales.AdbAppsCount(), len(st.list))).FontSize(11)
+			widgets.Muted(fmt.Sprintf(locales.AdbAppsCount(), len(st.list))).Style(style.FontSize(11))
 		})
 		switch {
 		case st.err != "":
-			ui.Text(c, locales.AdbAppsFailed(st.err)).TextColor(theme.Danger).FontSize(11).Wrap()
+			ui.Text(locales.AdbAppsFailed(st.err)).Style(style.TextColor(theme.Danger), style.FontSize(11))
 		case st.loading && !st.loaded:
-			widgets.Muted(c, locales.AdbAppsReading()).FontSize(11)
+			widgets.Muted(locales.AdbAppsReading()).Style(style.FontSize(11))
 		}
 
 		view := st.shown()
 		st.table.Selected = &st.row
 		st.table.Key = func(i int) any { return view[i].Package }
 		st.table.Label = func(i int) string { return view[i].Package }
-		t := ui.Table(c, &st.table, adbAppColumns(), len(view), func(row, col int) {
+		t := tableView(&st.table, adbAppColumns(), len(view), func(row, col int) {
 			app := view[row]
 			switch col {
 			case 0:
@@ -181,82 +195,101 @@ func (a *App) adbAppsTab(c *ui.Context) {
 					}
 					icon = info.Icon
 				}
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					if icon != nil {
-						ui.Image(c, icon).Size(18, 18).Radius(4).Shrink(0)
+						ui.Image(icon).Style(style.Width(18), style.Height(18), style.Radius(4), style.NoShrink(true))
 					} else {
-						ui.Avatar(c, label, nil).Size(20, 20)
+						ui.Avatar(label, nil).Style(style.Width(20), style.Height(20))
 					}
-					ui.Text(c, label).SingleLine()
+					ui.Text(label).Style(style.SingleLine(true))
 				})
 			case 1:
-				widgets.Muted(c, app.Package).FontSize(10.5).SingleLine()
+				widgets.Muted(app.Package).Style(style.FontSize(10.5), style.SingleLine(true))
 			case 2:
 				if app.System {
-					widgets.Muted(c, locales.AdbAppsSystem())
+					widgets.Muted(locales.AdbAppsSystem())
 				} else {
-					ui.Text(c, locales.AdbAppsUser())
+					ui.Text(locales.AdbAppsUser())
 				}
 			}
-		}).Grow(1)
-		if t.Submitted() && st.row >= 0 && st.row < len(view) {
+		}).Style(style.Grow(1))
+		if st.table.Submitted() && st.row >= 0 && st.row < len(view) {
 			a.runADBApp(s, "launch", view[st.row].Package)
 		}
 		if len(view) == 0 && !st.loading && st.err == "" {
-			widgets.Muted(c, locales.AdbAppsNone()).FontSize(11)
+			widgets.Muted(locales.AdbAppsNone()).Style(style.FontSize(11))
 		}
 		t.ContextMenu(func(m *ui.Menu) {
 			app, ok := st.chosen()
 			if !ok {
 				return
 			}
-			if m.Item(locales.AdbLaunch()).Chosen() {
+			m.Item(locales.AdbLaunch()).OnClick(func() {
+				defer touch()
+
 				a.runADBApp(s, "launch", app.Package)
-			}
-			if m.Item(locales.AdbForceStop()).Chosen() {
+			})
+			m.Item(locales.AdbForceStop()).OnClick(func() {
+				defer touch()
+
 				a.runADBApp(s, "stop", app.Package)
-			}
-			if m.Item(locales.AdbClearData()).Chosen() {
+			})
+			m.Item(locales.AdbClearData()).OnClick(func() {
+				defer touch()
+
 				a.askADBApp(s, locales.AdbClearAsk(app.Package), "", locales.AdbClearData(), func() {
 					a.runADBApp(s, "clear", app.Package)
 				})
-			}
-			if m.Item(locales.AdbExportAPK()).Chosen() {
+			})
+			m.Item(locales.AdbExportAPK()).OnClick(func() {
+				defer touch()
+
 				a.exportADBApp(s, app)
-			}
+			})
 			m.Separator()
-			if m.Item(locales.AdbUninstall()).Chosen() {
+			m.Item(locales.AdbUninstall()).OnClick(func() {
+				defer touch()
+
 				a.askADBApp(s, locales.AdbUninstallAsk(app.Package), "", locales.AdbUninstall(), func() {
 					a.runADBApp(s, "uninstall", app.Package)
 				})
-			}
-			if m.Item(locales.AdbCopyPackage()).Chosen() {
+			})
+			m.Item(locales.AdbCopyPackage()).OnClick(func() {
+				defer touch()
+
 				c.WriteClipboard(app.Package)
-			}
+			})
 		})
 
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			app, one := st.chosen()
-			launch := ui.Button(c, locales.AdbLaunch()).Disabled(!one)
-			if launch.Clicked() && one {
-				a.runADBApp(s, "launch", app.Package)
-			}
-			uninstall := ui.Button(c, locales.AdbUninstall()).Disabled(!one)
-			if uninstall.Clicked() && one {
-				a.askADBApp(s, locales.AdbUninstallAsk(app.Package), "", locales.AdbUninstall(), func() {
-					a.runADBApp(s, "uninstall", app.Package)
-				})
-			}
-			export := ui.Button(c, locales.AdbExportAPK()).Disabled(!one)
-			if export.Clicked() && one {
-				a.exportADBApp(s, app)
-			}
-			ui.Spacer(c)
+			ui.Button(locales.AdbLaunch()).Disabled(!one).OnClick(func() {
+				defer touch()
+				if one {
+					a.runADBApp(s, "launch", app.Package)
+				}
+			})
+			ui.Button(locales.AdbUninstall()).Disabled(!one).OnClick(func() {
+				defer touch()
+				if one {
+					a.askADBApp(s, locales.AdbUninstallAsk(app.Package), "", locales.AdbUninstall(), func() {
+						a.runADBApp(s, "uninstall", app.Package)
+					})
+				}
+			})
+			ui.Button(locales.AdbExportAPK()).Disabled(!one).OnClick(func() {
+				defer touch()
+				if one {
+					a.exportADBApp(s, app)
+				}
+			})
+			ui.Spacer()
 			if ins.installed > 0 {
-				widgets.Muted(c, fmt.Sprintf(locales.AdbInstallCount(), ins.installed)).FontSize(11)
+				widgets.Muted(fmt.Sprintf(locales.AdbInstallCount(), ins.installed)).Style(style.FontSize(11))
 			}
 		})
-		a.adbAppAskView(c, st)
+		a.adbAppAskView(st)
+	})
 	})
 }
 
@@ -266,41 +299,44 @@ func (a *App) askADBApp(s *Session, title, body, ok string, run func()) {
 }
 
 // adbAppAskView draws the question a chosen app asks, if there is one.
-func (a *App) adbAppAskView(c *ui.Context, st *adbAppsState) {
+func (a *App) adbAppAskView(st *adbAppsState) {
 	ask := st.ask
 	if ask == nil {
 		return
 	}
-	open := ask.open
-	a.dialogModal(c, &ask.motion, &open, func() {
-		ui.Column(c).Width(400).Gap(12).Children(func() {
-			ui.Text(c, ask.title).FontSize(15).Bold()
+	if !ask.open {
+		st.ask = nil
+		return
+	}
+	a.dialogModal(&ask.motion, &ask.open, func() {
+		ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
+			ui.Text(ask.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 			if ask.body != "" {
-				ui.Text(c, ask.body).Wrap()
+				ui.Text(ask.body)
 			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				if ui.Button(c, locales.Cancel()).Clicked() {
-					open = false
-				}
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				ui.Button(locales.Cancel()).OnClick(func() {
+					defer touch()
+					ask.open = false
+				})
 				ok := ask.ok
 				if ok == "" {
 					ok = locales.Delete()
 				}
-				if ui.PrimaryButton(c, ok).Clicked() {
-					open = false
+				ui.PrimaryButton(ok).OnClick(func() {
+					defer touch()
+					ask.open = false
 					if run := ask.run; run != nil {
 						ask.run = nil
 						run()
 					}
-				}
+				})
 			})
 		})
 	})
-	if !open {
+	if !ask.open {
 		st.ask = nil
-		return
 	}
-	ask.open = open
 }
 
 // loadADBApps reads the apps installed on the device, the system's too
@@ -330,7 +366,7 @@ func (a *App) loadADBApps(s *Session) {
 		if err == nil {
 			list = parseADBPackages(out)
 		}
-		a.post(func() {
+		a.postData(func() bool {
 			st.loading = false
 			if err != nil {
 				st.err = err.Error()
@@ -342,7 +378,7 @@ func (a *App) loadADBApps(s *Session) {
 				}
 				a.fetchAppInfos(s)
 			}
-			a.redraw()
+			return true
 		})
 	}()
 }

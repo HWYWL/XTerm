@@ -4,6 +4,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,49 +43,60 @@ const (
 // checking for updates now or in the background, or why this copy cannot
 // update itself and where to get a new version. The update window itself
 // is MyGo's updater plugin's (main.go).
-func (a *App) updatesSection(c *ui.Context) {
+func (a *App) updatesSection() {
+	c := ui.Current()
 	st := a.plat.Updates()
-	ui.Column(c).Gap(8).Padding(14).Radius(10).Background(theme.Surface).Border(1, theme.Border).Children(func() {
-		ui.Text(c, locales.OptionsUpdates()).Bold().FontSize(12)
+	ui.Column().Style(s.Gap(8), s.Padding(14), s.Radius(10), s.Background(theme.Surface), s.BorderWidth(1), s.BorderColor(theme.Border)).Children(func() {
+		ui.Text(locales.OptionsUpdates()).Style(s.FontWeight(s.Bold), s.FontSize(12))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.Version != "" {
-			ui.Text(c, locales.UpdatesVersion(st.Version))
+			ui.Text(locales.UpdatesVersion(st.Version))
 		} else {
-			ui.Text(c, locales.UpdatesVersionDevelopment())
+			ui.Text(locales.UpdatesVersionDevelopment())
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.Blocked != UpdatesEnabled {
 			why := locales.UpdatesManaged()
 			if st.Blocked == UpdatesDevelopment {
 				why = locales.UpdatesDevelopment()
 			}
-			widgets.Muted(c, why).FontSize(12)
-			ui.Row(c).Children(func() {
-				if ui.Button(c, locales.UpdatesReleasesPage()).Clicked() {
+			widgets.Muted(why).Style(s.FontSize(12))
+			ui.Row().Children(func() {
+				ui.Button(locales.UpdatesReleasesPage()).OnClick(func() {
+					defer touch()
+
 					c.OpenURL(releasesURL)
-				}
+				})
 			})
 			return
 		}
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, locales.CheckForUpdates()).Clicked() {
+		ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+			ui.Button(locales.CheckForUpdates()).OnClick(func() {
+				defer touch()
+
 				a.plat.CheckForUpdates()
-			}
+			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.Available != "" {
-				ui.Text(c, locales.UpdatesAvailable(st.Available)).TextColor(c.Theme().Accent)
+				ui.Text(locales.UpdatesAvailable(st.Available)).Style(s.TextColor(s.Palette.Accent))
 			}
 		})
 		// A check or an install that fails says so in the updater's own
 		// window, with no way from there to the download: the releases
 		// are here, to fetch the new version by hand.
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, locales.UpdatesDownload()).Clicked() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Button(locales.UpdatesDownload()).OnClick(func() {
+				defer touch()
+
 				c.OpenURL(releasesURL)
-			}
-			widgets.Muted(c, locales.UpdatesDownloadHint()).FontSize(11.5)
+			})
+			widgets.Muted(locales.UpdatesDownloadHint()).Style(s.FontSize(11.5))
 		})
 		auto := st.Automatic
-		if ui.Checkbox(c, &auto, locales.OptionCheckUpdatesAutomatically()).Changed() {
+		checkbox(&auto, locales.OptionCheckUpdatesAutomatically()).OnChange(func() {
+			defer touch()
 			a.plat.SetAutomaticUpdateChecks(auto)
 			a.redraw()
-		}
+		})
 	})
 }

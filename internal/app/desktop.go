@@ -19,6 +19,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
@@ -603,7 +604,7 @@ func vncSecurityName(security int) string {
 	return "-"
 }
 
-func (a *App) desktopPanel(c *ui.Context, s *Session) {
+func (a *App) desktopPanel(s *Session) {
 	d := s.desktop()
 	w, h := d.size()
 	proto := "VNC"
@@ -638,14 +639,14 @@ func (a *App) desktopPanel(c *ui.Context, s *Session) {
 		}
 	}
 	row := func(label, value string) {
-		ui.Row(c).Gap(6).Children(func() {
-			ui.Text(c, label).FontSize(11.5).Width(78).TextColor(theme.TextMuted)
-			ui.Text(c, value).FontSize(11.5).SingleLine().MinWidth(0)
+		ui.Row().Style(style.Gap(6)).Children(func() {
+			ui.Text(label).Style(style.FontSize(11.5), style.Width(78), style.TextColor(theme.TextMuted))
+			ui.Text(value).Style(style.FontSize(11.5), style.SingleLine(true), style.MinWidth(0))
 		})
 	}
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(5).Children(func() {
-		ui.Text(c, locales.DesktopPanelTitle()).FontSize(13).Bold()
-		section(c, locales.DesktopMonitorConnection(), nil)
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(5)).Children(func() {
+		ui.Text(locales.DesktopPanelTitle()).Style(style.FontSize(13), style.FontWeight(style.Bold))
+		section(locales.DesktopMonitorConnection(), nil)
 		row(locales.DesktopMonitorState(), s.statusText())
 		row(locales.DesktopMonitorTarget(), "IP "+ip)
 		row(locales.DesktopPanelProtocol(), proto)
@@ -662,9 +663,9 @@ func (a *App) desktopPanel(c *ui.Context, s *Session) {
 			}
 			row(locales.DesktopMonitorReason(), reason)
 		}
-		section(c, locales.DesktopMonitorPicture(), nil)
-		ui.Row(c).Gap(4).Margin(0, 2, 0, 0).Children(func() {
-			widgets.Donut(c, "FPS", d.fps/60, fmt.Sprintf("%.0f", d.fps), theme.Accent)
+		section(locales.DesktopMonitorPicture(), nil)
+		ui.Row().Style(style.Gap(4), style.Margin(0, 2, 0, 0)).Children(func() {
+			widgets.Donut("FPS", d.fps/60, fmt.Sprintf("%.0f", d.fps), theme.Accent)
 			health, healthText := 0.0, locales.DesktopMonitorLive()
 			if d.lastFrame.IsZero() {
 				healthText = "-"
@@ -674,34 +675,34 @@ func (a *App) desktopPanel(c *ui.Context, s *Session) {
 			} else {
 				health = 1 - float64(since)/float64(5*time.Second)
 			}
-			widgets.Donut(c, locales.DesktopMonitorFrozenLabel(), health, healthText, colors.cpuRing)
+			widgets.Donut(locales.DesktopMonitorFrozenLabel(), health, healthText, colors.cpuRing)
 			if s.isRDP() {
 				rtt := 1 - math.Min(float64(d.rtt)/float64(100*time.Millisecond), 1)
 				text := "-"
 				if d.rtt > 0 {
 					text = fmt.Sprintf("%.0f", float64(d.rtt.Microseconds())/1000)
 				}
-				widgets.Donut(c, locales.DesktopMonitorRTT(), rtt, text, colors.memRing)
+				widgets.Donut(locales.DesktopMonitorRTT(), rtt, text, colors.memRing)
 			} else {
-				widgets.Donut(c, locales.DesktopMonitorFrames(), math.Min(float64(d.frames)/1000, 1), strconv.Itoa(d.frames), colors.diskRing)
+				widgets.Donut(locales.DesktopMonitorFrames(), math.Min(float64(d.frames)/1000, 1), strconv.Itoa(d.frames), colors.diskRing)
 			}
 		})
 		row(locales.DesktopPanelSize(), size)
 		row(locales.DesktopMonitorFPS(), fmt.Sprintf("%.1f fps", d.fps))
-		widgets.Curve(c, monitor.HistoryLen, [][]float64{chartHist(d.fpsHist)}, []ui.Color{theme.Accent}, 44)
+		widgets.Curve(monitor.HistoryLen, [][]float64{chartHist(d.fpsHist)}, []style.Color{theme.Accent}, 44)
 		row(locales.DesktopMonitorFrames(), strconv.Itoa(d.frames))
 		row(locales.DesktopMonitorEncoding(), encoding)
 		row(locales.DesktopMonitorFrozenLabel(), frozen)
-		section(c, locales.DesktopMonitorTraffic(), func() { widgets.Muted(c, graphWindow()).FontSize(10) })
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "↓ "+formatRate(d.rxRate)).TextColor(colors.rx).FontSize(12).Shrink(0)
-			ui.Text(c, "↑ "+formatRate(d.txRate)).TextColor(colors.tx).FontSize(12).Shrink(0)
+		section(locales.DesktopMonitorTraffic(), func() { widgets.Muted(graphWindow()).Style(style.FontSize(10)) })
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Text("↓ "+formatRate(d.rxRate)).Style(style.TextColor(colors.rx), style.FontSize(12), style.NoShrink(true))
+			ui.Text("↑ "+formatRate(d.txRate)).Style(style.TextColor(colors.tx), style.FontSize(12), style.NoShrink(true))
 		})
-		widgets.Curve(c, monitor.HistoryLen, [][]float64{chartHist(d.rxHist), chartHist(d.txHist)}, []ui.Color{rxChart, txChart}, 52)
+		widgets.Curve(monitor.HistoryLen, [][]float64{chartHist(d.rxHist), chartHist(d.txHist)}, []style.Color{rxChart, txChart}, 52)
 		row(locales.DesktopMonitorDown(), formatBytes(float64(d.trafficIn)))
 		row(locales.DesktopMonitorUp(), formatBytes(float64(d.trafficOut)))
 		if s.isRDP() {
-			latencyCard(c, d.rtt, chartHist(d.rttHist))
+			latencyCard(d.rtt, chartHist(d.rttHist))
 		}
 		clip := locales.DesktopMonitorClipboardValue()
 		if s.isVNC() {
@@ -712,51 +713,55 @@ func (a *App) desktopPanel(c *ui.Context, s *Session) {
 }
 
 // desktopView is a desktop session's area: its toolbar, and its screen.
-func (a *App) desktopView(c *ui.Context, s *Session) {
+func (a *App) desktopView(s *Session) {
 	d := s.desktop()
 	if s.status == statusConnected && d.connected() {
 		d.snapshot()
-		a.desktopSyncClipboard(c, s, d)
+		a.desktopSyncClipboard(s, d)
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d.bmp == nil {
 		connecting := s.status == statusConnecting || s.status == statusConnected
-		msg := ui.Column(c.Key("desktop-wait")).Grow(1).Center().Gap(12)
+		msg := ui.Column().Key("desktop-wait").Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(12))
 		if !connecting {
-			msg.Focusable().FocusRing(false).AutoFocus()
+			autoFocusOnce(msg.Focusable().FocusRing(false))
 		}
 		msg.Children(func() {
 			if connecting {
-				ui.Spinner(c).TextColor(a.termColors().Foreground).FontSize(22)
-				ui.Text(c, locales.ConnectingTo(s.target())).TextColor(a.termColors().Foreground)
+				// TODO(mygo 1.0): .TextColor(a.termColors().Foreground) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Spinner().Style(style.TextColor(a.termColors().Foreground), style.FontSize(22))
+				// TODO(mygo 1.0): .TextColor(a.termColors().Foreground) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(locales.ConnectingTo(s.target())).Style(style.TextColor(a.termColors().Foreground))
 			} else {
-				ui.Text(c, s.statusText()).TextColor(a.termColors().Foreground).FontSize(15)
+				// TODO(mygo 1.0): .TextColor(a.termColors().Foreground) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(s.statusText()).Style(style.TextColor(a.termColors().Foreground), style.FontSize(15))
 			}
 		})
 		return
 	}
-	a.desktopBar(c, s, d)
-	ui.Box(c).Fill().Children(func() {
-		a.desktopScreen(c, s, d, false)
-		a.desktopFloating(c, s, d, false)
+	a.desktopBar(s, d)
+	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.desktopScreen(s, d, false)
+		a.desktopFloating(s, d, false)
 	})
 }
 
 // desktopFull is the desktop in the window's full screen: the screen
 // alone, without the card around it or the toolbar, and the floating
 // controls over it.
-func (a *App) desktopFull(c *ui.Context, s *Session) {
+func (a *App) desktopFull(s *Session) {
 	d := s.desktop()
 	d.snapshot()
-	a.desktopSyncClipboard(c, s, d)
-	ui.Box(c).Key("desktop-full").Fill().Background(ui.RGBA(0, 0, 0, 255)).Children(func() {
-		a.desktopScreen(c, s, d, true)
-		a.desktopFloating(c, s, d, true)
+	a.desktopSyncClipboard(s, d)
+	ui.Box().Key("desktop-full").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, 255))).Children(func() {
+		a.desktopScreen(s, d, true)
+		a.desktopFloating(s, d, true)
 	})
 }
 
 // desktopScreen is the framebuffer, fitted into its box, with the input
 // the desktop takes.
-func (a *App) desktopScreen(c *ui.Context, s *Session, d *desktopState, full bool) {
+func (a *App) desktopScreen(s *Session, d *desktopState, full bool) {
 	fit := ui.Contain
 	cover := false
 	if !d.fit {
@@ -767,8 +772,8 @@ func (a *App) desktopScreen(c *ui.Context, s *Session, d *desktopState, full boo
 		// around it, and no part of it cropped.
 		cover = false
 	}
-	img := ui.Image(c, d.bmp).Fit(fit).Fill().
-		Focusable().FocusRing(false).TextCaret(ui.Rect{}).
+	img := ui.Image(d.bmp).Fit(fit).Style(style.Width(style.Fill), style.Height(style.Fill)).
+		Focusable().FocusRing(false).
 		Label(locales.DesktopFit()).Tooltip(locales.DesktopClickToType())
 	if d.wantFocus {
 		img.AutoFocus()
@@ -781,37 +786,124 @@ func (a *App) desktopScreen(c *ui.Context, s *Session, d *desktopState, full boo
 	// input event may not ask it for its bounds then. The last frame's box
 	// is the one the pointer came through.
 	box := img.Bounds()
-	img.HandleInput(func(ev ui.InputEvent) bool {
-		return a.desktopInput(s, d, box, cover, ev)
+	img.TextClient(desktopTextClient{a: a, d: d})
+	img.OnKey(func(ev ui.KeyEvent) bool {
+		if !d.connected() || s.status != statusConnected {
+			return false
+		}
+		a.desktopKeyDown(d, ev)
+		return true
+	})
+	img.OnKeyUp(func(ev ui.KeyEvent) bool {
+		if !d.connected() || s.status != statusConnected {
+			return false
+		}
+		a.desktopKeyUp(d, ev)
+		return true
+	})
+	img.OnScroll(func(ev ui.ScrollEvent) bool {
+		if !d.connected() || s.status != statusConnected {
+			return false
+		}
+		a.desktopScroll(d, ev)
+		return true
+	})
+	img.OnPointer(func(ev ui.PointerEvent) {
+		if !d.connected() || s.status != statusConnected {
+			return
+		}
+		view := d.viewRect()
+		if view.Empty() {
+			view = image.Rect(0, 0, d.w, d.h)
+		}
+		vw, vh := view.Dx(), view.Dy()
+		switch ev.Kind {
+		case ui.PointerPress:
+			x, y, inside := desktopPointMode(box, vw, vh, d.fit, cover, ev.X, ev.Y)
+			if !inside {
+				return
+			}
+			x, y = x+view.Min.X, y+view.Min.Y
+			d.lastX, d.lastY = x, y
+			a.desktopButton(d, true, ev.Button, x, y)
+		case ui.PointerRelease:
+			x, y, inside := desktopPointMode(box, vw, vh, d.fit, cover, ev.X, ev.Y)
+			if inside {
+				x, y = x+view.Min.X, y+view.Min.Y
+				d.lastX, d.lastY = x, y
+			} else {
+				x, y = d.lastX, d.lastY
+			}
+			a.desktopButton(d, false, ev.Button, x, y)
+		case ui.PointerMove:
+			x, y, inside := desktopPointMode(box, vw, vh, d.fit, cover, ev.X, ev.Y)
+			if !inside {
+				return
+			}
+			x, y = x+view.Min.X, y+view.Min.Y
+			d.lastX, d.lastY = x, y
+			a.desktopMove(d, x, y)
+		}
+	})
+	img.OnPointerMove(func(px, py float32) {
+		if !d.connected() || s.status != statusConnected {
+			return
+		}
+		view := d.viewRect()
+		if view.Empty() {
+			view = image.Rect(0, 0, d.w, d.h)
+		}
+		vw, vh := view.Dx(), view.Dy()
+		x, y, inside := desktopPointMode(box, vw, vh, d.fit, cover, px, py)
+		if !inside {
+			return
+		}
+		x, y = x+view.Min.X, y+view.Min.Y
+		d.lastX, d.lastY = x, y
+		a.desktopMove(d, x, y)
 	})
 }
+
+// desktopTextClient types into the desktop through its input method.
+type desktopTextClient struct {
+	a *App
+	d *desktopState
+}
+
+func (c desktopTextClient) InsertText(text string, replace bool, from, to int) {
+	c.a.desktopText(c.d, text)
+}
+
+func (c desktopTextClient) Compose(string, int, bool, int, int) {}
+
+func (c desktopTextClient) EndComposition() {}
+
+func (c desktopTextClient) TextInputState() ui.TextInputState { return ui.TextInputState{} }
 
 // desktopFloating is the small controls over the screen: the screens of a
 // desktop that has several, leaving full screen, and the keys its keyboard
 // has not. It is drawn over the image, not in the toolbar, so that it
 // still shows in full screen.
-func (a *App) desktopFloating(c *ui.Context, s *Session, d *desktopState, full bool) {
+func (a *App) desktopFloating(s *Session, d *desktopState, full bool) {
 	live := s.status == statusConnected && d.connected()
 	if full {
-		a.desktopSide(c, s, d, live)
-		a.desktopStats(c, s, d)
+		a.desktopSide(s, d, live)
+		a.desktopStats(s, d)
 		return
 	}
 	if d.screens <= 1 {
 		return
 	}
-	ui.Row(c).Key("desktop-floating").Absolute().Top(10).Right(10).Gap(3).
-		Padding(4, 4).Radius(7).Background(ui.RGBA(16, 18, 22, 185)).
-		AlignItems(ui.Center).Children(func() {
+	ui.Row().Key("desktop-floating").Style(style.Position(style.Absolute), style.Top(10), style.Right(10), style.Gap(3), style.Padding(4, 4), style.Radius(7), style.Background(style.RGBA(16, 18, 22, 185)), style.Align(style.Center)).Children(func() {
 		if d.screens > 1 {
-			a.desktopPill(c, locales.DesktopAllScreens(), d.sel < 0, func() {
+			a.desktopPill(locales.DesktopAllScreens(), d.sel < 0, func() {
 				d.selectScreen(-1)
 				d.wantFocus = true
 				a.redraw()
 			})
 			for i := 0; i < d.screens; i++ {
 				i := i
-				a.desktopPill(c, strconv.Itoa(i+1), d.sel == i, func() {
+				a.desktopPill(strconv.Itoa(i+1), d.sel == i, func() {
 					d.selectScreen(i)
 					d.wantFocus = true
 					a.redraw()
@@ -819,11 +911,11 @@ func (a *App) desktopFloating(c *ui.Context, s *Session, d *desktopState, full b
 			}
 		}
 		if live {
-			a.desktopPill(c, locales.DesktopPaste(), false, func() {
+			a.desktopPill(locales.DesktopPaste(), false, func() {
 				a.desktopPaste(d)
 				d.wantFocus = true
 			})
-			a.desktopPill(c, "Ctrl+Alt+Del", false, func() {
+			a.desktopPill("Ctrl+Alt+Del", false, func() {
 				a.desktopKeys(d, "ctrl-alt-del")
 				d.wantFocus = true
 			})
@@ -832,7 +924,7 @@ func (a *App) desktopFloating(c *ui.Context, s *Session, d *desktopState, full b
 		if full {
 			label = locales.DesktopExitFullScreen()
 		}
-		a.desktopPill(c, label, false, func() {
+		a.desktopPill(label, false, func() {
 			a.setFullScreen(!full)
 			d.wantFocus = true
 			a.redraw()
@@ -843,26 +935,26 @@ func (a *App) desktopFloating(c *ui.Context, s *Session, d *desktopState, full b
 // desktopSide is the small control column of full screen, at the right:
 // the connection, the screens, and the keys the desktop's keyboard has
 // not, without a bar across the screen.
-func (a *App) desktopSide(c *ui.Context, s *Session, d *desktopState, live bool) {
-	ui.Column(c).Key("desktop-side").Absolute().Top(10).Right(10).Width(118).
-		Padding(8).Gap(4).Radius(8).Background(ui.RGBA(16, 18, 22, 200)).Children(func() {
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(7, 7).Radius(4).Background(ui.RGBA(63, 185, 80, 255)).Shrink(0)
-			ui.Text(c, locales.DesktopConnected()).FontSize(10).TextColor(ui.RGBA(220, 224, 230, 255))
+func (a *App) desktopSide(s *Session, d *desktopState, live bool) {
+	ui.Column().Key("desktop-side").Style(style.Position(style.Absolute), style.Top(10), style.Right(10), style.Width(118), style.Padding(8), style.Gap(4), style.Radius(8), style.Background(style.RGBA(16, 18, 22, 200))).Children(func() {
+		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(4), style.Background(style.RGBA(63, 185, 80, 255)), style.NoShrink(true))
+			ui.Text(locales.DesktopConnected()).Style(style.FontSize(10), style.TextColor(style.RGBA(220, 224, 230, 255)))
 		})
 		if live {
-			a.desktopSideButton(c, locales.DesktopRefresh(), false, func() { a.desktopRefresh(d) })
+			a.desktopSideButton(locales.DesktopRefresh(), false, func() { a.desktopRefresh(d) })
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.screens > 1 {
-			ui.Text(c, locales.DesktopScreens()).FontSize(9).TextColor(ui.RGBA(150, 156, 166, 255))
-			a.sideButton(c, locales.DesktopAllScreens(), d.sel < 0, func() {
+			ui.Text(locales.DesktopScreens()).Style(style.FontSize(9), style.TextColor(style.RGBA(150, 156, 166, 255)))
+			a.sideButton(locales.DesktopAllScreens(), d.sel < 0, func() {
 				d.selectScreen(-1)
 				d.wantFocus = true
 				a.redraw()
 			})
 			for i := 0; i < d.screens; i++ {
 				i := i
-				a.sideButton(c, strconv.Itoa(i+1), d.sel == i, func() {
+				a.sideButton(strconv.Itoa(i+1), d.sel == i, func() {
 					d.selectScreen(i)
 					d.wantFocus = true
 					a.redraw()
@@ -870,17 +962,17 @@ func (a *App) desktopSide(c *ui.Context, s *Session, d *desktopState, live bool)
 			}
 		}
 		if live {
-			a.sideButton(c, "Ctrl+Alt+Del", false, func() {
+			a.sideButton("Ctrl+Alt+Del", false, func() {
 				a.desktopKeys(d, "ctrl-alt-del")
 				d.wantFocus = true
 			})
 		}
-		a.sideButton(c, locales.DesktopExitFullScreen(), false, func() {
+		a.sideButton(locales.DesktopExitFullScreen(), false, func() {
 			a.setFullScreen(false)
 			d.wantFocus = true
 			a.redraw()
 		})
-		a.sideButtonTone(c, locales.DesktopDisconnect(), ui.RGBA(185, 55, 55, 255), func() {
+		a.sideButtonTone(locales.DesktopDisconnect(), style.RGBA(185, 55, 55, 255), func() {
 			a.disconnectSession(s)
 		})
 	})
@@ -888,21 +980,20 @@ func (a *App) desktopSide(c *ui.Context, s *Session, d *desktopState, live bool)
 
 // desktopStats is the small performance panel of full screen, at the
 // left: what the connection is showing.
-func (a *App) desktopStats(c *ui.Context, s *Session, d *desktopState) {
+func (a *App) desktopStats(s *Session, d *desktopState) {
 	proto := "RDP"
 	encoding := locales.DesktopBitmap()
 	if s.isVNC() {
 		proto, encoding = "VNC", "RAW"
 	}
 	row := func(label, value string) {
-		ui.Row(c).Gap(8).Children(func() {
-			ui.Text(c, label).FontSize(9).Width(88).TextColor(ui.RGBA(150, 156, 166, 255))
-			ui.Text(c, value).FontSize(9).TextColor(ui.RGBA(226, 230, 235, 255))
+		ui.Row().Style(style.Gap(8)).Children(func() {
+			ui.Text(label).Style(style.FontSize(9), style.Width(88), style.TextColor(style.RGBA(150, 156, 166, 255)))
+			ui.Text(value).Style(style.FontSize(9), style.TextColor(style.RGBA(226, 230, 235, 255)))
 		})
 	}
-	ui.Column(c).Key("desktop-stats").Absolute().Top(10).Left(10).Width(190).
-		Padding(9).Gap(3).Radius(8).Background(ui.RGBA(16, 18, 22, 200)).Children(func() {
-		ui.Text(c, proto+" · "+locales.DesktopStats()).FontSize(10).TextColor(ui.RGBA(226, 230, 235, 255))
+	ui.Column().Key("desktop-stats").Style(style.Position(style.Absolute), style.Top(10), style.Left(10), style.Width(190), style.Padding(9), style.Gap(3), style.Radius(8), style.Background(style.RGBA(16, 18, 22, 200))).Children(func() {
+		ui.Text(proto+" · "+locales.DesktopStats()).Style(style.FontSize(10), style.TextColor(style.RGBA(226, 230, 235, 255)))
 		row(locales.DesktopStatus(), locales.DesktopOK())
 		row(locales.DesktopSize(), fmt.Sprintf("%d × %d", d.w, d.h))
 		row(locales.DesktopFPS(), fmt.Sprintf("%.0f fps", d.fps))
@@ -911,51 +1002,50 @@ func (a *App) desktopStats(c *ui.Context, s *Session, d *desktopState) {
 	})
 }
 
-// sideButton is one row of the full-screen side column: true when it was
-// clicked.
-func (a *App) desktopSideButton(c *ui.Context, label string, chosen bool, fn func()) bool {
-	bg := ui.RGBA(48, 52, 60, 255)
+// sideButton is one row of the full-screen side column.
+func (a *App) desktopSideButton(label string, chosen bool, fn func()) {
+	bg := style.RGBA(48, 52, 60, 255)
 	if chosen {
 		bg = theme.Accent
 	}
-	b := ui.Box(c).Fill().Height(25).Padding(0, 6).Center().Radius(4).Background(bg).
-		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
-	b.Children(func() { ui.Text(c, label).FontSize(10).TextColor(ui.RGBA(230, 233, 238, 255)) })
-	if b.Clicked() {
+	b := ui.Box().Style(style.Width(style.Fill), style.Height(25), style.Padding(0, 6), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.Background(bg), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
+	b.Children(func() { ui.Text(label).Style(style.FontSize(10), style.TextColor(style.RGBA(230, 233, 238, 255))) })
+	b.OnClick(func() {
+		defer touch()
 		fn()
-		return true
-	}
-	return false
+	})
 }
 
-func (a *App) sideButton(c *ui.Context, label string, chosen bool, fn func()) {
-	a.desktopSideButton(c, label, chosen, fn)
+func (a *App) sideButton(label string, chosen bool, fn func()) {
+	a.desktopSideButton(label, chosen, fn)
 }
 
-func (a *App) sideButtonTone(c *ui.Context, label string, bg ui.Color, fn func()) {
-	b := ui.Box(c).Fill().Height(25).Padding(0, 6).Center().Radius(4).Background(bg).
-		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
-	b.Children(func() { ui.Text(c, label).FontSize(10).TextColor(ui.RGBA(255, 255, 255, 255)) })
-	if b.Clicked() {
+func (a *App) sideButtonTone(label string, bg style.Color, fn func()) {
+	b := ui.Box().Style(style.Width(style.Fill), style.Height(25), style.Padding(0, 6), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.Background(bg), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
+	b.Children(func() { ui.Text(label).Style(style.FontSize(10), style.TextColor(style.RGBA(255, 255, 255, 255))) })
+	b.OnClick(func() {
+		defer touch()
+
 		fn()
-	}
+	})
 }
 
 // desktopPill is one of the floating controls: a small label, all in the
 // window's colors, that takes no keyboard focus.
-func (a *App) desktopPill(c *ui.Context, label string, chosen bool, fn func()) {
-	bg := ui.RGBA(48, 52, 60, 255)
-	text := ui.RGBA(230, 233, 238, 255)
+func (a *App) desktopPill(label string, chosen bool, fn func()) {
+	bg := style.RGBA(48, 52, 60, 255)
+	text := style.RGBA(230, 233, 238, 255)
 	if chosen {
 		bg = theme.Accent
-		text = ui.RGBA(255, 255, 255, 255)
+		text = style.RGBA(255, 255, 255, 255)
 	}
-	pill := ui.Box(c).Height(24).Padding(0, 7).Center().Radius(4).Background(bg).
-		Label(label).Tooltip(label).Cursor(ui.CursorPointer)
-	pill.Children(func() { ui.Text(c, label).FontSize(11).TextColor(text) })
-	if pill.Clicked() {
+	pill := ui.Box().Style(style.Height(24), style.Padding(0, 7), style.Align(style.Center), style.Justify(style.Center), style.Radius(4), style.Background(bg), style.Cursor(style.CursorPointer)).Label(label).Tooltip(label)
+	pill.Children(func() { ui.Text(label).Style(style.FontSize(11), style.TextColor(text)) })
+	pill.OnClick(func() {
+		defer touch()
+
 		fn()
-	}
+	})
 }
 
 // desktopRefresh asks the desktop to repaint all of itself, as a window
@@ -987,13 +1077,14 @@ func (a *App) desktopSendFiles(s *Session) {
 
 // desktopSyncClipboard gives the server the local clipboard when it
 // changed, so that a paste in the desktop pastes what was copied here.
-func (a *App) desktopSyncClipboard(c *ui.Context, s *Session, d *desktopState) {
+func (a *App) desktopSyncClipboard(s *Session, d *desktopState) {
+	c := ui.Current()
 	if s.status != statusConnected || !d.connected() {
 		return
 	}
 	// Files take the clipboard when it has them: an Explorer copy is a
 	// file list, not text, and RDP carries it over its own file stream.
-	data := c.Services().ReadClipboardData(transfer.FileList)
+	data := c.Clipboard().Data(transfer.FileList)
 	if paths, err := data.Files(); err == nil && len(paths) > 0 {
 		key := strings.Join(paths, "\x00")
 		if !d.clipKnown || key != d.clipFiles {
@@ -1007,7 +1098,7 @@ func (a *App) desktopSyncClipboard(c *ui.Context, s *Session, d *desktopState) {
 		d.clipFiles, d.filePaths = "", nil
 		a.desktopClipboardFiles(d, nil)
 	}
-	if text := c.ReadClipboard(); !d.clipKnown || text != d.clipboard {
+	if text := c.Clipboard().Text(); !d.clipKnown || text != d.clipboard {
 		d.clipKnown, d.clipboard = true, text
 		if text != "" {
 			a.desktopClipboard(d, text)
@@ -1113,12 +1204,13 @@ func (a *App) desktopReleaseAll(d *desktopState) {
 // desktopBar is the row over a desktop: its size, how it fills the
 // view, the screens it is made of, and the keys the desktop's own
 // keyboard has not.
-func (a *App) desktopBar(c *ui.Context, s *Session, d *desktopState) {
+func (a *App) desktopBar(s *Session, d *desktopState) {
 	w, h := d.viewSize()
 	live := s.status == statusConnected && d.connected()
-	ui.Row(c).Padding(6, 10).Gap(8).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(theme.Border.Alpha(0.3)).Children(func() {
-		ui.Text(c, fmt.Sprintf("%d × %d", w, h)).FontSize(12).TextColor(theme.TextMuted)
+	// TODO(mygo 1.0): .BorderColor(theme.Border.Alpha(0.3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderColor(theme.Border.Alpha(0.3)), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Textf("%d × %d", w, h).Style(style.FontSize(12), style.TextColor(theme.TextMuted))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.screens > 1 {
 			opts := make([]string, d.screens+1)
 			opts[0] = locales.DesktopAllScreens()
@@ -1129,7 +1221,9 @@ func (a *App) desktopBar(c *ui.Context, s *Session, d *desktopState) {
 			if d.sel >= 0 && d.sel < d.screens {
 				choice = opts[d.sel+1]
 			}
-			if ui.Select(c, &choice, opts).Width(140).Changed() {
+			sel := selectInput(&choice, opts).Style(style.Width(140))
+			sel.OnChange(func() {
+				defer touch()
 				screen := -1
 				for i, o := range opts[1:] {
 					if o == choice {
@@ -1140,93 +1234,51 @@ func (a *App) desktopBar(c *ui.Context, s *Session, d *desktopState) {
 				d.selectScreen(screen)
 				d.wantFocus = true
 				a.redraw()
-			}
+			})
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		label := locales.DesktopFullScreen()
 		if a.fullScreen.on {
 			label = locales.DesktopExitFullScreen()
 		}
-		if ui.Button(c, label).Clicked() {
+		// TODO(mygo 1.0): this handler changes d.wantFocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Button(label).OnClick(func() {
+			defer touch()
+
 			a.setFullScreen(!a.fullScreen.on)
 			d.wantFocus = true
 			a.redraw()
+		})
+		if live {
+			ui.Button(locales.DesktopCtrlAltDel()).OnClick(func() {
+				defer touch()
+				a.desktopKeys(d, "ctrl-alt-del")
+				d.wantFocus = true
+			})
 		}
-		if live && ui.Button(c, locales.DesktopCtrlAltDel()).Clicked() {
-			a.desktopKeys(d, "ctrl-alt-del")
-			d.wantFocus = true
-		}
-		fit := ui.Button(c, locales.DesktopFit()).Disabled(!live)
-		actual := ui.Button(c, locales.DesktopActual()).Disabled(!live)
+		fit := ui.Button(locales.DesktopFit()).Disabled(!live)
+		actual := ui.Button(locales.DesktopActual()).Disabled(!live)
 		if d.fit {
-			fit.Background(theme.Accent)
+			fit = fit.Style(style.Background(theme.Accent))
 		} else {
-			actual.Background(theme.Accent)
+			actual = actual.Style(style.Background(theme.Accent))
 		}
-		if fit.Clicked() {
+		// TODO(mygo 1.0): this handler changes d.fit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		fit.OnClick(func() {
+			defer touch()
+
 			d.fit = true
 			d.wantFocus = true
 			a.redraw()
-		}
-		if actual.Clicked() {
+		})
+		actual.OnClick(func() {
+			defer touch()
+
 			d.fit = false
 			d.wantFocus = true
 			a.redraw()
-		}
+		})
 	})
-}
-
-// desktopInput passes one event to the desktop, and tells whether it
-// took it: keys the window's shortcuts do not need go to the desktop,
-// as they do to a terminal.
-func (a *App) desktopInput(s *Session, d *desktopState, box ui.Rect, cover bool, ev ui.InputEvent) bool {
-	if !d.connected() || s.status != statusConnected {
-		return false
-	}
-	view := d.viewRect()
-	if view.Empty() {
-		view = image.Rect(0, 0, d.w, d.h)
-	}
-	vw, vh := view.Dx(), view.Dy()
-	switch ev.Kind {
-	case ui.InputKeyDown:
-		a.desktopKeyDown(d, ev)
-		return true
-	case ui.InputKeyUp:
-		a.desktopKeyUp(d, ev)
-		return true
-	case ui.InputText:
-		a.desktopText(d, ev.Text)
-		return true
-	case ui.InputCompose:
-		return true
-	case ui.InputPointerDown, ui.InputPointerUp:
-		x, y, inside := desktopPointMode(box, vw, vh, d.fit, cover, ev.X, ev.Y)
-		if inside {
-			x, y = x+view.Min.X, y+view.Min.Y
-			d.lastX, d.lastY = x, y
-		} else {
-			if ev.Kind == ui.InputPointerDown {
-				return false // the letterbox is no part of the desktop
-			}
-			x, y = d.lastX, d.lastY
-		}
-		a.desktopButton(d, ev, x, y)
-		return true
-	case ui.InputPointerMove:
-		x, y, inside := desktopPointMode(box, vw, vh, d.fit, cover, ev.X, ev.Y)
-		if !inside {
-			return false
-		}
-		x, y = x+view.Min.X, y+view.Min.Y
-		d.lastX, d.lastY = x, y
-		a.desktopMove(d, x, y)
-		return true
-	case ui.InputScroll:
-		a.desktopScroll(d, ev)
-		return true
-	}
-	return false
 }
 
 // desktopPoint maps a point of the view to the desktop's pixels,
@@ -1281,7 +1333,7 @@ func desktopRectMode(boxW, boxH float32, fw, fh int, fit, cover bool) ui.Rect {
 // desktopKeyDown sends the key as a keyboard's, or as text the screen
 // types: the view's text event carries the character, and a key that has
 // one is not sent twice.
-func (a *App) desktopKeyDown(d *desktopState, ev ui.InputEvent) {
+func (a *App) desktopKeyDown(d *desktopState, ev ui.KeyEvent) {
 	k, ok := desktopKeyOf(ev.Code)
 	if !ok {
 		return
@@ -1303,7 +1355,7 @@ func (a *App) desktopKeyDown(d *desktopState, ev ui.InputEvent) {
 }
 
 // desktopKeyUp releases the key, when its press went to the desktop.
-func (a *App) desktopKeyUp(d *desktopState, ev ui.InputEvent) {
+func (a *App) desktopKeyUp(d *desktopState, ev ui.KeyEvent) {
 	if k, ok := d.sent[ev.Code]; ok {
 		a.desktopKeySend(d, ev.Code, k, false)
 		delete(d.sent, ev.Code)
@@ -1407,13 +1459,12 @@ func (a *App) desktopKeys(d *desktopState, name string) {
 
 // desktopButton presses or releases a pointer button, the moved pointer
 // with it as a desktop needs it.
-func (a *App) desktopButton(d *desktopState, ev ui.InputEvent, x, y int) {
-	down := ev.Kind == ui.InputPointerDown
+func (a *App) desktopButton(d *desktopState, down bool, button, x, y int) {
 	rc, vc := d.rdp, d.vnc
 	switch {
 	case vc != nil:
 		bit := uint8(0)
-		switch ev.Button {
+		switch button {
 		case 0:
 			bit = 1
 		case 1:
@@ -1430,7 +1481,7 @@ func (a *App) desktopButton(d *desktopState, ev ui.InputEvent, x, y int) {
 		d.ask(func() { vc.Pointer(mask, x, y) })
 	case rc != nil:
 		flag := uint16(0)
-		switch ev.Button {
+		switch button {
 		case 0:
 			flag = rdp.Left
 		case 1:
@@ -1465,7 +1516,7 @@ func (a *App) desktopMove(d *desktopState, x, y int) {
 
 // desktopScroll scrolls at the pointer: a notch of the wheel for each
 // few DIPs a touchpad or the wheel scrolled.
-func (a *App) desktopScroll(d *desktopState, ev ui.InputEvent) {
+func (a *App) desktopScroll(d *desktopState, ev ui.ScrollEvent) {
 	d.wheelY += ev.DY
 	d.wheelX += ev.DX
 	dy := int(math.Round(float64(d.wheelY) / 40))

@@ -320,7 +320,7 @@ func TestShortcutsPage(t *testing.T) {
 
 	// Chinese.
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"快捷键", "终端：复制", "终端：查找", "终端：全屏", "上一个标签", "修改…", "全部恢复默认"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -398,16 +398,16 @@ func TestReconnectKey(t *testing.T) {
 	s := newSession(h)
 	a.sessions, a.active = []*Session{s}, 0
 	s.status, s.err = statusClosed, errConnectionLost
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
-	tt.ClickAt(760, 260) // in the terminal area
+	frame(tt)
+	tt.ClickAt(ui.Point{X: 760, Y: 260}) // in the terminal area
 	tt.Key(0, ui.KeyEnter)
 	if s.status != statusConnecting {
 		t.Fatalf("Enter: status %v", s.status)
 	}
 	p.until(t, "the connection to fail", func() bool { return s.status == statusFailed })
-	tt.Frame()
+	frame(tt)
 	tt.Key(0, ui.KeyEnter) // the message has the focus now
 	if s.status != statusConnecting {
 		t.Fatalf("Enter after it failed: status %v", s.status)

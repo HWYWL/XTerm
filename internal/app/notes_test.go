@@ -33,9 +33,9 @@ func TestNotes(t *testing.T) {
 	a.left.page = leftNotes
 	a.notesRefresh()
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{locales.Notes(), "hello.md"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q; texts %q", want, tt.Texts())
@@ -44,7 +44,7 @@ func TestNotes(t *testing.T) {
 	if err := tt.RightClick("hello.md"); err != nil {
 		t.Fatalf("note menu: %v", err)
 	}
-	menu := strings.Join(tt.Menu(), "|")
+	menu := strings.Join(menuLabels(tt), "|")
 	for _, want := range []string{
 		locales.NoteNewMarkdown(), locales.NoteNewText(), locales.NoteNewFolder(),
 		locales.NoteExport(), locales.Rename(), locales.Delete(),
@@ -54,12 +54,12 @@ func TestNotes(t *testing.T) {
 		}
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click("hello.md"); err != nil {
 		t.Fatalf("open the note: %v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.notes.sel != path || a.notes.code == nil {
 		t.Fatalf("opened %q", a.notes.sel)
 	}
@@ -70,8 +70,8 @@ func TestNotes(t *testing.T) {
 	if err := tt.Click(locales.NotePreview()); err != nil {
 		t.Fatalf("show the preview: %v", err)
 	}
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	if !tt.HasText("Hello") {
 		t.Errorf("preview lacks the heading; texts %q", tt.Texts())
 	}
@@ -130,12 +130,12 @@ func TestNotesAI(t *testing.T) {
 	a.notes.aiOpen = true
 	a.notes.preview = true
 	a.notes.aiPrompt = "outline"
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	a.notesAI()
 	p.until(t, "the answer", func() bool { return !a.notes.aiBusy && a.notes.aiAnswer != "" })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Organized") {
 		t.Errorf("answer not shown; texts %q", tt.Texts())
 	}
@@ -203,9 +203,9 @@ func TestNotePasteImage(t *testing.T) {
 	a.left.page = leftNotes
 	a.notesRefresh()
 	a.notesOpen(path)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	var png bytes.Buffer
 	if err := pngEncode(&png); err != nil {
@@ -215,7 +215,7 @@ func TestNotePasteImage(t *testing.T) {
 	if err := tt.Click(locales.NotePasteImage()); err != nil {
 		t.Fatalf("paste image: %v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	images, err := filepath.Glob(filepath.Join(root, "images", "*.png"))
 	if err != nil || len(images) != 1 {
 		t.Fatalf("images %q, %v", images, err)
@@ -229,8 +229,8 @@ func TestNotePasteImage(t *testing.T) {
 	}
 	a.notes.preview = true
 	a.notesSave()
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	saveShot(t, tt, "note-image.png")
 }
 
@@ -254,16 +254,16 @@ func TestNotePasteShortcut(t *testing.T) {
 	a.left.page = leftNotes
 	a.notesRefresh()
 	a.notesOpen(path)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	var png bytes.Buffer
 	if err := pngEncode(&png); err != nil {
 		t.Fatal(err)
 	}
 	tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, png.Bytes()))))
 	tt.Key(ui.Cmd, ui.KeyV)
-	tt.Frame()
+	frame(tt)
 	if images, _ := filepath.Glob(filepath.Join(root, "images", "*.png")); len(images) != 1 {
 		t.Errorf("images %q", images)
 	}
@@ -286,17 +286,17 @@ func TestNoteUpload(t *testing.T) {
 	}
 	a.left.page = leftNotes
 	a.notesRefresh()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if err := tt.RightClick("note.md"); err != nil {
 		t.Fatal(err)
 	}
-	if menu := strings.Join(tt.Menu(), "|"); !strings.Contains(menu, locales.NoteUpload()) {
+	if menu := strings.Join(menuLabels(tt), "|"); !strings.Contains(menu, locales.NoteUpload()) {
 		t.Errorf("menu %q has no upload", menu)
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 
 	p.pick(src)
 	a.noteUpload(root)
@@ -305,7 +305,7 @@ func TestNoteUpload(t *testing.T) {
 		return err == nil
 	})
 	a.notesOpen(filepath.Join(root, "report.docx"))
-	tt.Frame()
+	frame(tt)
 	if !a.notes.unsupported {
 		t.Errorf("selected %q, unsupported %v", a.notes.sel, a.notes.unsupported)
 	}
@@ -331,14 +331,14 @@ func TestNoteDropDocument(t *testing.T) {
 	}
 	a.left.page = leftNotes
 	a.notesRefresh()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	row, ok := tt.Find("work")
 	if !ok {
 		t.Fatalf("no folder row; texts %q", tt.Texts())
 	}
-	if !tt.DropFiles(row.X+row.W/2, row.Y+row.H/2, src) {
+	if !tt.DropFiles(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2}, src) {
 		t.Fatal("the folder took no files")
 	}
 	p.until(t, "the document", func() bool {

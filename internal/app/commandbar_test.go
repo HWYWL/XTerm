@@ -37,10 +37,10 @@ func barTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester)
 	t.Cleanup(func() { term.Close() })
 	s.setTerm(term)
 	term.Feed([]byte("[root@web-1 ~]# "))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.history.pending.Wait)
-	tt.ClickAt(760, 200) // in the terminal
+	tt.ClickAt(ui.Point{X: 760, Y: 200}) // in the terminal
 	conn.sent(t, term)
 	return a, p, s, conn, tt
 }
@@ -69,7 +69,7 @@ func TestCommandBarSends(t *testing.T) {
 	}
 	saveShot(t, tt, "commandbar-en.png")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if got := conn.sent(t, s.term()); got != "uname -a\r" {
 		t.Errorf("Enter sent %q", got)
 	}
@@ -84,7 +84,7 @@ func TestCommandBarSends(t *testing.T) {
 	tt.Key(0, ui.KeyEnter)
 	tt.Type("uname -a")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	conn.sent(t, s.term())
 	a.history.pending.Wait()
 	if got := a.hostHistory(s.Host.ID).cmds; !slices.Equal(got, []string{"df -h", "uname -a"}) {
@@ -93,7 +93,7 @@ func TestCommandBarSends(t *testing.T) {
 
 	// Escape: the terminal has the keys again.
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	tt.Key(ui.Ctrl, ui.KeyC)
 	if got := conn.sent(t, s.term()); got != "\x03" {
 		t.Errorf("Ctrl+C after Escape sent %q", got)
@@ -101,7 +101,7 @@ func TestCommandBarSends(t *testing.T) {
 	// The shortcut moves the keys to the bar, and back.
 	k := a.shortcut(scFocusBar)
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if !s.bar.focused {
 		t.Fatal("the shortcut did not focus the bar")
 	}
@@ -110,7 +110,7 @@ func TestCommandBarSends(t *testing.T) {
 		t.Errorf("typing after the shortcut sent %q", got)
 	}
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if s.bar.focused {
 		t.Error("the shortcut again kept the bar focused")
 	}
@@ -121,7 +121,7 @@ func TestCommandBarSends(t *testing.T) {
 
 	p := a.plat.(*fakePlatform)
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "commandbar-zh.png")
 	p.SetLocale("en")
 }
@@ -132,9 +132,9 @@ func TestCommandBarDisabled(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	s.status, s.err = statusClosed, errConnectionLost
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	info, ok := tt.Access(locales.CmdBarLabel())
+	info, ok := tt.AccessNamed(locales.CmdBarLabel())
 	if !ok || !info.Disabled {
 		t.Errorf("bar of a closed session: %+v, found %v", info, ok)
 	}
@@ -148,6 +148,13 @@ func barServer(t *testing.T) (*App, *fakePlatform, *Session, *ui.Tester, string)
 	home := t.TempDir()
 	for _, d := range []string{"etc/ssh", "etc/nginx", "docs", ".config"} {
 		os.MkdirAll(filepath.Join(home, d), 0o755)
+	}
+	if runtime.GOOS == "windows" {
+		// The SFTP server of a Windows host has no /usr/bin of the real
+		// computer: the command names fall back to the folders under
+		// its working directory.
+		os.MkdirAll(filepath.Join(home, "usr", "bin"), 0o755)
+		os.WriteFile(filepath.Join(home, "usr", "bin", "ls"), nil, 0o644)
 	}
 	for name, data := range map[string]string{
 		"etc/hosts": "", "etc/hosts.allow": "", "etc/hostname": "", "etc/.secret": "", "etc/fstab": "",
@@ -163,7 +170,7 @@ func barServer(t *testing.T) (*App, *fakePlatform, *Session, *ui.Tester, string)
 	h := &config.Host{ID: "files", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: true}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
@@ -172,7 +179,7 @@ func barServer(t *testing.T) (*App, *fakePlatform, *Session, *ui.Tester, string)
 			s.hostKeyQ.Answer <- true
 			s.hostKeyQ = nil
 		}
-		return s.status == statusFailed || s.files.cwd == home && !s.files.loading
+		return s.status == statusFailed || strings.EqualFold(s.files.cwd, sftpPath(home)) && !s.files.loading
 	})
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))
@@ -218,7 +225,7 @@ func TestCommandBarPaths(t *testing.T) {
 	}
 	v := popupDone(t, p, a, s)
 	want := []string{"nginx/", "ssh/", "fstab", "hostname", "hosts", "hosts.allow", ".secret"}
-	if got := itemNames(v); !slices.Equal(got, want) || v.title != filepath.ToSlash(filepath.Join(home, "etc")) {
+	if got := itemNames(v); !slices.Equal(got, want) || v.title != sftpPath(filepath.Join(home, "etc")) {
 		t.Errorf("etc: %q in %q, want %q", got, v.title, want)
 	}
 	for _, name := range []string{"nginx/", "hosts.allow", ".secret"} {
@@ -228,19 +235,19 @@ func TestCommandBarPaths(t *testing.T) {
 	}
 	saveShot(t, tt, "commandbar-paths-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "commandbar-paths-zh.png")
 	p.SetLocale("en")
 
 	tt.Type("ho")
-	tt.Frame()
+	frame(tt)
 	v = a.popupView(s, s.bar.text, s.bar.caret)
 	if got := itemNames(v); !slices.Equal(got, []string{"hostname", "hosts", "hosts.allow"}) {
 		t.Errorf("filtered by ho: %q", got)
 	}
 	tt.Key(0, ui.KeyRight) // hosts
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "cat etc/hosts " || s.bar.popup != popupNone {
 		t.Errorf("Enter on hosts: %q, popup %d", s.bar.text, s.bar.popup)
 	}
@@ -252,12 +259,12 @@ func TestCommandBarPaths(t *testing.T) {
 	tt.Key(0, ui.KeyTab)
 	popupDone(t, p, a, s)
 	tt.Key(0, ui.KeyBackspace)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "ls etc/" || s.bar.popup != popupPaths {
 		t.Errorf("Backspace up: %q, popup %d", s.bar.text, s.bar.popup)
 	}
 	tt.Key(0, ui.KeyBackspace)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "ls " || s.bar.popup != popupPaths {
 		t.Errorf("Backspace up again: %q, popup %d", s.bar.text, s.bar.popup)
 	}
@@ -268,14 +275,14 @@ func TestCommandBarPaths(t *testing.T) {
 	// A folder taken lists its entries; a name with a blank is escaped.
 	tt.Type("do")
 	tt.Key(0, ui.KeyTab)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "ls docs/" || s.bar.popup != popupPaths {
 		t.Errorf("Tab on docs: %q, popup %d", s.bar.text, s.bar.popup)
 	}
 	tt.Key(0, ui.KeyBackspace) // up from docs/
 	tt.Type("my")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != `ls my\ file.txt ` {
 		t.Errorf("a name with a blank: %q", s.bar.text)
 	}
@@ -287,12 +294,12 @@ func TestCommandBarPaths(t *testing.T) {
 		t.Fatal("no picker for /e")
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if s.bar.popup != popupNone || !s.bar.focused {
 		t.Errorf("Escape: popup %d, focused %v", s.bar.popup, s.bar.focused)
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if s.bar.focused {
 		t.Error("Escape twice kept the bar focused")
 	}
@@ -313,17 +320,17 @@ func TestCommandBarCommands(t *testing.T) {
 	}
 	saveShot(t, tt, "commandbar-commands-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "commandbar-commands-zh.png")
 	p.SetLocale("en")
 	tt.Type("s")
-	tt.Frame()
+	frame(tt)
 	v = a.popupView(s, s.bar.text, s.bar.caret)
 	if names := itemNames(v); len(names) == 0 || names[0] != "ls" {
 		t.Errorf("ls: %q", names)
 	}
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "ls " || s.bar.popup != popupNone {
 		t.Errorf("Enter: %q, popup %d", s.bar.text, s.bar.popup)
 	}
@@ -353,19 +360,19 @@ func TestCommandBarHistory(t *testing.T) {
 		t.Errorf("history %q, want %q", got, want)
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 
 	// The History button at the bar's end opens it too, the keys staying
 	// in the bar, and again closes it.
 	if err := tt.Click(locales.CmdBarHistory()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if s.bar.popup != popupHistory || !s.bar.focused {
 		t.Fatalf("History button: popup %d, focused %v", s.bar.popup, s.bar.focused)
 	}
 	tt.Key(0, ui.KeyUp)
-	tt.Frame()
+	frame(tt)
 	if s.bar.sel != 1 {
 		t.Errorf("Up after the button: sel %d", s.bar.sel)
 	}
@@ -373,7 +380,7 @@ func TestCommandBarHistory(t *testing.T) {
 	if err := tt.Click(locales.CmdBarHistory()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if s.bar.popup != popupNone {
 		t.Errorf("History button again: popup %d", s.bar.popup)
 	}
@@ -381,7 +388,7 @@ func TestCommandBarHistory(t *testing.T) {
 	tt.Type("yum")
 	history := historyKey(runtime.GOOS)
 	tt.Key(history.Mods, history.Key)
-	tt.Frame()
+	frame(tt)
 	if s.bar.popup != popupHistory {
 		t.Fatalf("history shortcut: popup %d", s.bar.popup)
 	}
@@ -393,17 +400,17 @@ func TestCommandBarHistory(t *testing.T) {
 	tt.Key(0, ui.KeyLeft)  // its last field
 	tt.Key(0, ui.KeyRight) // round to the whole command
 	tt.Key(0, ui.KeyLeft)
-	tt.Frame()
+	frame(tt)
 	if s.bar.sel != 1 || s.bar.field != 3 || !tt.HasText("epel-release") {
 		t.Errorf("sel %d field %d; texts %q", s.bar.sel, s.bar.field, tt.Texts())
 	}
 	saveShot(t, tt, "commandbar-history-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "commandbar-history-zh.png")
 	p.SetLocale("en")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "epel-release" || s.bar.popup != popupNone {
 		t.Errorf("Enter on a field: %q, popup %d", s.bar.text, s.bar.popup)
 	}
@@ -411,7 +418,7 @@ func TestCommandBarHistory(t *testing.T) {
 	tt.Type("rpm -q ")
 	tt.Key(0, ui.KeyUp)
 	tt.Key(0, ui.KeyEnter) // nothing starts with it: sent, as without it
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "" || s.bar.popup != popupNone {
 		t.Errorf("Enter on no matches: %q, popup %d", s.bar.text, s.bar.popup)
 	}
@@ -421,7 +428,7 @@ func TestCommandBarHistory(t *testing.T) {
 	tt.Type("sys")
 	tt.Key(0, ui.KeyUp)
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "systemctl status nginx" {
 		t.Errorf("Enter on a command: %q", s.bar.text)
 	}
@@ -438,12 +445,12 @@ func TestCommandBarHistory(t *testing.T) {
 	a.changeSettings(func() { a.settings.NoServerHistory = false })
 
 	// Clear list empties it, and the file.
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.CmdBarClearList()); err != nil {
 		t.Fatal(err)
 	}
 	a.history.pending.Wait()
-	tt.Frame()
+	frame(tt)
 	if v := a.popupView(s, s.bar.text, s.bar.caret); len(v.items) != 0 {
 		t.Errorf("after Clear list: %q", itemNames(v))
 	}
@@ -462,7 +469,7 @@ func TestCommandBarSwitches(t *testing.T) {
 	focusBar(t, tt)
 	tt.Type("cd /")
 	tt.Key(0, ui.KeyTab)
-	tt.Frame()
+	frame(tt)
 	if s.bar.popup != popupNone || s.bar.text != "cd /" {
 		t.Errorf("Tab with both off: popup %d, %q", s.bar.popup, s.bar.text)
 	}
@@ -473,7 +480,7 @@ func TestCommandBarSwitches(t *testing.T) {
 	tt.Key(0, ui.KeyUp)
 	history := historyKey(runtime.GOOS)
 	tt.Key(history.Mods, history.Key)
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(locales.CmdBarHistory()) {
 		t.Error("the History button shows with the history off")
 	}
@@ -481,7 +488,7 @@ func TestCommandBarSwitches(t *testing.T) {
 		t.Errorf("Up with the history off: popup %d", s.bar.popup)
 	}
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if got := conn.sent(t, s.term()); got != "cd /\r" {
 		t.Errorf("Enter sent %q", got)
 	}
@@ -493,12 +500,12 @@ func TestCommandBarSwitches(t *testing.T) {
 	// An open popup closes as its switch goes off.
 	a.changeSettings(func() { a.settings.NoCommandBarHistory = false })
 	tt.Key(0, ui.KeyUp)
-	tt.Frame()
+	frame(tt)
 	if s.bar.popup != popupHistory {
 		t.Fatalf("Up: popup %d", s.bar.popup)
 	}
 	a.changeSettings(func() { a.settings.NoCommandBarHistory = true })
-	tt.Frame()
+	frame(tt)
 	if s.bar.popup != popupNone {
 		t.Errorf("history off with its picker open: popup %d", s.bar.popup)
 	}
@@ -508,14 +515,14 @@ func TestCommandBarSwitches(t *testing.T) {
 	a.history.hosts = nil
 	s.bar = cmdBar{}
 	a.changeSettings(func() { a.settings.NoCommandBar = true })
-	tt.Frame()
-	if _, ok := tt.Access(locales.CmdBarLabel()); ok {
+	frame(tt)
+	if _, ok := tt.AccessNamed(locales.CmdBarLabel()); ok {
 		t.Error("the bar shows while off")
 	}
-	tt.ClickAt(760, 200)
+	tt.ClickAt(ui.Point{X: 760, Y: 200})
 	k := a.shortcut(scFocusBar)
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if s.bar.focus || s.bar.focused {
 		t.Error("the shortcut focused a hidden bar")
 	}
@@ -527,8 +534,8 @@ func TestCommandBarSwitches(t *testing.T) {
 		t.Error("read something with the bar off")
 	}
 	a.changeSettings(func() { a.settings.NoCommandBar = false })
-	tt.Frame()
-	if _, ok := tt.Access(locales.CmdBarLabel()); !ok {
+	frame(tt)
+	if _, ok := tt.AccessNamed(locales.CmdBarLabel()); !ok {
 		t.Error("no bar once on again")
 	}
 }
@@ -556,27 +563,27 @@ func TestCommandBarPage(t *testing.T) {
 		}
 	}
 	rebind(&a.settings.Shortcuts, runtime.GOOS, scFocusBar, keyCombo{ui.Ctrl | ui.Alt, ui.KeyJ})
-	tt.Frame()
+	frame(tt)
 	if l := a.shortcutLabel(scFocusBar); !tt.HasText(l) {
 		t.Errorf("the rebound key %q is not listed", l)
 	}
 	a.settings.Shortcuts = config.Shortcuts{}
-	tt.Frame()
+	frame(tt)
 	if got := a.commandBarKeys("darwin"); got[0].keys != "↩" || got[2].keys != "↑ / ⇧⌘H" {
 		t.Errorf("macOS keys %q", got)
 	}
 	saveShot(t, tt, "options-commandbar-en.png")
-	tt.Scroll(500, 300, 0, 1000) // down to the history
-	tt.Frame()
+	tt.Scroll(ui.Point{X: 500, Y: 300}, 0, 1000) // down to the history
+	frame(tt)
 	saveShot(t, tt, "options-commandbar-more-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "options-commandbar-more-zh.png")
-	tt.Scroll(500, 300, 0, -1000)
-	tt.Frame()
+	tt.Scroll(ui.Point{X: 500, Y: 300}, 0, -1000)
+	frame(tt)
 	saveShot(t, tt, "options-commandbar-zh.png")
 	p.SetLocale("en")
-	tt.Frame()
+	frame(tt)
 
 	for _, c := range []struct {
 		label string
@@ -598,7 +605,7 @@ func TestCommandBarPage(t *testing.T) {
 		t.Errorf("saved %+v", saved)
 	}
 	// With the bar off, its parts can't change.
-	if info, _ := tt.Access(locales.OptionCmdBarPaths()); !info.Disabled {
+	if info, _ := tt.AccessNamed(locales.OptionCmdBarPaths()); !info.Disabled {
 		t.Errorf("paths with the bar off: %+v", info)
 	}
 	tt.Click(locales.OptionShowCommandBar())
@@ -612,8 +619,8 @@ func TestCommandBarPage(t *testing.T) {
 		t.Error("server history not turned off")
 	}
 
-	tt.Scroll(500, 300, 0, 1000) // down to the button
-	tt.Frame()
+	tt.Scroll(ui.Point{X: 500, Y: 300}, 0, 1000) // down to the button
+	frame(tt)
 	config.AddHistory("h1", "ls")
 	config.AddHistory("h2", "df")
 	p.answer = false
@@ -697,16 +704,16 @@ func TestCommandBarControlNames(t *testing.T) {
 	}
 	saveShot(t, tt, "commandbar-control-en.png")
 	tt.Type("inn")
-	tt.Frame()
+	frame(tt)
 	for _, k := range []ui.Key{ui.KeyEnter, ui.KeyTab} {
 		tt.Key(0, k)
-		tt.Frame()
+		frame(tt)
 		if s.bar.text != "cat inn" || s.bar.popup != popupPaths {
 			t.Errorf("%v on a bad name: %q, popup %d", k, s.bar.text, s.bar.popup)
 		}
 	}
 	if err := tt.Click(`innocent\nid`); err == nil {
-		tt.Frame()
+		frame(tt)
 	}
 	if s.bar.text != "cat inn" {
 		t.Errorf("a click on a bad name: %q", s.bar.text)

@@ -9,6 +9,22 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.8
+
+### English
+
+- The interface runs on MyGo 1.0's retained UI and redraws only what changed: server stats, process/network panels, file lists and other live data refresh through their own data views instead of rebuilding the whole window, so the terminal no longer flashes every couple of seconds.
+- Running commands, typing in the command input box, or connecting no longer remakes the terminal view: the command input handles plain typing quietly, the shell's folder follower reports only actual changes, and the command bar's menu, file panel and session list update without blanking the terminal.
+- Text fields use an opaque surface while their caret blinks, and open system or drawn menus keep open while live data refreshes.
+- Interaction fixes from the UI migration are included: dragging panes by their grip, multi-selection and dragging in the connection manager, the command bar's Split menu and keyboard focus, the shortcuts page, and file-panel interactions all work as before.
+
+### 简体中文
+
+- 界面迁移到 MyGo 1.0 的保留式渲染，只重绘发生变化的部分：服务器状态、进程/网络页、文件列表等实时数据通过各自的数据视图刷新，不再重建整个窗口，终端不会每隔几秒闪一下。
+- 执行命令、在命令输入框里输入或刚连接时不再重建终端视图：命令输入框的普通输入不触发整窗刷新，shell 的目录跟随只在真正变化时上报，命令栏菜单、文件面板和会话列表刷新时终端保持稳定。
+- 文本输入框在光标闪烁时使用不透明背景，系统菜单或窗口内菜单打开时数据刷新不会把菜单关掉。
+- 包含界面迁移后的交互修复：拖动分屏把手、连接管理器的多选和拖动、命令栏的分屏菜单和键盘焦点、快捷键页以及文件面板操作都和原来一样可用。
+
 ## 0.7.7
 
 ### English

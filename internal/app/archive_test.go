@@ -35,10 +35,11 @@ func archiveFixture(t *testing.T) (*App, *fakePlatform, *Session, string, *ui.Te
 	s.sftp = localSFTP(t)
 	s.files = fileState{}
 	s.files.init()
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		a.View(c)
-	}, 1280, 820)
+		a.View()
+	}, float32(1280), float32(820))
 	p.tt = tt
 	a.openDir(s, remote)
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
@@ -108,10 +109,10 @@ func sameTree(t *testing.T, want, got string) {
 // or of the file called name, and returns the menu.
 func tableMenu(t *testing.T, tt *ui.Tester, name string) []string {
 	t.Helper()
-	tt.CloseMenu()
-	tt.RightClickAt(rowCenter(t, tt, name))
-	tt.Frame()
-	return tt.Menu()
+	closeMenu(tt)
+	tt.RightClickAt(ptOf(rowCenter(t, tt, name)))
+	frame(tt)
+	return menuLabels(tt)
 }
 
 // The archive items in the table's and the tree's menus, and in the
@@ -134,31 +135,31 @@ func TestArchiveMenus(t *testing.T) {
 	saveShot(t, tt, "archive-menu-en.png")
 	// Both chosen: a file and a folder go in one archive.
 	s.files.chosen.Add("notes.txt")
-	tt.CloseMenu()
-	tt.Frame()
+	closeMenu(tt)
+	frame(tt)
 	if !s.files.archivable(s.files.chosenNames()) {
 		t.Error("two items are not archivable")
 	}
 	s.files.chosen.Remove("notes.txt")
 
 	// The toolbar's buttons.
-	tt.CloseMenu()
+	closeMenu(tt)
 	if err := tt.RightClick(locales.UploadFolder()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if menu := tt.Menu(); !slices.Equal(menu, []string{locales.UploadFiles(), locales.UploadFolder(), locales.UploadAsArchive()}) {
+	frame(tt)
+	if menu := menuLabels(tt); !slices.Equal(menu, []string{locales.UploadFiles(), locales.UploadFolder(), locales.UploadAsArchive()}) {
 		t.Errorf("upload button's menu %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	if err := tt.RightClick(locales.Download()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if menu := tt.Menu(); !slices.Equal(menu, []string{locales.Download(), locales.DownloadTo(), locales.DownloadAsArchive()}) {
+	frame(tt)
+	if menu := menuLabels(tt); !slices.Equal(menu, []string{locales.Download(), locales.DownloadTo(), locales.DownloadAsArchive()}) {
 		t.Errorf("download button's menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem(locales.DownloadAsArchive()); err != nil {
+	if err := chooseMenuItem(tt, locales.DownloadAsArchive()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the archive download", idle(a))
@@ -167,7 +168,7 @@ func TestArchiveMenus(t *testing.T) {
 		t.Fatalf("job %+v", j)
 	}
 	a.bottomTab = 1
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TransferFailed(locales.ArchiveNoShell())) || !tt.HasText(locales.DownloadArchiveDirection()+" → "+p.downloads) {
 		t.Errorf("no failed archive row; texts %q", tt.Texts())
 	}
@@ -188,12 +189,12 @@ func TestArchiveMenus(t *testing.T) {
 
 	// Upload as archive, from the table's menu, and again over SFTP.
 	a.bottomTab = 0
-	tt.Frame()
+	frame(tt)
 	local := t.TempDir()
 	writeTree(t, filepath.Join(local, "assets"), 6)
 	p.opened = []string{filepath.Join(local, "assets")}
 	tableMenu(t, tt, locales.KindExtFile("TXT"))
-	if err := tt.ChooseMenuItem(locales.UploadAsArchive()); err != nil {
+	if err := chooseMenuItem(tt, locales.UploadAsArchive()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the archive upload", func() bool { return len(a.transfers.jobs) == 2 && a.transfers.active() == 0 })
@@ -227,20 +228,20 @@ func TestArchiveMenus(t *testing.T) {
 func TestArchiveTreeMenu(t *testing.T) {
 	f := newEditorFixture(t)
 	writeTree(t, filepath.Join(f.dir, "srv", "www"), 3)
-	f.a.openDir(f.s, f.dir)
+	f.a.openDir(f.s, f.remote)
 	f.settled(t)
-	f.showInTree(t, filepath.Join(f.dir, "srv"))
-	f.tt.RightClickAt(rowCenter(t, f.tt, "srv"))
-	if menu := f.tt.Menu(); !slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
+	f.showInTree(t, f.rp("srv"))
+	f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, "srv")))
+	if menu := menuLabels(f.tt); !slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("folder menu %q", menu)
 	}
-	if err := f.tt.ChooseMenuItem(locales.DownloadAsArchive()); err != nil {
+	if err := chooseMenuItem(f.tt, locales.DownloadAsArchive()); err != nil {
 		t.Fatal(err)
 	}
 	f.p.until(t, "the archive download", idle(f.a))
 	// The in-process server has no exec: tar cannot run.
 	j := f.a.transfers.jobs[0]
-	if !j.archive || !slices.Equal(j.srcs, []string{filepath.Join(f.dir, "srv")}) || j.state != transferFailed || !strings.Contains(j.err.Error(), "cannot run tar") {
+	if !j.archive || !slices.Equal(j.srcs, []string{f.rp("srv")}) || j.state != transferFailed || !strings.Contains(j.err.Error(), "cannot run tar") {
 		t.Fatalf("job %+v, err %v", j, j.err)
 	}
 	if !f.a.canRetry(j) || !f.a.canRetryOverSFTP(j) {
@@ -252,10 +253,10 @@ func TestArchiveTreeMenu(t *testing.T) {
 		t.Error(err)
 	}
 
-	f.tt.CloseMenu()
+	closeMenu(f.tt)
 	f.showInTree(t, "/")
-	f.tt.RightClickAt(rowCenter(t, f.tt, "/"))
-	if menu := f.tt.Menu(); slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
+	f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, "/")))
+	if menu := menuLabels(f.tt); slices.Contains(menu, locales.DownloadAsArchive()) || !slices.Contains(menu, locales.UploadAsArchive()) {
 		t.Errorf("root menu %q", menu)
 	}
 }
@@ -294,10 +295,10 @@ func TestArchiveTransfersTab(t *testing.T) {
 	a.bottomTab = 1
 	a.terminalPct = 45 // room for all the rows
 	demoArchiveTransfers(a, s)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	for _, want := range []string{
 		"node_modules", locales.ArchiveItems("public", 2), locales.DownloadArchiveDirection() + " → /home/me/Downloads",
 		locales.UploadArchiveDirection() + " → web-1:/var/www", locales.RetryOverSftp(),
@@ -313,8 +314,8 @@ func TestArchiveTransfersTab(t *testing.T) {
 	}
 	saveShot(t, tt, "archive-transfers-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	texts = strings.Join(tt.Texts(), "\n")
 	for _, want := range []string{"打包下载 → ", "打包上传 → ", "public 及另外 2 项", "改用 SFTP 重试", "正在解包 ", "正在打包 ", "2 个链接没有创建"} {
 		if !strings.Contains(texts, want) {

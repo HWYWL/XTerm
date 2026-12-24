@@ -25,19 +25,19 @@ func closeApp(t *testing.T, selected int) (*App, *ui.Tester, map[string]color.RG
 	for i, name := range []string{"alpha", "bravo", "charlie"} {
 		coloredSession(t, a, name, i)
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	shows := map[string]color.RGBA{}
 	for i, s := range a.sessions {
 		a.active = i
-		tt.Frame()
+		frame(tt)
 		shows[s.label()] = tt.Image().RGBAAt(termSpotX, termSpotY)
 	}
 	if shows["alpha"] == shows["bravo"] || shows["bravo"] == shows["charlie"] || shows["alpha"] == shows["charlie"] {
 		t.Fatalf("the terminals look alike: %v", shows)
 	}
 	a.active = selected
-	tt.Frame()
+	frame(tt)
 	return a, tt, shows
 }
 
@@ -75,7 +75,7 @@ func TestDisconnectKeepsTheScreen(t *testing.T) {
 	s := a.current()
 	term := s.term()
 	a.disconnectSession(s)
-	tt.Frame()
+	frame(tt)
 	if s.status != statusClosed || s.term() != term {
 		t.Fatalf("disconnect: status %d, the same terminal %v", s.status, s.term() == term)
 	}
@@ -112,13 +112,13 @@ var closeWith = map[string]func(t *testing.T, a *App, tt *ui.Tester, row int){
 			t.Fatalf("no close button; texts %q", tt.Texts())
 		}
 		_, y := rowCenter(t, tt, a.sessions[row].label())
-		tt.Move(btn.X+btn.W/2, y)
-		tt.ClickAt(btn.X+btn.W/2, y)
+		tt.MoveTo(ui.Point{X: btn.X + btn.W/2, Y: y})
+		tt.ClickAt(ui.Point{X: btn.X + btn.W/2, Y: y})
 	},
 	"menu": func(t *testing.T, a *App, tt *ui.Tester, row int) {
-		tt.RightClickAt(rowCenter(t, tt, a.sessions[row].label()))
-		if err := tt.ChooseMenuItem(locales.Close()); err != nil {
-			t.Fatalf("%v; menu %q", err, tt.Menu())
+		tt.RightClickAt(ptOf(rowCenter(t, tt, a.sessions[row].label())))
+		if err := chooseMenuItem(tt, locales.Close()); err != nil {
+			t.Fatalf("%v; menu %q", err, menuLabels(tt))
 		}
 	},
 }
@@ -148,7 +148,7 @@ func TestCloseSessionKeepsOneSelected(t *testing.T) {
 				a, tt, shows := closeApp(t, k.selected)
 				gone := a.sessions[k.close]
 				closeWith[how](t, a, tt, k.close)
-				tt.Frame()
+				frame(tt)
 				if len(a.sessions) != 2 || slices.Contains(a.sessions, gone) {
 					t.Fatalf("%s not closed: %d sessions", gone.label(), len(a.sessions))
 				}
@@ -166,7 +166,7 @@ func TestCloseSessionKeepsOneSelected(t *testing.T) {
 					t.Errorf("the terminal shows %v, want %s's %v", got, k.want, shows[k.want])
 				}
 				// It stays so in the frames after.
-				tt.Frame()
+				frame(tt)
 				if c := a.current(); c == nil || c.label() != k.want {
 					t.Errorf("selection lost a frame later (active %d)", a.active)
 				}

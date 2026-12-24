@@ -105,7 +105,7 @@ func TestEditorTunnelsPage(t *testing.T) {
 
 			// Edit the remote one into a dynamic one: its target goes.
 			te.row = 1
-			tt.Frame()
+			frame(tt)
 			if err := tt.Click(locales.TunnelEdit()); err != nil {
 				t.Fatal(err)
 			}
@@ -114,7 +114,7 @@ func TestEditorTunnelsPage(t *testing.T) {
 				t.Fatalf("edit dialog; texts %q", tt.Texts())
 			}
 			te.form.kind = config.TunnelDynamic
-			tt.Frame()
+			frame(tt)
 			if tt.HasText(locales.FieldTargetHost()) || !tt.HasText(locales.TunnelHintDynamic()) {
 				t.Errorf("dynamic has a target; texts %q", tt.Texts())
 			}
@@ -143,7 +143,7 @@ func TestEditorTunnelsPage(t *testing.T) {
 				t.Error("the checkbox did not turn the first tunnel off")
 			}
 			te.row = 0
-			tt.Frame()
+			frame(tt)
 			if err := tt.Click(locales.TunnelRemove()); err != nil {
 				t.Fatal(err)
 			}
@@ -180,7 +180,7 @@ func TestEditorTunnelsCancelAndNone(t *testing.T) {
 	a.passwords["h1"] = "pw"
 	tt := openTunnelsPage(t, a, p, h)
 	a.editor.tunnels.row = 0
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.TunnelRemove()); err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestEditorTunnelsCancelAndNone(t *testing.T) {
 	}
 	tt = openTunnelsPage(t, a, p, h)
 	a.editor.tunnels.row = 0
-	tt.Frame()
+	frame(tt)
 	tt.Click(locales.TunnelRemove())
 	tt.Click(locales.Ok())
 	if h.Tunnels != nil {

@@ -6,6 +6,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -35,12 +36,17 @@ var deleteChoices = []choice[config.DeleteKey]{
 	{config.DeleteCtrlH, locales.KeySeqCtrlH},
 }
 
+// choicePending is the value chosen in the select of a call site, kept
+// until the view is made again after the choice, as the select's handler
+// runs after the view did.
+var choicePending = map[string]string{}
+
 // choiceSelect is a select of choices showing *value, named name for
 // screen readers, and reports whether the user changed *value. With def,
 // the first choice is "Default: <def>", which stands for the zero value:
 // a host's choice to follow the settings. A value not among the choices,
 // as a newer version may have written, shows the first.
-func choiceSelect[K ~string](c *ui.Context, name string, value *K, choices []choice[K], def *K) bool {
+func choiceSelect[K ~string](name string, value *K, choices []choice[K], def *K) bool {
 	labels := make([]string, 0, len(choices)+1)
 	values := make([]K, 0, len(choices)+1)
 	if def != nil {
@@ -55,50 +61,60 @@ func choiceSelect[K ~string](c *ui.Context, name string, value *K, choices []cho
 		labels = append(labels, ch.label())
 		values = append(values, ch.value)
 	}
+	key := siteKey(2)
+	changed := false
+	if v, ok := choicePending[key]; ok {
+		delete(choicePending, key)
+		*value = K(v)
+		changed = true
+	}
 	chosen := labels[0]
 	for i, v := range values {
 		if v == *value {
 			chosen = labels[i]
 		}
 	}
-	if !ui.Select(c, &chosen, labels).Width(240).Label(name).Changed() {
-		return false
-	}
-	for i, l := range labels {
-		if l == chosen {
-			*value = values[i]
+	el := selectInput(&chosen, labels).Style(s.Width(240)).Label(name)
+	el.OnChange(func() {
+		defer touch()
+
+		for i, l := range labels {
+			if l == chosen {
+				choicePending[key] = string(values[i])
+				break
+			}
 		}
-	}
-	return true
+	})
+	return changed
 }
 
 // terminalDefaultsPage is the Terminal page of the options: the encoding
 // of the hosts whose own choice is "Default", and what Backspace and
 // Delete send to them; the coding agents' icons on session tabs, and the
 // program of local terminals.
-func (a *App) terminalDefaultsPage(c *ui.Context) {
-	ui.Form(c, func() {
-		ui.Field(c, locales.FieldEncoding(), func() {
+func (a *App) terminalDefaultsPage() {
+	ui.Form(func() {
+		ui.Field(locales.FieldEncoding(), func() {
 			e := a.settings.TermEncodingName()
-			if choiceSelect(c, locales.FieldEncoding(), &e, encodingChoices, nil) {
+			if choiceSelect(locales.FieldEncoding(), &e, encodingChoices, nil) {
 				if e == config.EncodingUTF8 {
 					e = "" // the default, written as nothing
 				}
 				a.changeSettings(func() { a.settings.TermEncoding = e })
 			}
 		}).Description(locales.EncodingHint())
-		ui.Field(c, locales.FieldBackspace(), func() {
+		ui.Field(locales.FieldBackspace(), func() {
 			bs := a.settings.TermBackspaceKey()
-			if choiceSelect(c, locales.FieldBackspace(), &bs, backspaceChoices, nil) {
+			if choiceSelect(locales.FieldBackspace(), &bs, backspaceChoices, nil) {
 				if bs == config.BackspaceDEL {
 					bs = ""
 				}
 				a.changeSettings(func() { a.settings.TermBackspace = bs })
 			}
 		})
-		ui.Field(c, locales.FieldDelete(), func() {
+		ui.Field(locales.FieldDelete(), func() {
 			del := a.settings.TermDeleteKey()
-			if choiceSelect(c, locales.FieldDelete(), &del, deleteChoices, nil) {
+			if choiceSelect(locales.FieldDelete(), &del, deleteChoices, nil) {
 				if del == config.DeleteVT220 {
 					del = ""
 				}
@@ -108,12 +124,12 @@ func (a *App) terminalDefaultsPage(c *ui.Context) {
 	})
 	defaults := a.settings.TermEncodingName() == config.EncodingUTF8 &&
 		a.settings.TermBackspaceKey() == config.BackspaceDEL && a.settings.TermDeleteKey() == config.DeleteVT220
-	a.lookFooter(c, locales.KeySequencesNote(), func() {
+	a.lookFooter(locales.KeySequencesNote(), func() {
 		a.settings.TermEncoding, a.settings.TermBackspace, a.settings.TermDelete = "", "", ""
 	}, defaults)
-	a.terminalEffectsOption(c)
-	a.agentIconsOption(c)
-	a.localShellOption(c)
+	a.terminalEffectsOption()
+	a.agentIconsOption()
+	a.localShellOption()
 }
 
 // eraseChar is the character Backspace sends with bs, which the server's

@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,8 +25,21 @@ func pixel(tt *ui.Tester, x, y, scale int) color.NRGBA {
 	return color.NRGBAModel.Convert(tt.Image().At(x*scale, y*scale)).(color.NRGBA)
 }
 
-func sameColor(got color.NRGBA, want ui.Color) bool {
+func sameColor(got color.NRGBA, want style.Color) bool {
 	return got.R == want.R && got.G == want.G && got.B == want.B
+}
+
+// sidePanelColor is a translucent palette color c painted over bg, as
+// the window shows it.
+func sidePanelColor(c, bg style.Color) color.NRGBA {
+	a := float32(c.A) / 255
+	mix := func(fg, b uint8) uint8 { return uint8(float32(fg)*a + float32(b)*(1-a) + 0.5) }
+	return color.NRGBA{R: mix(c.R, bg.R), G: mix(c.G, bg.G), B: mix(c.B, bg.B), A: 255}
+}
+
+func sameRGBA(got color.NRGBA, want color.NRGBA) bool {
+	near := func(a, b uint8) bool { return a == b || a+1 == b || b+1 == a }
+	return near(got.R, want.R) && near(got.G, want.G) && near(got.B, want.B)
 }
 
 // The Appearance row of the General page sets the app's appearance at
@@ -64,7 +78,7 @@ func TestAppearanceOption(t *testing.T) {
 		}
 	}
 	calls := len(p.appearances)
-	tt.Frame()
+	frame(tt)
 	if len(p.appearances) != calls {
 		t.Errorf("a frame set the appearance again: %q", p.appearances)
 	}
@@ -74,7 +88,7 @@ func TestAppearanceOption(t *testing.T) {
 	}
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"外观", "跟随系统", "浅色", "深色"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -100,48 +114,48 @@ func TestDarkAppearance(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	// The side panel's background, beside its text.
 	const x, y = 3, 300
-	if theme != lightTheme || colors != &lightColors || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
+	if theme != lightTheme || colors != &lightColors || !sameRGBA(pixel(tt, x, y, 1), sidePanelColor(lightColors.sidebar, lightTheme.Background)) {
 		t.Fatalf("light: theme dark %v, side panel %v", theme.Dark, pixel(tt, x, y, 1))
 	}
 	saveShot(t, tt, "light-main-en.png")
 
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	if theme != darkTheme || colors != &darkColors || codeTheme() != codeThemes[1] {
 		t.Fatalf("dark: theme dark %v", theme.Dark)
 	}
-	if got := pixel(tt, x, y, 1); !sameColor(got, darkColors.sidebar) {
-		t.Errorf("dark side panel %v, want %v", got, darkColors.sidebar)
+	if got := pixel(tt, x, y, 1); !sameRGBA(got, sidePanelColor(darkColors.sidebar, darkTheme.Background)) {
+		t.Errorf("dark side panel %v, want %v", got, sidePanelColor(darkColors.sidebar, darkTheme.Background))
 	}
 	if darkTheme.Spacing != lightTheme.Spacing || darkTheme.FontSize != lightTheme.FontSize || darkTheme.Font != lightTheme.Font {
 		t.Errorf("the dark theme's metrics differ: %+v", darkTheme)
 	}
 	saveShot(t, tt, "dark-main-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "dark-main-zh.png")
 
 	// A child window builds dark too.
 	a.openOptions()
 	opts := p.show(t, WindowOptions)
 	opts.SetDark(true)
-	opts.Frame()
+	frame(opts)
 	if got := pixel(opts, 400, 300, 2); !sameColor(got, darkTheme.Background) {
 		t.Errorf("dark options window %v", got)
 	}
 	saveShot(t, opts, "dark-options-zh.png")
 	p.SetLocale("en")
-	opts.Frame()
+	frame(opts)
 	saveShot(t, opts, "dark-options-en.png")
 
 	tt.SetDark(false)
-	tt.Frame()
-	if theme != lightTheme || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
+	frame(tt)
+	if theme != lightTheme || !sameRGBA(pixel(tt, x, y, 1), sidePanelColor(lightColors.sidebar, lightTheme.Background)) {
 		t.Errorf("back to light: theme dark %v, side panel %v", theme.Dark, pixel(tt, x, y, 1))
 	}
 }
@@ -151,9 +165,9 @@ func TestDarkAppearance(t *testing.T) {
 func TestFileIconsFollowAppearance(t *testing.T) {
 	a, p := testApp(t)
 	iconsSession(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	waitIconTheme(t, a, p, tt)
 	for _, tc := range []struct {
 		name      string
@@ -172,6 +186,6 @@ func TestFileIconsFollowAppearance(t *testing.T) {
 		}
 	}
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "dark-file-icons-en.png")
 }

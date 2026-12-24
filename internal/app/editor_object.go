@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,15 +21,15 @@ const (
 
 // objectPage is the editor's page of an object storage: which storage it
 // is, where it is, the credential, and the folder it opens on.
-func (a *App) objectPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+func (a *App) objectPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
 	p := config.ObjectProviderOf(ed.objectProvider)
 	kind := p.KindOf()
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Element)
 			})
-			ui.Field(c, locales.FieldObjectProvider(), func() {
+			ui.Field(locales.FieldObjectProvider(), func() {
 				names := make([]string, len(config.ObjectProviders))
 				chosen := names[0]
 				for i, prov := range config.ObjectProviders {
@@ -37,69 +38,71 @@ func (a *App) objectPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 						chosen = names[i]
 					}
 				}
-				if ui.Select(c, &chosen, names).Width(220).Changed() {
+				selectInput(&chosen, names).Style(s.Width(220)).OnChange(func() {
+					defer touch()
+
 					for _, prov := range config.ObjectProviders {
 						if objectProviderName(prov) == chosen {
 							ed.setObjectProvider(prov)
 						}
 					}
-				}
+				})
 			})
 			switch kind {
 			case config.ObjectKindLocal:
-				ui.Field(c, locales.FieldLocalPath(), func() {
-					input(ui.TextInput(c, &ed.localPath).Placeholder(locales.FieldLocalPathHint()).AutoFocus())
+				ui.Field(locales.FieldLocalPath(), func() {
+					input(autoFocusOnce(textInput(&ed.localPath).Placeholder(locales.FieldLocalPathHint())).Element)
 				}).Error(errs[fieldLocalPath])
 			case config.ObjectKindWebDAV:
-				ui.Field(c, locales.FieldEndpoint(), func() {
-					input(ui.TextInput(c, &ed.endpoint).Placeholder("https://example.com/dav").AutoFocus())
+				ui.Field(locales.FieldEndpoint(), func() {
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("https://example.com/dav")).Element)
 				}).Error(errs[fieldEndpoint])
-				ui.Field(c, locales.FieldStorageUser(), func() {
-					input(ui.TextInput(c, &ed.accessKey))
+				ui.Field(locales.FieldStorageUser(), func() {
+					input(textInput(&ed.accessKey).Element)
 				})
-				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
-				ui.Field(c, "", func() {
-					ui.Checkbox(c, &ed.tlsInsecure, locales.ObjectTLSInsecure())
+				a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
+				ui.Field("", func() {
+					checkbox(&ed.tlsInsecure, locales.ObjectTLSInsecure())
 				}).Description(locales.ObjectTLSInsecureHint())
-				a.rememberField(c, &ed.remember, false)
+				a.rememberField(&ed.remember, false)
 			case config.ObjectKindFTP:
-				ui.Field(c, locales.FieldEndpoint(), func() {
-					input(ui.TextInput(c, &ed.endpoint).Placeholder("127.0.0.1:21").AutoFocus())
+				ui.Field(locales.FieldEndpoint(), func() {
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("127.0.0.1:21")).Element)
 				}).Error(errs[fieldEndpoint])
-				ui.Field(c, locales.FieldStorageUser(), func() {
-					input(ui.TextInput(c, &ed.accessKey).Placeholder("anonymous"))
+				ui.Field(locales.FieldStorageUser(), func() {
+					input(textInput(&ed.accessKey).Placeholder("anonymous").Element)
 				})
-				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
-				a.rememberField(c, &ed.remember, false)
+				a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
+				a.rememberField(&ed.remember, false)
 			case config.ObjectKindSMB:
-				ui.Field(c, locales.FieldEndpoint(), func() {
-					input(ui.TextInput(c, &ed.endpoint).Placeholder("127.0.0.1").AutoFocus())
+				ui.Field(locales.FieldEndpoint(), func() {
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("127.0.0.1")).Element)
 				}).Error(errs[fieldEndpoint])
-				ui.Field(c, locales.FieldSMBShare(), func() {
-					input(ui.TextInput(c, &ed.bucket).Placeholder("share"))
+				ui.Field(locales.FieldSMBShare(), func() {
+					input(textInput(&ed.bucket).Placeholder("share").Element)
 				}).Error(errs[fieldBucket])
-				ui.Field(c, locales.FieldStorageUser(), func() {
-					input(ui.TextInput(c, &ed.accessKey).Placeholder(`DOMAIN\user`))
+				ui.Field(locales.FieldStorageUser(), func() {
+					input(textInput(&ed.accessKey).Placeholder(`DOMAIN\user`).Element)
 				})
-				a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
-				a.rememberField(c, &ed.remember, false)
+				a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
+				a.rememberField(&ed.remember, false)
 			case config.ObjectKindNFS:
-				ui.Field(c, locales.FieldEndpoint(), func() {
-					input(ui.TextInput(c, &ed.endpoint).Placeholder("127.0.0.1:111").AutoFocus())
+				ui.Field(locales.FieldEndpoint(), func() {
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("127.0.0.1:111")).Element)
 				}).Error(errs[fieldEndpoint])
-				ui.Field(c, locales.FieldNFSExport(), func() {
-					input(ui.TextInput(c, &ed.bucket).Placeholder("/data"))
+				ui.Field(locales.FieldNFSExport(), func() {
+					input(textInput(&ed.bucket).Placeholder("/data").Element)
 				}).Error(errs[fieldBucket])
 			default:
-				ui.Field(c, locales.FieldEndpoint(), func() {
-					input(ui.TextInput(c, &ed.endpoint).Placeholder("s3.amazonaws.com").AutoFocus())
+				ui.Field(locales.FieldEndpoint(), func() {
+					input(autoFocusOnce(textInput(&ed.endpoint).Placeholder("s3.amazonaws.com")).Element)
 				}).Error(errs[fieldEndpoint])
 				if p.S3 {
-					region := ui.Field(c, locales.FieldRegion(), func() {
+					region := ui.Field(locales.FieldRegion(), func() {
 						// The regions the cloud serves, as a list; a region
 						// it does not list is typed, from the last item.
 						if len(p.Regions) == 0 || ed.regionCustom {
-							input(ui.TextInput(c, &ed.region).Width(180))
+							input(textInput(&ed.region).Style(s.Width(180)))
 							return
 						}
 						names := append(slices.Clone(p.Regions), locales.ObjectRegionCustom())
@@ -107,7 +110,9 @@ func (a *App) objectPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 						if chosen == "" {
 							chosen = p.Regions[0]
 						}
-						if ui.Select(c, &chosen, names).Width(220).Changed() {
+						selectInput(&chosen, names).Style(s.Width(220)).OnChange(func() {
+							defer touch()
+
 							if chosen == locales.ObjectRegionCustom() {
 								ed.regionCustom = true
 								return
@@ -116,33 +121,33 @@ func (a *App) objectPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 							if ep := p.EndpointForRegion(chosen); ep != "" {
 								ed.endpoint = ep
 							}
-						}
+						})
 					})
 					// A server of one's own has no regions of the clouds':
 					// its "region" is only what the request is signed with.
 					if p.IsSelfHosted() {
 						region.Description(locales.ObjectRegionSelfHosted())
 					}
-					ui.Field(c, locales.FieldBucket(), func() {
-						input(ui.TextInput(c, &ed.bucket).Placeholder("my-bucket"))
+					ui.Field(locales.FieldBucket(), func() {
+						input(textInput(&ed.bucket).Placeholder("my-bucket").Element)
 					}).Error(errs[fieldBucket])
-					ui.Checkbox(c, &ed.pathStyle, locales.ObjectPathStyle())
+					checkbox(&ed.pathStyle, locales.ObjectPathStyle())
 				} else {
-					ui.Field(c, locales.FieldBucket(), func() {
-						input(ui.TextInput(c, &ed.bucket).Placeholder(locales.FieldContainerPlaceholder()))
+					ui.Field(locales.FieldBucket(), func() {
+						input(textInput(&ed.bucket).Placeholder(locales.FieldContainerPlaceholder()).Element)
 					}).Error(errs[fieldBucket])
 				}
-				ui.Field(c, locales.FieldAccessKey(), func() {
-					input(ui.TextInput(c, &ed.accessKey))
+				ui.Field(locales.FieldAccessKey(), func() {
+					input(textInput(&ed.accessKey).Element)
 				}).Error(errs[fieldAccessKey])
-				a.passwordField(c, ed, "password", locales.FieldSecretKey(), &ed.password, input)
-				a.rememberField(c, &ed.remember, false)
+				a.passwordField(ed, "password", locales.FieldSecretKey(), &ed.password, input)
+				a.rememberField(&ed.remember, false)
 			}
-			ui.Field(c, locales.FieldObjectRoot(), func() {
-				input(ui.TextInput(c, &ed.objectRoot).Placeholder(locales.FieldObjectRootHint()))
+			ui.Field(locales.FieldObjectRoot(), func() {
+				input(textInput(&ed.objectRoot).Placeholder(locales.FieldObjectRootHint()).Element)
 			})
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4).Placeholder("")
+			ui.Field(locales.FieldNotes(), func() {
+				textArea(&ed.notes).Lines(2, 4).Placeholder("")
 			})
 		})
 	})

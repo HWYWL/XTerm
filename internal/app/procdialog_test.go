@@ -18,7 +18,7 @@ func TestProcDialog(t *testing.T) {
 		d := a.processes.detail
 		return d != nil && !d.tab.loading && !d.chainLoading
 	})
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{
 		locales.ProcDialogTitle(), locales.ProcDialogSection(), locales.ProcDialogChain(),
 		locales.ProcDialogCommand(), locales.ProcDialogPaths(), locales.ProcDialogActions(),
@@ -40,13 +40,13 @@ func TestProcDialog(t *testing.T) {
 		d := a.processes.detail
 		return d != nil && !d.chainLoading
 	})
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ProcChainReasonGone()) {
 		t.Errorf("no reason; texts %q", tt.Texts())
 	}
 
 	a.closeProcDialog()
-	tt.Frame()
+	frame(tt)
 	if a.processes.detail != nil {
 		t.Error("the dialog is still open")
 	}

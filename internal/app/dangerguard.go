@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -108,7 +109,7 @@ func (a *App) rejectDanger() { a.closeWindow(WindowDangerGuard) }
 
 // dangerGuardView is the guard's window: the rule, why it caught the command,
 // the command itself, and for a high rule the name to type out.
-func (a *App) dangerGuardView(c *ui.Context) {
+func (a *App) dangerGuardView() {
 	r := a.guard.rule
 	high := dangerHigh(r)
 	color := assetRed
@@ -116,38 +117,45 @@ func (a *App) dangerGuardView(c *ui.Context) {
 		color = assetOrange
 	}
 	name := dangerName(r)
-	ui.Column(c).Fill().Padding(16, 18, 16, 18).Gap(10).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, name).FontSize(14).FontWeight(700).TextColor(color).SingleLine().MinWidth(0)
-			ui.Spacer(c)
-			widgets.Muted(c, locales.DangerGuardBlocked(a.danger.blocked)).FontSize(10)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(16, 18, 16, 18), style.Gap(10)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(name).Style(style.FontSize(14), style.FontWeight(700), style.TextColor(color), style.SingleLine(true), style.MinWidth(0))
+			ui.Spacer()
+			widgets.Muted(locales.DangerGuardBlocked(a.danger.blocked)).Style(style.FontSize(10))
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if note := dangerNote(r); note != "" {
-			ui.Text(c, note).FontSize(11).TextColor(theme.TextMuted).MaxLines(2)
+			ui.Text(note).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.MaxLines(2))
 		}
-		ui.Box(c).FillWidth().Padding(8, 10, 8, 10).Radius(4).
-			Background(theme.Text.Alpha(0.04)).Border(1, theme.Border).Children(func() {
-			ui.Text(c, a.guard.line).Font("monospace").FontSize(11).Selectable().MaxLines(3).
+		// TODO(mygo 1.0): .Background(theme.Text.Alpha(0.04)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(style.Fill), style.Padding(8, 10, 8, 10), style.Radius(4), style.Background(theme.Text.Alpha(0.04)), style.BorderWidth(1), style.BorderColor(theme.Border)).Children(func() {
+			ui.Text(a.guard.line).Style(style.Font("monospace"), style.FontSize(11), style.MaxLines(3)).Selectable().
 				Tooltip(a.guard.line)
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if high {
-			ui.Text(c, locales.DangerGuardType(name)).FontSize(11).TextColor(theme.TextMuted).MaxLines(2)
-			ui.TextInput(c, &a.guard.typed).Font("monospace").Label(locales.DangerGuardType(name)).FillWidth()
+			ui.Text(locales.DangerGuardType(name)).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.MaxLines(2))
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep a.guard.typed in a *ui.Signal and pass it
+			textInput(&a.guard.typed).Style(style.Font("monospace"), style.Width(style.Fill)).Label(locales.DangerGuardType(name))
 		}
-		ui.Spacer(c)
-		ui.Row(c).Gap(8).Children(func() {
-			ui.Spacer(c)
-			if ui.Button(c, locales.DangerGuardCancel()).Clicked() {
+		ui.Spacer()
+		ui.Row().Style(style.Gap(8)).Children(func() {
+			ui.Spacer()
+			ui.Button(locales.DangerGuardCancel()).OnClick(func() {
+				defer touch()
+
 				a.rejectDanger()
-			}
+			})
 			label := locales.DangerGuardRunAnyway()
 			if high {
 				label = locales.DangerGuardRun()
 			}
 			ready := !high || strings.TrimSpace(a.guard.typed) == name
-			if ui.PrimaryButton(c, label).Disabled(!ready).Clicked() {
+			ui.PrimaryButton(label).Disabled(!ready).OnClick(func() {
+				defer touch()
+
 				a.approveDanger()
-			}
+			})
 		})
 	})
 }

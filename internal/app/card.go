@@ -1,6 +1,9 @@
 package app
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 // The glass panes keep cardGap of space from each other and from the edge
 // of the window, and cardRadius rounds them, as QuickShell does.
@@ -14,11 +17,11 @@ const (
 
 // glassTone is the light a pane of glass catches, from its top to its
 // bottom, in the night and in the day.
-func glassTone() (top, bottom ui.Color) {
+func glassTone() (top, bottom s.Color) {
 	if theme.Dark {
-		return ui.RGBA(255, 255, 255, 0.075), ui.RGBA(255, 255, 255, 0.032)
+		return s.RGBA(255, 255, 255, 0.075), s.RGBA(255, 255, 255, 0.032)
 	}
-	return ui.RGBA(255, 255, 255, 0.74), ui.RGBA(255, 255, 255, 0.52)
+	return s.RGBA(255, 255, 255, 0.74), s.RGBA(255, 255, 255, 0.52)
 }
 
 // card puts what fn builds in a pane of glass over the window's background:
@@ -26,22 +29,22 @@ func glassTone() (top, bottom ui.Color) {
 //
 // The pane keeps cardGap from the panes and the edge around it, which the
 // splits of the window count in: panes inside it are that much smaller.
-func card(c *ui.Context, bg ui.Color, fn func()) ui.Element {
-	return cardInset(c, cardGap, bg, fn)
+func card(bg s.Color, fn func()) ui.Element {
+	return cardInset(cardGap, bg, fn)
 }
 
 // cardInset is card with gap in place of cardGap: the narrow column at the
 // right keeps none, as its panes are tight already.
-func cardInset(c *ui.Context, gap float32, bg ui.Color, fn func()) ui.Element {
-	return ui.Column(c).Fill().MinHeight(0).Padding(gap).Children(func() {
+func cardInset(gap float32, bg s.Color, fn func()) ui.Element {
+	return ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Padding(gap)).Children(func() {
 		// Clipped, so that what fills the pane keeps inside its round
 		// corners, as a table's rows would square them off.
-		pane := ui.Column(c).Fill().MinHeight(0).Radius(cardRadius).Border(1, colors.frame).Clip()
+		pane := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Radius(cardRadius), s.BorderWidth(1), s.BorderColor(colors.frame), s.Overflow(s.Clip))
 		if bg.A == 0 {
 			top, bottom := glassTone()
-			pane = pane.Gradient(top, bottom, 180)
+			pane = pane.Style(ui.GradientFill(ui.LinearGradient{From: top, To: bottom, Angle: 180}))
 		} else {
-			pane = pane.Background(bg)
+			pane = pane.Style(s.Background(bg))
 		}
 		pane.Children(fn)
 	})

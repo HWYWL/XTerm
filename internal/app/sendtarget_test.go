@@ -54,7 +54,7 @@ func newSendFarm(t *testing.T) *sendFarm {
 	a.NewTab()
 	a.openPanelTab(s, tabCommands)
 	a.active = 0
-	tt.Frame()
+	frame(tt)
 	return f
 }
 
@@ -83,14 +83,14 @@ func TestSendTargetAll(t *testing.T) {
 	a, tt := f.a, f.tt
 	demoQuick(a, false)
 	a.bottomTab = tabCommands // the panel row's name says Commands too
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
 	}
-	if err := tt.ChooseMenuItem(locales.SendToAll()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, locales.SendToAll()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.mode != targetAll || !tt.HasText(locales.SendToAllSessionsCount(2)) {
 		t.Fatalf("target %d; texts %q", a.sendTo.mode, tt.Texts())
 	}
@@ -103,7 +103,7 @@ func TestSendTargetAll(t *testing.T) {
 	if err := tt.Click("Disk"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.ask == nil || !tt.HasText(locales.SendToConfirm(2)) || !tt.HasText("web-2") {
 		t.Fatalf("no question: %q", tt.Texts())
 	}
@@ -121,7 +121,7 @@ func TestSendTargetAll(t *testing.T) {
 
 	// Asked again, as nothing was sent; Send sends to each once.
 	tt.Click("Disk")
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.ask == nil {
 		t.Fatal("not asked again after Cancel")
 	}
@@ -139,7 +139,7 @@ func TestSendTargetAll(t *testing.T) {
 
 	// From the panel row: its session once.
 	a.active = slices.IndexFunc(a.sessions, (*Session).isPanelTab)
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click("Ports"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
@@ -147,7 +147,7 @@ func TestSendTargetAll(t *testing.T) {
 
 	// The bar: its own session alone, and the bar is emptied.
 	a.active = 0
-	tt.Frame()
+	frame(tt)
 	focusBar(t, tt)
 	tt.Type("uptime")
 	tt.Key(0, ui.KeyEnter)
@@ -155,7 +155,7 @@ func TestSendTargetAll(t *testing.T) {
 		t.Fatal("the bar asked")
 	}
 	f.want(t, "the bar", "uptime\r", "", "")
-	tt.Frame()
+	frame(tt)
 	if f.web1.bar.text != "" {
 		t.Errorf("bar holds %q", f.web1.bar.text)
 	}
@@ -163,7 +163,7 @@ func TestSendTargetAll(t *testing.T) {
 	// sends, which are not the target's.
 	a.sendTo.confirmed = false
 	tt.Key(0, ui.KeyEscape) // back to the terminal
-	tt.Frame()
+	frame(tt)
 	focusBar(t, tt)
 	tt.Type("w")
 	tt.Key(0, ui.KeyEnter)
@@ -186,31 +186,31 @@ func TestSendTargetAll(t *testing.T) {
 
 	// Back to Current session, and All again: asks again.
 	a.setTarget(targetCurrent)
-	tt.Frame()
+	frame(tt)
 	tt.Click("Disk")
 	if a.sendTo.ask != nil {
 		t.Fatal("Current session asked")
 	}
 	f.want(t, "Current session", "df -h\r", "", "")
 	a.setTarget(targetAll)
-	tt.Frame()
+	frame(tt)
 	tt.Click("Disk")
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.ask == nil {
 		t.Fatal("not asked after the target changed")
 	}
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.ask != nil {
 		t.Fatal("Escape kept the question")
 	}
 	f.want(t, "after Escape", "", "", "")
 
 	f.p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "send-to-all-zh.png")
 	tt.Click("Disk")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "send-to-confirm-zh.png")
 	f.p.SetLocale("en")
 }
@@ -233,28 +233,28 @@ func TestSendTargetChosen(t *testing.T) {
 	a, tt := f.a, f.tt
 	demoQuick(a, false)
 	a.bottomTab = tabCommands
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.SendToCurrent()); err != nil {
 		t.Fatalf("no Send to: %v; texts %q", err, tt.Texts())
 	}
-	if got := tt.Menu(); !slices.Equal(got, []string{locales.SendToCurrent(), locales.SendToAll(), locales.SendToChoose()}) {
+	if got := menuLabels(tt); !slices.Equal(got, []string{locales.SendToCurrent(), locales.SendToAll(), locales.SendToChoose()}) {
 		t.Errorf("menu %q", got)
 	}
-	if err := tt.ChooseMenuItem(locales.SendToChoose()); err != nil {
+	if err := chooseMenuItem(tt, locales.SendToChoose()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.picking != "quick" {
 		t.Fatalf("popover %q", a.sendTo.picking)
 	}
 	// Every session is listed, with the one not connected; not the new
 	// tab nor the panel row.
 	for _, name := range []string{"web-1", "web-2", "db-1"} {
-		if _, ok := tt.Access(locales.SendToTip(name)); !ok {
+		if _, ok := tt.AccessNamed(locales.SendToTip(name)); !ok {
 			t.Errorf("%s not listed", name)
 		}
 	}
-	if _, ok := tt.Access(locales.SendToTip(locales.NewTab())); ok {
+	if _, ok := tt.AccessNamed(locales.SendToTip(locales.NewTab())); ok {
 		t.Error("the new tab is listed")
 	}
 	if err := tt.Click(locales.SendToTip("web-2")); err != nil {
@@ -263,13 +263,13 @@ func TestSendTargetChosen(t *testing.T) {
 	if err := tt.Click(locales.SendToTip("db-1")); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.mode != targetChosen || len(a.sendTo.chosen) != 2 || !tt.HasText(locales.SendToSessions(2)) {
 		t.Fatalf("target %+v; texts %q", a.sendTo, tt.Texts())
 	}
 	saveShot(t, tt, "send-to-choose-en.png")
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.picking != "" {
 		t.Fatal("Escape kept the popover")
 	}
@@ -277,7 +277,7 @@ func TestSendTargetChosen(t *testing.T) {
 	if err := tt.Click("Disk"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.ask == nil {
 		t.Fatal("no question")
 	}
@@ -286,7 +286,7 @@ func TestSendTargetChosen(t *testing.T) {
 	}
 	saveShot(t, tt, "send-to-chosen-en.png")
 	tt.Click(locales.QuickSend())
-	tt.Frame()
+	frame(tt)
 	f.want(t, "chosen", "", "df -h\r", "")
 	tt.Click("Memory")
 	f.want(t, "chosen again", "", "free -m\r", "")
@@ -295,29 +295,29 @@ func TestSendTargetChosen(t *testing.T) {
 	focusBar(t, tt)
 	tt.Type("hostname")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.ask != nil {
 		t.Fatal("the bar asked")
 	}
 	f.want(t, "the bar", "hostname\r", "", "")
 
 	f.p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "send-to-chosen-zh.png")
 	a.sendTo.picking = "quick"
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "send-to-choose-zh.png")
 	a.sendTo.picking = ""
 	f.p.SetLocale("en")
 
 	// Closing web-2 and db-1 empties the set: Current session again.
 	a.closeSession(f.web2)
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.mode != targetChosen || !tt.HasText(locales.SendToSessions(1)) {
 		t.Errorf("after closing web-2: %+v", a.sendTo)
 	}
 	a.closeSession(f.db1)
-	tt.Frame()
+	frame(tt)
 	if a.sendTo.mode != targetCurrent || len(a.sendTo.chosen) != 0 {
 		t.Errorf("after closing both: %+v", a.sendTo)
 	}

@@ -13,6 +13,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/crypto/ssh"
 )
@@ -26,10 +27,18 @@ var (
 
 // paneDim is the veil over the panes without the focus, while a session
 // shows several.
-var paneDim = ui.RGBA(0, 0, 0, 0.22)
+var paneDim = style.RGBA(0, 0, 0, 0.22)
 
 // paneBorder is how wide the focused pane's border is.
 const paneBorder = 2
+
+// panePadTop and panePadLeft are the room a pane's box keeps around its
+// terminal, for its border and its rounded corners; the terminal starts
+// there in the box's coordinates.
+const (
+	panePadTop  = 4
+	panePadLeft = 6
+)
 
 // connectionProbeTimeout is how long a pane whose shell ended waits to
 // hear that the connection lives, before it takes the connection for
@@ -346,7 +355,8 @@ func (a *App) notify(msg string) {
 }
 
 // showNotices shows the toasts notify asked for.
-func (a *App) showNotices(c *ui.Context) {
+func (a *App) showNotices() {
+	c := ui.Current()
 	for _, msg := range a.notices {
 		c.Toast(msg)
 	}
@@ -355,7 +365,8 @@ func (a *App) showNotices(c *ui.Context) {
 
 // paneArea shows s's panes: its terminal alone while it has one, or
 // while one is zoomed; else the tree of its splits.
-func (a *App) paneArea(c *ui.Context, s *Session) {
+func (a *App) paneArea(s *Session) {
+	c := ui.Current()
 	t := &s.panes
 	if a.moving != nil && (!t.has(a.moving) || !s.split() || t.zoomed) {
 		a.moving = nil // closed, or another session shows, while it dragged
@@ -363,8 +374,8 @@ func (a *App) paneArea(c *ui.Context, s *Session) {
 	if !s.split() || t.zoomed {
 		// Rounded as the pane of glass around it, so that the terminal's
 		// ground and its image keep inside the card's corners.
-		a.terminalBackdrop(c, cardRadius).Grow(1).Padding(4, 0, 0, 6).Children(func() {
-			a.paneTerminal(c, s, t.focus)
+		a.terminalBackdrop(cardRadius).Style(style.Grow(1), style.Padding(4, 0, 0, 6)).Children(func() {
+			a.paneTerminal(s, t.focus)
 		})
 		return
 	}
@@ -372,30 +383,74 @@ func (a *App) paneArea(c *ui.Context, s *Session) {
 	// panes rather than the window's border color across a dark terminal.
 	th := *c.Theme()
 	th.Border = a.termColors().Foreground.Alpha(0.16)
-	ui.Themed(c.Key("panes"), &th).Grow(1).Background(ui.Transparent).Children(func() {
-		a.paneNode(c, s, t.root)
+	// TODO(mygo 1.0): ui.Themed takes a signal in 1.0, not a pointer: keep th in a *ui.Signal and pass it
+	ui.Themed(&th).Key("panes").Style(style.Grow(1), style.Background(style.Transparent)).Children(func() {
+		a.paneNode(s, t.root)
 	})
 }
 
 // paneNode shows n of s's pane tree: a pane, or a split of its two
 // children whose divider drags, and equalizes them on a double click.
-func (a *App) paneNode(c *ui.Context, s *Session, n *paneNode) {
+func (a *App) paneNode(s *Session, n *paneNode) {
 	if n.pane != nil {
-		a.paneBox(c, s, n.pane)
+		a.paneBox(s, n.pane)
 		return
 	}
-	first := func() { a.paneNode(c, s, n.first) }
-	second := func() { a.paneNode(c, s, n.second) }
-	var split ui.Element
+	first := func() { a.paneNode(s, n.first) }
+	second := func() { a.paneNode(s, n.second) }
+	var split *ui.SplitElement
 	limits := paneLimitsRight
 	if n.dir == splitRight {
-		split = ui.SplitPercent(c.Key(n.id), &n.pct, first, second)
+		split = splitPanes(&n.pct, false, true, first, second).Reset(50)
 	} else {
-		split = ui.SplitVerticalPercent(c.Key(n.id), &n.pct, first, second)
+		split = splitPanes(&n.pct, true, true, first, second).Reset(50)
 		limits = paneLimitsDown
 	}
-	split.SplitReset(50).Fill()
-	clampSplit(split, &n.pct, limits)
+	split.Limits(ui.SplitLimits{FirstMin: limits.first, SecondMin: limits.second})
+	clampSplit(split.Style(style.Width(style.Fill), style.Height(style.Fill)).Key(n.id), &n.pct, limits)
+}
+
+// paneViewState is the pointer and drag state of a pane that its view
+// reads from frame to frame.
+type paneViewState struct {
+	x, y      float32
+	hover     bool
+	w         float32 // the box's width, as last seen
+	strip     bool    // whether the pointer was in the grip's strip
+	box       ui.Element
+	dragOver  *pane
+	dragX     float32
+	dragY     float32
+	hasDragAt bool
+	held      bool
+	dragging  bool
+}
+
+// panePointer notes the pointer at (x, y) in the pane's box, making the
+// view again only as it enters or leaves the strip that shows the grip.
+func panePointer(st *paneViewState, x, y float32) {
+	st.x, st.y, st.hover = x, y, true
+	if st.box.Valid() {
+		if w := st.box.Bounds().W; w > 0 {
+			st.w = w
+		}
+	}
+	in := st.w > 0 && y < gripStripH && abs32(x-st.w/2) < gripStripW/2
+	if in != st.strip {
+		st.strip = in
+		touch()
+	}
+}
+
+var paneViewStates = map[*pane]*paneViewState{}
+
+func paneViewOf(p *pane) *paneViewState {
+	st := paneViewStates[p]
+	if st == nil {
+		st = &paneViewState{}
+		paneViewStates[p] = st
+	}
+	return st
 }
 
 // paneBox is p, one of the panes s shows side by side: the focused one
@@ -405,31 +460,73 @@ func (a *App) paneNode(c *ui.Context, s *Session, n *paneNode) {
 // focuses the pane on its way. Its grip, at the middle of its top edge,
 // shows while the pointer is near it, and drags the pane onto another,
 // which shows the four sides it can go to.
-func (a *App) paneBox(c *ui.Context, s *Session, p *pane) {
+func (a *App) paneBox(s *Session, p *pane) {
 	focused := p == s.panes.focus
-	box := a.terminalBackdrop(c.Key(p.id), cardRadius).Fill().Padding(4, paneBorder, paneBorder, 6)
+	box := a.terminalBackdrop(cardRadius).Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(4, paneBorder, paneBorder, 6))
 	box.ObserveInput(func(ev ui.InputEvent) {
 		if ev.Kind == ui.InputPointerDown {
+			defer touch()
 			a.focusPane(s, p, false)
 		}
+	})
+	st := paneViewOf(p)
+	st.box = box
+	box.OnPointerMove(func(x, y float32) {
+		panePointer(st, x, y)
+	})
+	box.OnHover(func(in bool) {
+		defer touch()
+		st.hover = in
+	})
+	box.OnDragOver(func(d paneDrag, in bool) {
+		if in {
+			if d.s == s && d.p != p && s.panes.has(d.p) {
+				st.dragOver = d.p
+			}
+		} else if st.dragOver == d.p {
+			st.dragOver = nil
+		}
+	})
+	box.OnDragMove(func(d paneDrag, at ui.Point) {
+		if d.s == s && d.p != p && s.panes.has(d.p) {
+			lx, ly, _ := box.WindowToLocal(at.X, at.Y)
+			st.dragX, st.dragY = lx, ly
+			st.hasDragAt = true
+		}
+	})
+	box.OnDrop(func(d paneDrag, at ui.Point) {
+		defer touch()
+		st.dragOver, st.hasDragAt = nil, false
+		if src := paneViewStates[d.p]; src != nil {
+			src.dragging, src.held, src.hasDragAt = false, false, false
+		}
+		if a.moving == d.p {
+			a.moving, a.movingLine = nil, ""
+		}
+		if d.s != s {
+			return
+		}
+		bounds := box.Bounds()
+		lx, ly, _ := box.WindowToLocal(at.X, at.Y)
+		a.movePane(s, d.p, p, dropSide(lx, ly, bounds.W, bounds.H))
 	})
 	// Where the pointer is over the pane, which the terminal inside takes
 	// the input of: for the grip's strip, and the side a pane dragged
 	// over it goes to.
-	bounds := box.Bounds()
-	px, py, hover := box.PointerPosition()
-	side := dropSide(px, py, bounds.W, bounds.H)
-	var over *pane // another of s's panes, dragged over p
-	if d, ok := ui.DragOver[paneDrag](box); ok && d.s == s && d.p != p && s.panes.has(d.p) {
-		over = d.p
+	px, py, hover := st.x, st.y, st.hover
+	if st.hasDragAt {
+		px, py = st.dragX, st.dragY
 	}
-	if d, ok := ui.Drop[paneDrag](box); ok && d.s == s {
-		a.movePane(s, d.p, p, side)
+	over := st.dragOver
+	if over != nil && (over == p || !s.panes.has(over)) {
+		over = nil
+		st.dragOver = nil
 	}
-	moves := over != nil && !s.panes.stays(over, p, side)
 	moving := false // p is dragged, which its grip tells below
 	accent, bg, fg := theme.Accent, a.termColors().Background, a.termColors().Foreground
 	box.DrawOver(func(pt *ui.Painter, r ui.Rect) {
+		side := dropSide(px, py, r.W, r.H)
+		moves := over != nil && !s.panes.stays(over, p, side)
 		switch {
 		case moving:
 			pt.Fill(r, paneMovingDim, cardRadius)
@@ -439,24 +536,24 @@ func (a *App) paneBox(c *ui.Context, s *Session, p *pane) {
 			// Rounded as the pane's ground, so that its corners are not
 			// squared off by the ring of the pane in use.
 			h := float32(paneBorder) / 2
-			pt.Stroke(ui.Rect{X: r.X + h, Y: r.Y + h, W: r.W - paneBorder, H: r.H - paneBorder}, accent, max(0, cardRadius-h), paneBorder)
+			pt.Border(ui.Rect{X: r.X + h, Y: r.Y + h, W: r.W - paneBorder, H: r.H - paneBorder}, accent, paneBorder, max(0, cardRadius-h))
 		}
 		if over != nil {
 			card := ui.Rect{X: r.X + px - paneCardHotspot, Y: r.Y + py - paneCardHotspot, W: paneCardW + 2*paneCardHotspot, H: 72}
 			drawDropZones(pt, r, side, moves, card, accent, bg, fg)
 		}
 	})
-	strip := hover && py < gripStripH && abs32(px-bounds.W/2) < gripStripW/2
+	strip := hover && st.w > 0 && py < gripStripH && abs32(px-st.w/2) < gripStripW/2
 	show := strip && over == nil && a.moving == nil && !p.find.open
 	box.Children(func() {
-		a.paneTerminal(c, s, p)
-		moving = a.paneGrip(c, s, p, show)
+		a.paneTerminal(s, p)
+		moving = a.paneGrip(s, p, show)
 	})
 }
 
 // paneMovingDim is the veil over the pane its grip drags, darker than
 // paneDim.
-var paneMovingDim = ui.RGBA(0, 0, 0, 0.45)
+var paneMovingDim = style.RGBA(0, 0, 0, 0.45)
 
 // The strip at the middle of a pane's top edge that shows its grip while
 // the pointer is in it, and the grip, in DIPs: the grip alone takes the
@@ -482,39 +579,48 @@ type paneDrag struct {
 // is pressed (App.moving): a pill a press drags p by, which follows the pointer as a
 // card of p (paneCard) until it is dropped on another pane (paneBox),
 // or Esc gives it up. It reports whether it drags p.
-func (a *App) paneGrip(c *ui.Context, s *Session, p *pane, show bool) bool {
+func (a *App) paneGrip(s *Session, p *pane, show bool) bool {
 	if !show && a.moving != p {
 		return false
 	}
-	dragging := false
-	ui.Row(c.Key("grip")).Absolute().Top(0).Left(0).Right(0).Justify(ui.Center).PassThrough().Children(func() {
-		g := ui.Box(c).Drag(paneDrag{s, p}).KeepFocus().Label(locales.PaneGrip())
-		// The grip stays while it is pressed, after Esc too: the press
-		// ends with the element, and the drag with the press.
-		_, held := g.PressedButton()
-		dragging = g.Dragging()
+	st := paneViewOf(p)
+	syncMoving := func() {
 		switch {
-		case (held || dragging) && a.moving != p:
+		case (st.held || st.dragging) && a.moving != p:
 			a.moving, a.movingLine = p, ""
 			if p.term != nil {
 				a.movingLine = lastLine(p.term.Text())
 			}
-		case !held && !dragging && a.moving == p:
+		case !st.held && !st.dragging && a.moving == p:
 			a.moving, a.movingLine = nil, ""
 		}
+	}
+	syncMoving()
+	dragging := st.dragging
+	ui.Row().Key("grip").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Justify(style.Center)).PassThrough(true).Children(func() {
+		g := ui.Box().Drag(paneDrag{s, p}).KeepFocus().Label(locales.PaneGrip())
+		// The grip stays while it is pressed, after Esc too: the press
+		// ends with the element, and the drag with the press.
+		// These run while the grip is pressed or dragged: the view is
+		// not rebuilt here, as that would take the drag's source away.
+		g.OnPress(func(down bool) {
+			st.held = down
+			syncMoving()
+		})
+		g.OnDragging(func(on bool) {
+			st.dragging = on
+			syncMoving()
+		})
 		if dragging {
 			// Only its copy shows, under the pointer.
-			g.Opacity(0).Cursor(ui.CursorGrabbing).Children(func() { a.paneCard(c, s, p) })
+			g.Style(ui.LiveOpacity(float32(0)), style.Cursor(style.CursorGrabbing)).Children(func() { a.paneCard(s, p) })
 			return
 		}
 		bg := theme.Accent.Alpha(0.6)
-		if g.Hovered() {
-			bg = theme.Accent
-		}
-		g.Size(gripW, gripH).Cursor(ui.CursorGrab).Tooltip(locales.PaneGrip()).Draw(func(pt *ui.Painter, r ui.Rect) {
+		g.Style(style.Width(gripW), style.Height(gripH), style.Cursor(style.CursorGrab), style.Background(bg), style.Hover(style.Background(theme.Accent))).Tooltip(locales.PaneGrip()).Draw(func(pt *ui.Painter, r ui.Rect) {
 			pt.Fill(r, bg, r.H/2)
 			// Two rows of three dots.
-			dot := ui.RGBA(255, 255, 255, 0.9)
+			dot := style.RGBA(255, 255, 255, 0.9)
 			for i := range 3 {
 				for j := range 2 {
 					x := r.X + r.W/2 + float32(i-1)*4
@@ -530,7 +636,7 @@ func (a *App) paneGrip(c *ui.Context, s *Session, p *pane, show bool) bool {
 // paneCard is the copy of p, one of s's panes, that follows the pointer
 // while p is dragged: its number among the panes, the title its program
 // set or the session's name, and the last line on its screen.
-func (a *App) paneCard(c *ui.Context, s *Session, p *pane) {
+func (a *App) paneCard(s *Session, p *pane) {
 	colors := a.termColors()
 	title := s.label()
 	if p.term != nil {
@@ -539,11 +645,14 @@ func (a *App) paneCard(c *ui.Context, s *Session, p *pane) {
 		}
 	}
 	n := slices.Index(s.panes.panes(), p) + 1
-	ui.Column(c).Width(paneCardW).Gap(4).Padding(8, 12).Radius(6).Background(colors.Background).
-		Border(2, theme.Accent).Shadow(0, 6, 18, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-		ui.Text(c, paneNumber(n)+"  "+title).FontSize(13).TextColor(colors.Foreground).SingleLine().Ellipsis("…")
+	// TODO(mygo 1.0): .Background(colors.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Width(paneCardW), style.Gap(4), style.Padding(8, 12), style.Radius(6), style.Background(colors.Background), style.BorderWidth(2), style.BorderColor(theme.Accent), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 18, Spread: 0, Color: style.RGBA(0, 0, 0, 0.35)})).Children(func() {
+		// TODO(mygo 1.0): .TextColor(colors.Foreground) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(paneNumber(n)+"  "+title).Style(style.FontSize(13), style.TextColor(colors.Foreground), style.SingleLine(true), style.Ellipsis("…"))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.movingLine != "" {
-			ui.Text(c, a.movingLine).Font("monospace").FontSize(12.5).TextColor(colors.Foreground.Alpha(0.8)).SingleLine().Ellipsis("…")
+			// TODO(mygo 1.0): .TextColor(colors.Foreground.Alpha(0.8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(a.movingLine).Style(style.Font("monospace"), style.FontSize(12.5), style.TextColor(colors.Foreground.Alpha(0.8)), style.SingleLine(true), style.Ellipsis("…"))
 		}
 	})
 }
@@ -597,7 +706,7 @@ func dropSide(x, y, w, h float32) paneDir {
 // under the pointer, lit up with what dropping does, unless it would
 // change nothing (moves false); the others outlined, with their names.
 // The names keep out of card, where the dragged pane's copy is.
-func drawDropZones(pt *ui.Painter, r ui.Rect, side paneDir, moves bool, card ui.Rect, accent, bg, fg ui.Color) {
+func drawDropZones(pt *ui.Painter, r ui.Rect, side paneDir, moves bool, card ui.Rect, accent, bg, fg style.Color) {
 	const gap = 8
 	in := ui.Rect{X: r.X + gap, Y: r.Y + gap, W: r.W - 2*gap, H: r.H - 2*gap}
 	sw, th := in.W*0.22, in.H*0.22
@@ -619,15 +728,15 @@ func drawDropZones(pt *ui.Painter, r ui.Rect, side paneDir, moves bool, card ui.
 		label, color := names[d](), fg.Alpha(0.75)
 		if paneDir(d) == side && moves {
 			pt.Fill(z, accent.Alpha(0.7), 6)
-			pt.Stroke(z, accent, 6, 2)
-			label, color = drops[d](), ui.RGB(255, 255, 255)
+			pt.Border(z, accent, 2, 6)
+			label, color = drops[d](), style.RGB(255, 255, 255)
 		} else {
 			pt.Fill(z, accent.Alpha(0.12), 6)
 			pt.StrokeDashed(z, accent.Alpha(0.9), 6, 1.5)
 		}
-		span := ui.Span{Text: label, Size: 13, Color: color}
-		w, h := pt.MeasureText(z.W-12, span)
-		at := labelSpot(z, w, h, card)
+		span := ui.Span{Text: label, Style: style.Of(style.FontSize(13), style.TextColor(color))}
+		layout := ui.ShapeRichText([]ui.Span{span}, style.Attr{}, z.W-12)
+		at := labelSpot(z, layout.Width, layout.Height, card)
 		pt.RichText(at.X, at.Y, z.W-12, span)
 	}
 }
@@ -680,23 +789,35 @@ func effectIntensity(n int) float32 {
 	return float32(n) / 100
 }
 
-func (a *App) paneTerminal(c *ui.Context, s *Session, p *pane) {
+func (a *App) paneTerminal(s *Session, p *pane) {
 	if p == nil || p.term == nil {
 		return
 	}
-	view := terminal.View(c, p.term).Fill()
+	view := terminal.View(p.term).Style(style.Width(style.Fill), style.Height(style.Fill))
+	// The pane's box learns where the pointer is over the terminal, for
+	// its grip: a terminal takes the pointer's moves itself, so the box
+	// around it would never hear them.
+	chainPointerMove(view, func(x, y float32) {
+		panePointer(paneViewOf(p), x+panePadLeft, y+panePadTop)
+	})
+	// The terminal receives keys before the window's shortcuts; its view
+	// takes them first, so the app's shortcuts still run while it has the
+	// keyboard.
+	view.OnKey(func(ev ui.KeyEvent) bool { return a.terminalShortcut(ev.Mods, ev.Key) })
 	if fx := terminalEffect(a.settings.TermCRT, a.settings.TermGlow, effectIntensity(a.settings.TermEffectIntensity)); fx != nil {
 		view = view.Effect(fx)
 	}
 	focused := p == s.panes.focus && s.status == statusConnected
 	if focused {
-		view.AutoFocus()
+		autoFocusOnce(view)
 		if s.panes.refocus {
-			view.Focus()
 			s.panes.refocus = false
+			// Another control had the keyboard, as the menu that asked
+			// for the split: give it back to the terminal.
+			view.Focus()
 		}
 	}
-	a.findBar(c, p, view)
+	a.findBar(p, view)
 	if focused {
 		a.barFocus(s, view)
 	}
@@ -721,20 +842,25 @@ func (a *App) paneMenu(m *ui.Menu, s *Session) {
 		return it
 	}
 	can, split := canSplit(s), s.split()
-	if item(locales.SplitRight(), scSplitRight).Disabled(!can).Chosen() {
+	item(locales.SplitRight(), scSplitRight).Disabled(!can).OnClick(func() {
+		defer touch()
 		a.splitPane(s, splitRight)
-	}
-	if item(locales.SplitDown(), scSplitDown).Disabled(!can).Chosen() {
+	})
+	item(locales.SplitDown(), scSplitDown).Disabled(!can).OnClick(func() {
+		defer touch()
 		a.splitPane(s, splitDown)
-	}
+	})
 	m.Separator()
-	if item(locales.ZoomPane(), scZoomPane).Checked(split && s.panes.zoomed).Disabled(!split).Chosen() {
+	item(locales.ZoomPane(), scZoomPane).Checked(split && s.panes.zoomed).Disabled(!split).OnClick(func() {
+		defer touch()
 		a.toggleZoom(s)
-	}
-	if m.Item(locales.EqualizePanes()).Disabled(!split).Chosen() {
+	})
+	m.Item(locales.EqualizePanes()).Disabled(!split).OnClick(func() {
+		defer touch()
+
 		s.panes.equalize()
 		s.panes.refocus = true
-	}
+	})
 	m.Submenu(locales.MovePane(), func(m *ui.Menu) {
 		for _, mv := range []struct {
 			label func() string
@@ -746,18 +872,24 @@ func (a *App) paneMenu(m *ui.Menu, s *Session) {
 			{locales.MovePaneUp, scMovePaneUp, paneUp},
 			{locales.MovePaneDown, scMovePaneDown, paneDown},
 		} {
+			mv := mv
 			it := m.Item(mv.label())
 			if k := a.shortcut(mv.id); !k.none() {
 				it.Shortcut(k.Mods, k.Key)
 			}
-			if it.Disabled(!split || s.panes.neighbor(s.pane(), mv.d) == nil).Chosen() {
-				a.swapPane(s, mv.d)
-			}
+			canMove := split && s.panes.neighbor(s.pane(), mv.d) != nil
+			it.Disabled(!canMove).OnClick(func() {
+				defer touch()
+				if canMove {
+					a.swapPane(s, mv.d)
+				}
+			})
 		}
 	}).Disabled(!split)
-	if item(locales.ClosePane(), scCloseTab).Disabled(!split).Chosen() {
+	item(locales.ClosePane(), scCloseTab).Disabled(!split).OnClick(func() {
+		defer touch()
 		a.closePane(s, s.pane())
-	}
+	})
 }
 
 // splitButton is the command bar's Split button, at its end: it opens
@@ -766,20 +898,17 @@ func (a *App) paneMenu(m *ui.Menu, s *Session) {
 // below the button, over the panel under the bar. The menu takes the
 // keyboard as it opens; an item chosen gives it back to the pane's
 // terminal, in the next frame, as the panes are built before the bar.
-func (a *App) splitButton(c *ui.Context, s *Session) {
+func (a *App) splitButton(s *Session) {
 	label := locales.CmdBarSplit()
-	b := ui.Button(c, "").Label(label).Tooltip(label).Shrink(0).Disabled(!canSplit(s))
-	b.Children(func() { ui.Icon(c, icons.Get("columns-2")).FontSize(13) })
+	b := ui.Button("").Label(label).Tooltip(label).Style(style.NoShrink(true)).Disabled(!canSplit(s))
+	b.Children(func() { ui.Icon(icons.Get("columns-2")).Style(style.FontSize(13)) })
 	b.PopoverMenuButton(func(m *ui.Menu) { a.paneMenu(m, s) },
-		ui.PopoverMenuButtonOptions{At: ui.AnchorTopEnd, Self: ui.AnchorBottomEnd})
-	if s.panes.refocus {
-		c.Invalidate()
-	}
+		ui.PopoverMenuButtonOptions{Placement: ui.Placement{Side: ui.SideTop, Align: style.End}})
 }
 
 // paneBadge is the mark on s's row of how many panes it has, after its
 // name, while it has more than one.
-func paneBadge(c *ui.Context, s *Session, active bool) {
+func paneBadge(s *Session, active bool) {
 	if !s.split() {
 		return
 	}
@@ -789,9 +918,10 @@ func paneBadge(c *ui.Context, s *Session, active bool) {
 		fg, bg = theme.AccentText, theme.AccentText.Alpha(0.22)
 	}
 	label := locales.PaneCount(n)
-	ui.Row(c.Key("panes")).Gap(3).AlignItems(ui.Center).Padding(1, 5).Radius(8).Background(bg).Shrink(0).
+	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("panes").Style(style.Gap(3), style.Align(style.Center), style.Padding(1, 5), style.Radius(8), style.Background(bg), style.NoShrink(true)).
 		Label(label).Tooltip(label).Children(func() {
-		ui.Icon(c, icons.Get("layout-grid")).FontSize(11).TextColor(fg)
-		ui.Text(c, strconv.Itoa(n)).FontSize(11).TextColor(fg)
+		ui.Icon(icons.Get("layout-grid")).Style(style.FontSize(11), style.TextColor(fg))
+		ui.Text(strconv.Itoa(n)).Style(style.FontSize(11), style.TextColor(fg))
 	})
 }

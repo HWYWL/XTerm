@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"image/png"
 	"io"
 	"io/fs"
@@ -51,7 +52,15 @@ type fakePlatform struct {
 func newFakePlatform(t *testing.T) *fakePlatform {
 	p := &fakePlatform{posts: make(chan func(), 1024), downloads: t.TempDir(), fakeSecrets: newFakeSecrets()}
 	i18n.SetLocaleFunc(func() string { return p.locale })
-	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	t.Cleanup(func() {
+		// MyGo 1.0's Tester.SetLocale keeps a process-wide TesterLocale:
+		// clear it so a test that switched to zh-Hans does not leak its
+		// language into the next one.
+		if p.tt != nil {
+			p.tt.SetLocale("")
+		}
+		i18n.SetLocaleFunc(nil)
+	})
 	return p
 }
 
@@ -178,9 +187,9 @@ func TestLayoutInBothLanguages(t *testing.T) {
 		term.Feed([]byte("[root@web-1 ~]# ls\r\n\x1b[1;34mlogs\x1b[0m  \x1b[1;32mdeploy.sh\x1b[0m  中文文件名.txt\r\n[root@web-1 ~]# "))
 	}
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{locales.SessionsTab(), "web-1", "db-1", "libacl.so.1", "Name", "Files", "Transfers"} {
 		if !tt.HasText(want) {
 			t.Errorf("English: missing %q", want)
@@ -188,8 +197,8 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	}
 	// The server's stats are on the monitor's page.
 	a.setLeftPage(leftSystem)
-	tt.Frame()
-	for _, want := range []string{"IP 45.56.78.90", "Up 410 days", "java"} {
+	frame(tt)
+	for _, want := range []string{"IP 45.56.78.90", "Up 410 days", "Processes"} {
 		if !tt.HasText(want) {
 			t.Errorf("English monitor: missing %q", want)
 		}
@@ -197,7 +206,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	saveShot(t, tt, "en.png")
 
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if a.settings.Language != "zh-Hans" || config.LoadSettings().Language != "zh-Hans" {
 		t.Errorf("language not kept: %+v", config.LoadSettings())
 	}
@@ -209,7 +218,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 	saveShot(t, tt, "zh.png")
 
 	a.active = 2
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("重新连接") || !tt.HasText(describeError(io.ErrUnexpectedEOF)) {
 		t.Errorf("no reconnect banner; texts %q", tt.Texts())
 	}
@@ -217,7 +226,7 @@ func TestLayoutInBothLanguages(t *testing.T) {
 
 func TestConnectionManager(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	managerKey := a.shortcut(scManager)
 	tt.Key(managerKey.Mods, managerKey.Key) // with no hosts, on a new one
@@ -280,7 +289,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	s.files = fileState{}
 	s.files.init()
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openDir(s, remote)
 	p.until(t, "the listing", func() bool { return s.files.cwd == remote && !s.files.loading })
@@ -294,7 +303,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	if !ok {
 		t.Fatal("no table header")
 	}
-	if !tt.DropFiles(box.X+40, box.Y+120, report, filepath.Join(local, "photos")) {
+	if !tt.DropFiles(ui.Point{X: box.X + 40, Y: box.Y + 120}, report, filepath.Join(local, "photos")) {
 		t.Fatal("the table took no files")
 	}
 	p.until(t, "the uploads", func() bool { return len(a.transfers.jobs) == 2 && a.transfers.active() == 0 })
@@ -312,9 +321,9 @@ func TestDropUploadAndDownload(t *testing.T) {
 	p.until(t, "the refreshed listing", func() bool { return len(s.files.entries) == 2 })
 
 	// Dropping it again asks before replacing.
-	tt.DropFiles(box.X+40, box.Y+120, report)
+	tt.DropFiles(ui.Point{X: box.X + 40, Y: box.Y + 120}, report)
 	p.until(t, "the question", func() bool { return a.replace != nil })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ReplaceTitle()) {
 		t.Errorf("no question shown; texts %q", tt.Texts())
 	}
@@ -334,7 +343,7 @@ func TestDropUploadAndDownload(t *testing.T) {
 	}
 
 	a.bottomTab = 1
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TransferDone()) || !tt.HasText("report.txt") {
 		t.Errorf("transfers not listed; texts %q", tt.Texts())
 	}
@@ -380,5 +389,208 @@ func TestErrorsInBothLanguages(t *testing.T) {
 	zh := describeError(err)
 	if !strings.Contains(en, "shell") || !strings.Contains(zh, "终端") {
 		t.Errorf("en %q zh %q", en, zh)
+	}
+}
+
+// ptOf makes a point of x and y, for the tests that passed a helper's two
+// results straight to a click.
+func ptOf(p ...float32) ui.Point {
+	if len(p) < 2 {
+		return ui.Point{}
+	}
+	return ui.Point{X: p[0], Y: p[1]}
+}
+
+// doubleClickAt clicks twice at p, the second a double click, as the
+// system counts it.
+func doubleClickAt(tt *ui.Tester, p ui.Point) {
+	tt.ClickAt(p)
+	tt.ClickCount(p, 1)
+	tt.ClickCount(p, 2)
+}
+
+// frame makes the app's view again, for state a test changed directly, and
+// draws the next frame. An open popup or menu keeps what it shows: its
+// origin in the view must stay.
+func frame(tt *ui.Tester) {
+	if tt.SystemMenu() != nil || menuOpen(tt) {
+		tt.Frame()
+		return
+	}
+	touch()
+	tt.Frame()
+	tt.Frame()
+}
+
+// modalOpen tells whether a dialog shows, whose focus and contents a view
+// made again would lose.
+func modalOpen(tt *ui.Tester) bool {
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleDialog && a.Bounds.W > 0 && a.Bounds.H > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func menuOpen(tt *ui.Tester) bool {
+	for _, a := range tt.AccessAll() {
+		if a.Bounds.W <= 0 || a.Bounds.H <= 0 {
+			continue
+		}
+		if a.Expanded && (a.HasPopup != ui.PopupNone || a.Role == ui.RolePopUpButton || a.Role == ui.RoleComboBox || a.Role == ui.RoleMenuButton) {
+			return true
+		}
+		switch a.Role {
+		case ui.RoleMenu, ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio, ui.RoleListBox, ui.RoleOption:
+			return true
+		}
+	}
+	return false
+}
+
+// menuLabels returns the labels of the menu showing, whether the system
+// draws it or the window does.
+func menuLabels(tt *ui.Tester) []string {
+	if m := tt.Menu(); m != nil {
+		return m
+	}
+	all := tt.AccessAll()
+	var box ui.Rect
+	found := false
+	for _, a := range all {
+		if a.Role == ui.RoleMenu && a.Bounds.W > 0 && a.Bounds.H > 0 {
+			box, found = a.Bounds, true
+			break
+		}
+	}
+	if !found {
+		return nil
+	}
+	in := func(r ui.Rect) bool {
+		return r.X >= box.X-1 && r.Y >= box.Y-1 && r.X+r.W <= box.X+box.W+1 && r.Y+r.H <= box.Y+box.H+1
+	}
+	var out []string
+	for _, a := range all {
+		if !in(a.Bounds) {
+			continue
+		}
+		switch a.Role {
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			out = append(out, a.Name)
+		case ui.RoleSeparator:
+			out = append(out, "-")
+		}
+	}
+	return out
+}
+
+// closeMenu closes the menu showing, the system's or the window's.
+func closeMenu(tt *ui.Tester) {
+	tt.CloseMenu()
+	if menuOpen(tt) {
+		tt.Key(0, ui.KeyEscape)
+		tt.CloseMenu()
+	}
+}
+
+// chooseMenuItem chooses an item of the menu showing, the system's or the
+// window's.
+func chooseMenuItem(tt *ui.Tester, path ...string) error {
+	if tt.SystemMenu() != nil || !menuOpen(tt) {
+		return tt.ChooseMenuItem(path...)
+	}
+	// Menus drawn in the window may have texts behind them with the same
+	// name, and a menu item's own text node may not be the one Find finds:
+	// click the item's box as the accessibility tree gives it.
+	last := path[len(path)-1]
+	if info, ok := menuItemInfo(tt, last); ok {
+		if info.Disabled {
+			return fmt.Errorf("ui: menu item %q is disabled", last)
+		}
+		tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
+		return nil
+	}
+	if len(path) > 1 {
+		if info, ok := menuItemInfo(tt, path[0]); ok {
+			tt.MoveTo(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
+		} else if err := tt.Hover(path[0]); err != nil {
+			return err
+		}
+	}
+	return tt.Click(last)
+}
+
+// menuItemInfo returns the box of the menu item labeled label in the
+// drawn menu showing.
+func menuItemInfo(tt *ui.Tester, label string) (ui.AccessInfo, bool) {
+	for _, info := range tt.AccessAll() {
+		if info.Name != label || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+			continue
+		}
+		switch info.Role {
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			return info, true
+		}
+	}
+	return ui.AccessInfo{}, false
+}
+
+// TestDataRefreshKeepsTerminal: live data refreshing, as the monitor's
+// stats and this computer's traffic do every two seconds, remakes only
+// the parts that show the data, not the whole view: remaking the whole
+// view would tear the terminal's view down and flash it.
+func TestDataRefreshKeepsTerminal(t *testing.T) {
+	a, p := testApp(t)
+	s := demoSession(a, "web-1", "45.56.78.90")
+	a.active = 0
+	a.setLeftPage(leftSystem) // the monitor's page, which shows the live data
+	done := make(chan struct{})
+	defer close(done)
+	term, err := terminal.New(terminal.Options{Conn: idleConn{done}, Font: a.termFont, Theme: a.termTheme, DarkTheme: a.termThemeDark})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	s.setTerm(term)
+	term.Feed([]byte("hello\r\n"))
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
+	p.tt = tt
+	frame(tt)
+	remakes := tt.Remakes()
+	if len(remakes) == 0 {
+		t.Skip("no remake log in this build")
+	}
+	// The whole view's remake is the one that made the most nodes.
+	whole, most := "", -1
+	for _, r := range remakes {
+		if r.Made > most {
+			whole, most = r.At, r.Made
+		}
+	}
+	n := len(tt.Remakes())
+	a.postData(func() bool {
+		s.stats.CPU = 50
+		return true
+	})
+	select {
+	case fn := <-p.posts:
+		fn()
+	case <-time.After(time.Second):
+		t.Fatal("the data refresh was not posted")
+	}
+	tt.Frame()
+	tt.Frame()
+	fresh := tt.Remakes()[n:]
+	if len(fresh) == 0 {
+		t.Fatalf("the data refresh remade nothing (the monitor did not show the new stats)")
+	}
+	for _, r := range fresh {
+		if r.At == whole {
+			t.Errorf("a data refresh remade the whole view at %s (%d nodes)", r.At, r.Made)
+		}
+	}
+	if !tt.HasText("50%") {
+		t.Errorf("the monitor shows no new CPU reading; texts %q", tt.Texts())
 	}
 }

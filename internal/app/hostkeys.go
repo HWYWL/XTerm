@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -51,19 +52,20 @@ func (a *App) openHostKeys() {
 }
 
 // hostKeysView is the window: the note, then the keys, one a row.
-func (a *App) hostKeysView(c *ui.Context) {
-	ui.Column(c).Fill().Padding(12, 14, 12, 14).Gap(10).Children(func() {
-		ui.Text(c, locales.HostKeysNote()).FontSize(11).TextColor(theme.TextMuted).MaxLines(3)
+func (a *App) hostKeysView() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12, 14, 12, 14), s.Gap(10)).Children(func() {
+		ui.Text(locales.HostKeysNote()).Style(s.FontSize(11), s.TextColor(theme.TextMuted), s.MaxLines(3))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.hostKeys.err != "" {
-			ui.Text(c, a.hostKeys.err).FontSize(11).TextColor(theme.Danger).Selectable()
+			ui.Text(a.hostKeys.err).Style(s.FontSize(11), s.TextColor(theme.Danger)).Selectable()
 		}
 		if len(a.hostKeys.entries) == 0 {
-			widgets.Muted(c, locales.HostKeysEmpty())
+			widgets.Muted(locales.HostKeysEmpty())
 			return
 		}
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
+		scrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 			for _, e := range a.hostKeys.entries {
-				a.hostKeyRow(c, e)
+				a.hostKeyRow(e)
 			}
 		})
 	})
@@ -71,11 +73,10 @@ func (a *App) hostKeysView(c *ui.Context) {
 
 // hostKeyRow is one line: its hosts, its key and fingerprint, and the button
 // that forgets it, which asks once more with a second click.
-func (a *App) hostKeyRow(c *ui.Context, e config.KnownHostEntry) {
-	row := ui.Row(c).Key(e.Line).Gap(10).AlignItems(ui.Center).
-		Padding(6, 8, 6, 8).Radius(6).Border(1, theme.Border)
+func (a *App) hostKeyRow(e config.KnownHostEntry) {
+	row := ui.Row().Key(e.Line).Style(s.Gap(10), s.Align(s.Center), s.Padding(6, 8, 6, 8), s.Radius(6), s.BorderWidth(1), s.BorderColor(theme.Border))
 	row.Children(func() {
-		ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
+		ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
 			hosts := strings.Join(e.Hosts, ", ")
 			if e.Hashed() {
 				hosts = locales.HostKeysHashed()
@@ -83,19 +84,25 @@ func (a *App) hostKeyRow(c *ui.Context, e config.KnownHostEntry) {
 			if e.Marker != "" {
 				hosts = e.Marker + " " + hosts
 			}
-			ui.Text(c, hosts).FontSize(12).SingleLine().MinWidth(0)
-			ui.Text(c, e.KeyType+"  "+e.Fingerprint()).FontSize(10).
-				TextColor(theme.TextMuted).SingleLine().Ellipsis("…")
+			ui.Text(hosts).Style(s.FontSize(12), s.SingleLine(true), s.MinWidth(0))
+			ui.Text(e.KeyType+"  "+e.Fingerprint()).Style(s.FontSize(10), s.TextColor(theme.TextMuted), s.SingleLine(true), s.Ellipsis("…"))
 		})
 		if a.hostKeys.pending == e.Line {
-			if ui.PrimaryButton(c, locales.HostKeysConfirm()).Clicked() {
+			ui.PrimaryButton(locales.HostKeysConfirm()).OnClick(func() {
+				defer touch()
+
 				a.forgetHostKey(e.Line)
-			}
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			})
+			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.hostKeys.pending = 0
-			}
-		} else if ui.Button(c, locales.HostKeysDelete()).Clicked() {
-			a.hostKeys.pending = e.Line
+			})
+		} else {
+			ui.Button(locales.HostKeysDelete()).OnClick(func() {
+				defer touch()
+				a.hostKeys.pending = e.Line
+			})
 		}
 	})
 }

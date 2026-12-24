@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/serial"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -30,20 +31,20 @@ func serialParities() (names, values []string) {
 
 // serialPage is the editor's page of a device on a serial port: where the
 // port is, and how the line is set.
-func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+func (a *App) serialPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Style())
 			})
-			ui.Field(c, locales.FieldSerialPort(), func() {
+			ui.Field(locales.FieldSerialPort(), func() {
 				// The ports this computer has, as a list; a port the list
 				// does not have is typed, from the last item. The refresh
 				// button asks the system again, for a device plugged in
 				// while the editor was open.
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					if len(ed.serialPorts) == 0 || ed.serialPortCustom {
-						input(ui.TextInput(c, &ed.serialPort).Placeholder(locales.FieldSerialPortHint()).AutoFocus())
+						input(autoFocusOnce(textInput(&ed.serialPort).Placeholder(locales.FieldSerialPortHint())).Element)
 					} else {
 						names := append(slices.Clone(ed.serialPorts), locales.FieldSerialPortCustom())
 						chosen := ed.serialPort
@@ -51,42 +52,53 @@ func (a *App) serialPage(c *ui.Context, ed *connEditor, errs map[editorField]str
 							chosen = ed.serialPorts[0]
 							ed.serialPort = chosen
 						}
-						if ui.Select(c, &chosen, names).Width(220).Changed() {
+						sel := selectInput(&chosen, names).Style(s.Width(220))
+						sel.OnChange(func() {
+							defer touch()
 							if chosen == locales.FieldSerialPortCustom() {
 								ed.serialPortCustom, ed.serialPort = true, ""
 							} else {
 								ed.serialPort = chosen
 							}
-						}
+						})
 					}
 					if ed.serialRefreshing {
-						ui.Row(c).Gap(6).Height(28).Children(func() {
-							ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
-							ui.Text(c, locales.SerialScanning()).FontSize(12).TextColor(theme.TextMuted)
+						ui.Row().Style(s.Gap(6), s.Height(28)).Children(func() {
+							ui.Spinner().Style(s.FontSize(14), s.TextColor(theme.TextMuted))
+							ui.Text(locales.SerialScanning()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 						})
-					} else if ui.Button(c, locales.Refresh()).Clicked() {
-						a.refreshSerialPorts(ed)
+					} else {
+						ui.Button(locales.Refresh()).OnClick(func() {
+							defer touch()
+							a.refreshSerialPorts(ed)
+						})
 					}
 				})
 			}).Error(errs[fieldSerialPort]).Description(serialPortHint(ed.serialPorts))
-			ui.Field(c, locales.FieldSerialBaud(), func() {
-				ui.Select(c, &ed.serialBaud, serialBauds).Width(140)
+			ui.Field(locales.FieldSerialBaud(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep ed.serialBaud in a *ui.Signal and pass it
+				selectInput(&ed.serialBaud, serialBauds).Style(s.Width(140))
 			})
-			ui.Field(c, locales.FieldSerialDataBits(), func() {
-				ui.Select(c, &ed.serialDataBits, []string{"5", "6", "7", "8"}).Width(90)
+			ui.Field(locales.FieldSerialDataBits(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep ed.serialDataBits in a *ui.Signal and pass it
+				selectInput(&ed.serialDataBits, []string{"5", "6", "7", "8"}).Style(s.Width(90))
 			})
-			ui.Field(c, locales.FieldSerialParity(), func() {
+			ui.Field(locales.FieldSerialParity(), func() {
 				names, values := serialParities()
 				chosen := names[slices.Index(values, ed.serialParity)]
-				if ui.Select(c, &chosen, names).Width(140).Changed() {
+				sel := selectInput(&chosen, names).Style(s.Width(140))
+				sel.OnChange(func() {
+					defer touch()
 					ed.serialParity = values[slices.Index(names, chosen)]
-				}
+				})
 			})
-			ui.Field(c, locales.FieldSerialStopBits(), func() {
-				ui.Select(c, &ed.serialStopBits, []string{"1", "1.5", "2"}).Width(90)
+			ui.Field(locales.FieldSerialStopBits(), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep ed.serialStopBits in a *ui.Signal and pass it
+				selectInput(&ed.serialStopBits, []string{"1", "1.5", "2"}).Style(s.Width(90))
 			})
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep ed.notes in a *ui.Signal and pass it
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 	})

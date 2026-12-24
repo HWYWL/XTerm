@@ -8,50 +8,52 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // redisPage is the editor's page of a Redis host: whether it is a
 // standalone server or a cluster, where it is, and how to log in. Its
 // command line is the terminal's, so it has no page of its own here.
-func (a *App) redisPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+func (a *App) redisPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Style())
 			})
-			ui.Field(c, locales.FieldRedisMode(), func() {
+			ui.Field(locales.FieldRedisMode(), func() {
 				modes := []string{locales.RedisStandalone(), locales.RedisCluster()}
 				chosen := modes[0]
 				if ed.cluster {
 					chosen = modes[1]
 				}
-				if ui.Select(c, &chosen, modes).Width(160).Changed() {
+				selectInput(&chosen, modes).Style(style.Width(160)).OnChange(func() {
+					defer touch()
 					ed.cluster = chosen == modes[1]
-				}
+				})
 			})
 			if ed.cluster {
-				ui.Field(c, locales.FieldRedisSeeds(), func() {
-					ui.TextArea(c, &ed.seeds).Lines(3, 6).Placeholder(locales.RedisSeedsPlaceholder())
+				ui.Field(locales.FieldRedisSeeds(), func() {
+					textArea(&ed.seeds).Lines(3, 6).Placeholder(locales.RedisSeedsPlaceholder())
 				}).Error(errs[fieldSeeds]).Description(locales.RedisSeedsHint())
 			} else {
-				ui.Field(c, locales.FieldHost(), func() {
-					input(ui.TextInput(c, &ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				ui.Field(locales.FieldHost(), func() {
+					input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 				}).Error(errs[fieldAddr])
-				ui.Field(c, locales.FieldPort(), func() {
-					input(ui.TextInput(c, &ed.port).Width(90))
+				ui.Field(locales.FieldPort(), func() {
+					input(textInput(&ed.port).Style(style.Width(90)))
 				}).Error(errs[fieldPort])
-				ui.Field(c, locales.FieldRedisDB(), func() {
-					input(ui.TextInput(c, &ed.db).Width(90))
+				ui.Field(locales.FieldRedisDB(), func() {
+					input(textInput(&ed.db).Style(style.Width(90)))
 				}).Error(errs[fieldDB])
 			}
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
-		ui.Fieldset(c, locales.SectionAuth(), func() {
-			a.passwordField(c, ed, "password", locales.FieldPassword(), &ed.password, input)
-			a.rememberField(c, &ed.remember, false)
+		ui.Fieldset(locales.SectionAuth(), func() {
+			a.passwordField(ed, "password", locales.FieldPassword(), &ed.password, input)
+			a.rememberField(&ed.remember, false)
 		})
 	})
 }

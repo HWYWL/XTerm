@@ -3,6 +3,7 @@ package widgets
 import (
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,12 +13,13 @@ import (
 // than n starts at the right, as the others end there. The scale is the
 // largest value of the series, a flat line along the bottom when there is
 // none.
-func Curve(c *ui.Context, n int, series [][]float64, colors []ui.Color, height float32) {
+func Curve(n int, series [][]float64, colors []style.Color, height float32) {
+	c := ui.Current()
 	if n < 2 {
 		n = 2
 	}
 	t := c.Theme()
-	ui.Box(c).Height(height).Clip().Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Height(height), style.Overflow(style.Clip)).Draw(func(p *ui.Painter, r ui.Rect) {
 		base := r.Y + r.H - 2
 		p.Line(r.X, base, r.X+r.W, base, 1, chartBorder(t).Alpha(0.55))
 		peak := 0.0

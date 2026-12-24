@@ -30,14 +30,16 @@ func (a *App) toggleSidebar() { a.setSidebarHidden(!a.sideHidden) }
 
 // sidebarButton is the button at the left end of the row of session tabs
 // that hides the left side, a chevron left, or shows it, a chevron right.
-func (a *App) sidebarButton(c *ui.Context) {
+func (a *App) sidebarButton() {
 	icon, label := "chevron-left", locales.HideSidebar()
 	if a.sideHidden {
 		icon, label = "chevron-right", locales.ShowSidebar()
 	}
-	if widgets.IconButton(c, icon, label).Clicked() {
+	widgets.IconButton(icon, label).OnClick(func() {
+		defer touch()
+
 		a.toggleSidebar()
-	}
+	})
 }
 
 // sidebarMenu is the context menu of the row of session tabs: whether the
@@ -47,7 +49,9 @@ func (a *App) sidebarMenu(m *ui.Menu) {
 	if a.sideHidden {
 		label = locales.ShowSidebar()
 	}
-	if m.Item(label).Chosen() {
+	m.Item(label).OnClick(func() {
+		defer touch()
+
 		a.toggleSidebar()
-	}
+	})
 }

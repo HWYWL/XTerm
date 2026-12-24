@@ -43,13 +43,14 @@ func monitorPartsApp(t *testing.T, lang string) (*App, *ui.Tester, *Session) {
 	a.setLeftPage(leftSystem) // the monitor's page
 	// Menus in the window, so that their check boxes can be read, and
 	// the screenshots show them.
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetMenuPresentation(ui.PopoverMenus)
-		a.View(c)
-	}, 1280, 820)
+		a.View()
+	}, float32(1280), float32(820))
 	tt.SetLocale(lang)
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, tt, s
 }
 
@@ -64,7 +65,7 @@ func openMonitorMenu(t *testing.T, tt *ui.Tester, ip string) {
 	for _, p := range monitorParts {
 		want = append(want, p.label())
 	}
-	if got := tt.Menu(); !slices.Equal(got, want) {
+	if got := menuLabels(tt); !slices.Equal(got, want) {
 		t.Fatalf("menu %q, want %q", got, want)
 	}
 }
@@ -104,16 +105,16 @@ func TestMonitorPartsMenu(t *testing.T) {
 			t.Errorf("%s not checked", p.key)
 		}
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	// Hide each part in turn, then show them all again.
 	var hidden []string
 	for _, p := range monitorParts {
 		openMonitorMenu(t, tt, s.ip)
-		if err := tt.ChooseMenuItem(p.label()); err != nil {
+		if err := chooseMenuItem(tt, p.label()); err != nil {
 			t.Fatal(err)
 		}
-		tt.Frame()
+		frame(tt)
 		hidden = append(hidden, p.key)
 		checkParts(t, tt, live, base, hidden...)
 		if got := config.LoadSettings().MonitorHidden; got != config.NewNames(hidden...) {
@@ -127,17 +128,17 @@ func TestMonitorPartsMenu(t *testing.T) {
 		t.Errorf("all hidden: texts %q", tt.Texts())
 	}
 	// The empty room under the hint has the menu too.
-	tt.RightClickAt(120, 300)
+	tt.RightClickAt(ui.Point{X: 120, Y: 300})
 	if menuChecked(t, tt, locales.MonitorPartNetwork()) {
 		t.Error("network checked while hidden")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	for _, p := range monitorParts {
 		openMonitorMenu(t, tt, s.ip)
-		if err := tt.ChooseMenuItem(p.label()); err != nil {
+		if err := chooseMenuItem(tt, p.label()); err != nil {
 			t.Fatal(err)
 		}
-		tt.Frame()
+		frame(tt)
 	}
 	checkParts(t, tt, live, base)
 	if a.settings.MonitorHidden != "" || config.LoadSettings().MonitorHidden != "" {
@@ -148,7 +149,7 @@ func TestMonitorPartsMenu(t *testing.T) {
 	if err := tt.Click(locales.NetIfaces()); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Menu(); len(got) == 0 || got[0] != locales.NetIfaceAutomatic() {
+	if got := menuLabels(tt); len(got) == 0 || got[0] != locales.NetIfaceAutomatic() {
 		t.Errorf("interfaces' menu %q", got)
 	}
 }
@@ -171,7 +172,7 @@ func TestMonitorDonuts(t *testing.T) {
 		t.Errorf("no cards; texts %q", tt.Texts())
 	}
 	a.settings.MonitorHidden = config.NewNames(partCPU)
-	tt.Frame()
+	frame(tt)
 	// The disks' own section keeps its title; the bar and the ring go.
 	if got := countText(tt, locales.SysDisks()); got != 1 || tt.HasText(locales.Swap()) {
 		t.Errorf("rings or bars with the CPU part hidden: disks %d, texts %q", got, tt.Texts())
@@ -188,7 +189,7 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 		} else {
 			s.status = statusConnecting
 		}
-		tt.Frame()
+		frame(tt)
 		_, skeleton := monitorMarks(s)
 		base := markCounts(tt, skeleton)
 		for part, n := range base {
@@ -202,7 +203,7 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 			{partUptime, partCPU, partNetwork, partLocalNet, partLatency, partDisks},
 		} {
 			a.settings.MonitorHidden = config.NewNames(hidden...)
-			tt.Frame()
+			frame(tt)
 			checkParts(t, tt, skeleton, base, hidden...)
 		}
 		if !tt.HasText(locales.MonitorPartsHint()) || !tt.HasText(locales.SystemInfo()) {
@@ -216,15 +217,15 @@ func TestMonitorPartsSkeleton(t *testing.T) {
 func TestMonitorPartsUnknownKept(t *testing.T) {
 	a, tt, s := monitorPartsApp(t, "en")
 	a.settings.MonitorHidden = config.NewNames("gpu")
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(locales.MonitorPartsHint()) {
 		t.Error("hint with only an unknown part hidden")
 	}
 	openMonitorMenu(t, tt, s.ip)
-	if err := tt.ChooseMenuItem(locales.MonitorPartDisks()); err != nil {
+	if err := chooseMenuItem(tt, locales.MonitorPartDisks()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if got := config.LoadSettings().MonitorHidden; got != config.NewNames("gpu", partDisks) {
 		t.Errorf("saved %q", got.List())
 	}
@@ -235,7 +236,7 @@ func menuChecked(t *testing.T, tt *ui.Tester, label string) bool {
 	t.Helper()
 	item, ok := tt.AccessByRole(ui.RoleMenuItemCheckBox, label)
 	if !ok {
-		t.Fatalf("no check box %q in the menu %q", label, tt.Menu())
+		t.Fatalf("no check box %q in the menu %q", label, menuLabels(tt))
 	}
 	return item.Checked
 }
@@ -249,16 +250,16 @@ func TestMonitorPartsShots(t *testing.T) {
 			suffix := "-" + lang + ".png"
 			openMonitorMenu(t, tt, s.ip)
 			saveShot(t, tt, "monitor-parts-menu"+suffix)
-			tt.CloseMenu()
+			closeMenu(tt)
 			a.settings.MonitorHidden = config.NewNames(partLatency, partDisks)
-			tt.Frame()
+			frame(tt)
 			saveShot(t, tt, "monitor-parts-trimmed"+suffix)
 			var all []string
 			for _, p := range monitorParts {
 				all = append(all, p.key)
 			}
 			a.settings.MonitorHidden = config.NewNames(all...)
-			tt.Frame()
+			frame(tt)
 			if !tt.HasText(locales.MonitorPartsHint()) {
 				t.Errorf("no hint; texts %q", tt.Texts())
 			}

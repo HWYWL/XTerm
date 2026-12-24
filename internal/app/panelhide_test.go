@@ -42,7 +42,7 @@ func TestBottomPanelButton(t *testing.T) {
 		t.Fatal("the terminal under the open panel's tabs")
 	}
 	p.until(t, "the processes", func() bool { return a.current().procs.loaded })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("7 processes") {
 		t.Fatalf("no process page; texts %q", tt.Texts())
 	}
@@ -51,7 +51,7 @@ func TestBottomPanelButton(t *testing.T) {
 	if err := tt.Click(locales.HidePanel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden || !config.LoadSettings().BottomPanelHidden {
 		t.Fatalf("hidden %v, saved %v", a.bottomHidden, config.LoadSettings().BottomPanelHidden)
 	}
@@ -72,7 +72,7 @@ func TestBottomPanelButton(t *testing.T) {
 	if err := tt.Click(locales.ShowPanel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden || config.LoadSettings().BottomPanelHidden || a.bottomTab != tabProcesses || a.terminalPct != pct {
 		t.Errorf("hidden %v, tab %d, terminal %v%% want %v%%", a.bottomHidden, a.bottomTab, a.terminalPct, pct)
 	}
@@ -82,12 +82,12 @@ func TestBottomPanelButton(t *testing.T) {
 
 	// Chinese.
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "panel-open-zh.png")
 	if err := tt.Click("隐藏面板"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden || !tt.HasText("显示面板") {
 		t.Errorf("hidden %v; texts %q", a.bottomHidden, tt.Texts())
 	}
@@ -100,12 +100,12 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 	a, _, tt, _, _ := panelApp(t)
 	k := a.shortcut(scBottomPanel)
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden {
 		t.Fatal("the shortcut did not collapse the panel")
 	}
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden {
 		t.Fatal("the shortcut did not open the panel")
 	}
@@ -113,26 +113,26 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.HidePanel()) {
+	if m := menuLabels(tt); !slices.Contains(m, locales.HidePanel()) {
 		t.Fatalf("menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.HidePanel()); err != nil {
+	if err := chooseMenuItem(tt, locales.HidePanel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden {
 		t.Fatal("the menu did not collapse the panel")
 	}
 	if err := tt.RightClick(locales.TabFiles()); err != nil {
 		t.Fatal(err)
 	}
-	if m := tt.Menu(); !slices.Contains(m, locales.ShowPanel()) || slices.Contains(m, locales.HidePanel()) {
+	if m := menuLabels(tt); !slices.Contains(m, locales.ShowPanel()) || slices.Contains(m, locales.HidePanel()) {
 		t.Fatalf("collapsed menu %q", m)
 	}
-	if err := tt.ChooseMenuItem(locales.ShowPanel()); err != nil {
+	if err := chooseMenuItem(tt, locales.ShowPanel()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden {
 		t.Fatal("the menu did not open the panel")
 	}
@@ -140,11 +140,11 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 	// Collapsed, the tab of the panel's own (Processes) opens it too.
 	for _, tab := range []int{tabNetwork, tabProcesses} {
 		a.setBottomPanelHidden(true)
-		tt.Frame()
+		frame(tt)
 		if err := tt.Click(a.bottomTabs()[tab].label); err != nil {
 			t.Fatal(err)
 		}
-		tt.Frame()
+		frame(tt)
 		if a.bottomHidden || a.bottomTab != tab {
 			t.Errorf("tab %d: hidden %v on tab %d", tab, a.bottomHidden, a.bottomTab)
 		}
@@ -152,9 +152,9 @@ func TestBottomPanelShortcutMenuAndTabs(t *testing.T) {
 
 	// Full screen shows the terminal alone: the key does nothing there.
 	a.setFullScreen(true)
-	tt.Frame()
+	frame(tt)
 	tt.Key(k.Mods, k.Key)
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden {
 		t.Error("the shortcut collapsed the panel in full screen")
 	}
@@ -167,9 +167,9 @@ func TestBottomPanelOpenedByTabs(t *testing.T) {
 	a.setLeftPage(leftSystem)
 	a.bottomTab = tabFiles
 	a.setBottomPanelHidden(true)
-	tt.Frame()
+	frame(tt)
 	a.openProcesses()
-	tt.Frame()
+	frame(tt)
 	if a.bottomHidden || a.bottomTab != tabProcesses {
 		t.Errorf("after the monitor's click: hidden %v, tab %d", a.bottomHidden, a.bottomTab)
 	}
@@ -179,7 +179,7 @@ func TestBottomPanelOpenedByTabs(t *testing.T) {
 	// and its tabs leave the setting alone.
 	a.setBottomPanelHidden(true)
 	a.openPanelTab(web, tabNetwork)
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.Find(locales.ShowPanel()); ok {
 		t.Error("Show panel on a panel row")
 	}
@@ -192,7 +192,7 @@ func TestBottomPanelOpenedByTabs(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.openProcesses()
-	tt.Frame()
+	frame(tt)
 	if !a.bottomHidden || a.current().panelTab != tabProcesses {
 		t.Errorf("on the panel row: hidden %v, panel tab %d", a.bottomHidden, a.current().panelTab)
 	}
@@ -207,8 +207,8 @@ func TestBottomPanelHiddenRestored(t *testing.T) {
 	if !b.bottomHidden {
 		t.Error("not read back")
 	}
-	tt := ui.NewTester(b.View, 1280, 820)
-	tt.Frame()
+	tt := ui.NewTester(b.View, float32(1280), float32(820))
+	frame(tt)
 	if y := panelTabsY(t, tt); y < 780 {
 		t.Errorf("collapsed tab row at %v", y)
 	}

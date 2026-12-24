@@ -25,13 +25,13 @@ func (a *App) detectHostSystem(h *config.Host, client *ssh.Client) {
 	if system == "" {
 		return
 	}
-	a.post(func() {
+	a.postUI(func() {
 		cur := a.hosts.Host(h.ID)
 		if cur == nil || cur.System == string(system) {
 			return
 		}
 		cur.System = string(system)
 		a.saveHosts(a.hosts)
-		a.redraw()
+		a.dataChanged()
 	})
 }

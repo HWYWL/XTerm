@@ -53,7 +53,7 @@ func TestSessionRecording(t *testing.T) {
 
 	// The window lists it.
 	a.openRecFiles()
-	tt.Frame()
+	frame(tt)
 	if len(a.records.files.items) != 1 {
 		t.Errorf("%d files", len(a.records.files.items))
 	}

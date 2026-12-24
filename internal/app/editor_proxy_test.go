@@ -20,12 +20,11 @@ func choose(t *testing.T, tt *ui.Tester, label, option string) {
 		t.Fatalf("no select %q; texts %q", label, tt.Texts())
 	}
 	b := sel.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
-	tt.Frame()
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	if err := tt.Click(option); err != nil {
 		t.Fatalf("%s: %v; texts %q", label, err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 }
 
 // proxyEditorHosts are a host to edit, web-1, and others to jump
@@ -68,7 +67,7 @@ func TestEditorProxyPage(t *testing.T) {
 			}
 			typeInto(t, tt, locales.FieldHost(), "198.51.100.7")
 			typeInto(t, tt, locales.FieldUser(), "alice")
-			tt.Frame()
+			frame(tt)
 			typeInto(t, tt, locales.FieldPassword(), "pa55")
 			saveShot(t, tt, "editor-proxy-socks5-"+lang+".png")
 
@@ -109,8 +108,8 @@ func TestEditorProxyPage(t *testing.T) {
 				t.Errorf("jump; texts %q", tt.Texts())
 			}
 			sel, _ := tt.AccessByRole(ui.RolePopUpButton, locales.FieldJumpHost())
-			tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
-			tt.Frame()
+			tt.ClickAt(ui.Point{X: sel.Bounds.X + sel.Bounds.W/2, Y: sel.Bounds.Y + sel.Bounds.H/2})
+			frame(tt)
 			// Not web-1 itself.
 			if !tt.HasText("bastion (jump@203.0.113.5)") || !tt.HasText("root@10.0.1.30") || tt.HasText("web-1 (deploy@10.0.1.20)") {
 				t.Errorf("choices; texts %q", tt.Texts())
@@ -118,7 +117,7 @@ func TestEditorProxyPage(t *testing.T) {
 			if err := tt.Click("bastion (jump@203.0.113.5)"); err != nil {
 				t.Fatal(err)
 			}
-			tt.Frame()
+			frame(tt)
 			saveShot(t, tt, "editor-proxy-jump-"+lang+".png")
 			if err := tt.Click(locales.Ok()); err != nil {
 				t.Fatal(err)
@@ -183,7 +182,7 @@ func TestEditorProxyErrors(t *testing.T) {
 	}
 	saveShot(t, tt, "editor-proxy-loop-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("跳板机形成了循环：web-1 → bastion → 10.0.1.30 → web-1") {
 		t.Errorf("not in Chinese; texts %q", tt.Texts())
 	}
@@ -192,7 +191,7 @@ func TestEditorProxyErrors(t *testing.T) {
 
 	// Or one whose own jump host was deleted.
 	a.hosts.Host("db").Proxy = &config.ProxyConfig{Kind: config.ProxyJump, JumpHost: "gone"}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ErrJumpHostMissing("10.0.1.30")) {
 		t.Errorf("missing; texts %q", tt.Texts())
 	}
@@ -257,7 +256,7 @@ func TestEditorJumpPage(t *testing.T) {
 		t.Fatalf("no Jump host page; texts %q", tt.Texts())
 	}
 	a.editor.nav.Page = editorJump
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.JumpHostIntro()) || !tt.HasText(locales.JumpHostNone()) {
 		t.Fatalf("texts %q", tt.Texts())
 	}

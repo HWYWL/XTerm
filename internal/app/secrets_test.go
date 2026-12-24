@@ -146,7 +146,7 @@ func TestRememberedPasswordSurvivesRestart(t *testing.T) {
 	typeInto(t, tt, locales.FieldUser(), "u")
 	typeInto(t, tt, locales.FieldPassword(), "secret")
 	p.until(t, "the store checked", func() bool { return a.secrets.state == storeUp })
-	tt.Frame()
+	frame(tt)
 	if box, ok := tt.AccessByRole(ui.RoleCheckBox, locales.RememberPassword()); !ok || !box.Checked || box.Disabled {
 		t.Errorf("remember box %+v", box)
 	}
@@ -155,7 +155,7 @@ func TestRememberedPasswordSurvivesRestart(t *testing.T) {
 	}
 	saveShot(t, tt, "editor-remember-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("记住密码") {
 		t.Errorf("Chinese: texts %q", tt.Texts())
 	}
@@ -204,7 +204,7 @@ func TestUncheckRememberDeletesSecret(t *testing.T) {
 	if err := tt.Click(locales.RememberPassword()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.SecretMemoryNote()) {
 		t.Errorf("no memory note; texts %q", tt.Texts())
 	}
@@ -245,7 +245,7 @@ func TestWrongSavedPasswordAsksAgain(t *testing.T) {
 	a.hosts.Add(h)
 	key := hostSecretKey("h1", secretPassword)
 	p.put(key, "outdated")
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	p.until(t, "the prompt", func() bool { settled(a.current())(); return a.pwOpen })
@@ -253,7 +253,7 @@ func TestWrongSavedPasswordAsksAgain(t *testing.T) {
 	if s.status != statusFailed || describeError(s.err) != locales.ErrAuthFailed() || a.pwNeed.store != key {
 		t.Fatalf("session %d %v, prompt for %+v", s.status, s.err, a.pwNeed)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ErrAuthFailed()) || !tt.HasText(locales.SecretStoredNote(storeName())) {
 		t.Errorf("prompt; texts %q", tt.Texts())
 	}
@@ -262,10 +262,10 @@ func TestWrongSavedPasswordAsksAgain(t *testing.T) {
 	}
 	saveShot(t, tt, "prompt-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "prompt-zh.png")
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	// A typo is refused too, and not stored: the saved one stays.
 	tt.Type("typo")
@@ -278,7 +278,7 @@ func TestWrongSavedPasswordAsksAgain(t *testing.T) {
 		t.Fatalf("stored %q after a typo, prompt err %v", got, a.pwErr)
 	}
 
-	tt.Frame()
+	frame(tt)
 	tt.Type("secret")
 	if err := tt.Click(locales.Connect()); err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestPassphrasePrompt(t *testing.T) {
 	h := &config.Host{ID: "h1", Name: "web", Addr: srv.host, Port: srv.port, User: "u", Auth: config.AuthKey, KeyPath: keyPath, NoMonitor: true}
 	a.hosts.Add(h)
 	key := hostSecretKey("h1", secretPassphrase)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 
 	// None stored: the session fails at once, asking for it.
@@ -322,7 +322,7 @@ func TestPassphrasePrompt(t *testing.T) {
 	if a.pwNeed.store != key || !a.pwNeed.passphrase || !errors.Is(a.pwErr, sshx.ErrNeedPassphrase) || !a.pwRemember {
 		t.Fatalf("prompt for %+v, err %v", a.pwNeed, a.pwErr)
 	}
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{locales.EnterPassphrase(), locales.RememberPassphrase(), locales.ErrNeedPassphrase()} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q; texts %q", want, tt.Texts())
@@ -335,19 +335,19 @@ func TestPassphrasePrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the prompt again", func() bool { return a.pwOpen && a.pwErr != nil && !errors.Is(a.pwErr, sshx.ErrNeedPassphrase) })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ErrWrongPassphrase()) {
 		t.Errorf("no wrong passphrase; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "prompt-passphrase-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("输入私钥密码") || !tt.HasText("私钥密码不正确") {
 		t.Errorf("Chinese: texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "prompt-passphrase-zh.png")
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the store's calls", a.secrets.queue.idle)
 	if _, ok := p.secrets()[key]; ok {
 		t.Fatalf("a wrong passphrase stored: %v", p.secrets())
@@ -373,14 +373,14 @@ func TestPromptWithoutRemember(t *testing.T) {
 	// A port nothing listens on, to fail at once.
 	h := &config.Host{ID: "h1", Addr: "127.0.0.1", Port: 1, User: "u", Auth: config.AuthPassword}
 	a.hosts.Add(h)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
 	if a.pwErr != nil || !a.pwRemember {
 		t.Errorf("prompt err %v remember %v", a.pwErr, a.pwRemember)
 	}
-	tt.Frame()
+	frame(tt)
 	tt.Type("typed")
 	if err := tt.Click(locales.RememberPassword()); err != nil {
 		t.Fatal(err)
@@ -416,7 +416,7 @@ func TestSecretsUnavailable(t *testing.T) {
 	a.newConnection()
 	tt := editorWindow(t, a, p)
 	p.until(t, "the store checked", a.secretsUnavailable)
-	tt.Frame()
+	frame(tt)
 	note := locales.SecretsUnavailable(storeName())
 	if !tt.HasText(note) || tt.HasText(locales.SecretStoredNote(storeName())) {
 		t.Errorf("no note; texts %q", tt.Texts())
@@ -426,13 +426,13 @@ func TestSecretsUnavailable(t *testing.T) {
 	}
 	saveShot(t, tt, "editor-unavailable-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.SecretsUnavailable(storeName())) {
 		t.Errorf("Chinese: texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "editor-unavailable-zh.png")
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 	typeInto(t, tt, locales.FieldHost(), "127.0.0.1")
 	typeInto(t, tt, locales.FieldPassword(), "pw")
 	calls := p.callCount()
@@ -447,19 +447,19 @@ func TestSecretsUnavailable(t *testing.T) {
 	// The prompt asks at once, and says so too.
 	other := &config.Host{ID: "h2", Name: "db", Addr: "127.0.0.1", Port: 1, User: "u", Auth: config.AuthPassword}
 	a.hosts.Add(other)
-	main := ui.NewTester(a.View, 1280, 820)
+	main := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = main
 	a.openSession(other)
 	if !a.pwOpen {
 		t.Fatal("no prompt")
 	}
-	main.Frame()
+	frame(main)
 	if !main.HasText(note) {
 		t.Errorf("prompt; texts %q", main.Texts())
 	}
 	saveShot(t, main, "prompt-unavailable-en.png")
 	p.SetLocale("zh-Hans")
-	main.Frame()
+	frame(main)
 	saveShot(t, main, "prompt-unavailable-zh.png")
 }
 
@@ -575,13 +575,13 @@ func TestRememberedJumpHostPassword(t *testing.T) {
 	a.hosts.Add(j)
 	a.hosts.Add(h)
 	a.saveHosts(a.hosts)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 
 	a.openSession(h)
 	for _, id := range []string{"t", "j"} {
 		p.until(t, "the prompt for "+id, func() bool { return a.pwOpen && a.pwNeed.key == id })
-		tt.Frame()
+		frame(tt)
 		if box, ok := tt.AccessByRole(ui.RoleCheckBox, locales.RememberPassword()); !ok || !box.Checked {
 			t.Errorf("%s: remember box %+v", id, box)
 		}
@@ -677,7 +677,7 @@ func TestProxyPasswordStored(t *testing.T) {
 	if err := tt.Click(locales.EditorPageProxy()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.SecretStoredNote(storeName())) {
 		t.Errorf("no note; texts %q", tt.Texts())
 	}
@@ -728,7 +728,7 @@ func TestSecretsOffTheUIThread(t *testing.T) {
 	a.openSession(h) // returns at once
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
-	tt.Frame()
+	frame(tt)
 	p.until(t, "a call waiting", func() bool { return p.atGate() == 1 })
 	if a.pwOpen || len(a.sessions) != 0 || !a.editor.readingSecret {
 		t.Fatalf("before the answer: prompt %v, %d sessions", a.pwOpen, len(a.sessions))
@@ -754,7 +754,7 @@ func TestStoredPassphrase(t *testing.T) {
 	a.editConnection(h)
 	tt := editorWindow(t, a, p)
 	p.until(t, "the store read", func() bool { return !a.editor.readingSecret })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.RememberPassphrase()) {
 		t.Errorf("no remember box; texts %q", tt.Texts())
 	}

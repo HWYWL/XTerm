@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -69,13 +70,13 @@ func (a *App) perfLoop() {
 	defer t.Stop()
 	for range t.C {
 		done := make(chan bool, 1)
-		a.post(func() {
+		a.plat.Post(func() {
 			if !a.windowOpen(WindowPerf) {
 				done <- true
 				return
 			}
 			a.samplePerf()
-			a.redraw()
+			a.dataChanged()
 			done <- false
 		})
 		if <-done {
@@ -118,48 +119,51 @@ const perfCols = 4
 // where there is one, and the colour the value takes.
 type perfStat struct {
 	label, value, hint string
-	color              ui.Color
+	color              style.Color
 }
 
 // perfView is the window: the numbers of the last sample, then the trends.
-func (a *App) perfView(c *ui.Context) {
-	if len(a.perf.samples) == 0 {
-		a.samplePerf()
-	}
-	last := a.perf.samples[len(a.perf.samples)-1]
-	stats := []perfStat{
-		{locales.PerfGoroutines(), strconv.Itoa(last.goroutines), locales.PerfGoroutinesHint(), assetCyan},
-		{locales.PerfHeap(), humanSize(int64(last.heap)), locales.PerfHeapHint(), assetBlue},
-		{locales.PerfSys(), humanSize(int64(last.sys)), locales.PerfSysHint(), assetPurple},
-		{locales.PerfCPU(), fmt.Sprintf("%.1f s", last.cpu), locales.PerfCPUHint(), assetOrange},
-		{locales.PerfGC(), strconv.FormatUint(uint64(last.gc), 10), locales.PerfGCHint(), assetGreen},
-		{locales.PerfNextGC(), humanSize(int64(last.nextGC)), locales.PerfNextGCHint(), assetGreen},
-		{locales.PerfPause(), last.pause.Round(time.Microsecond).String(), locales.PerfPauseHint(), assetGreen},
-		{locales.PerfUptime(), time.Since(processStart).Round(time.Second).String(), locales.PerfUptimeHint(), theme.TextMuted},
-	}
-	ui.Column(c).Fill().Padding(12, 14, 12, 14).Gap(8).Children(func() {
-		ui.Text(c, locales.PerfNote()).FontSize(11).TextColor(theme.TextMuted).MaxLines(2)
-		for i := 0; i < len(stats); i += perfCols {
-			row := stats[i:min(i+perfCols, len(stats))]
-			ui.Row(c).Gap(8).Children(func() {
-				for _, s := range row {
-					statCard(c, s.label, s.value, s.hint, s.color)
-				}
-				for j := len(row); j < perfCols; j++ {
-					ui.Box(c).Basis(0).Grow(1).Shrink(1).MinWidth(0)
-				}
-			})
+func (a *App) perfView() {
+	dataView(func() {
+		if len(a.perf.samples) == 0 {
+			a.samplePerf()
 		}
-		heap, gors := make([]float64, 0, len(a.perf.samples)), make([]float64, 0, len(a.perf.samples))
-		for _, s := range a.perf.samples {
-			heap = append(heap, s.heap)
-			gors = append(gors, float64(s.goroutines))
+		last := a.perf.samples[len(a.perf.samples)-1]
+		stats := []perfStat{
+			{locales.PerfGoroutines(), strconv.Itoa(last.goroutines), locales.PerfGoroutinesHint(), assetCyan},
+			{locales.PerfHeap(), humanSize(int64(last.heap)), locales.PerfHeapHint(), assetBlue},
+			{locales.PerfSys(), humanSize(int64(last.sys)), locales.PerfSysHint(), assetPurple},
+			{locales.PerfCPU(), fmt.Sprintf("%.1f s", last.cpu), locales.PerfCPUHint(), assetOrange},
+			{locales.PerfGC(), strconv.FormatUint(uint64(last.gc), 10), locales.PerfGCHint(), assetGreen},
+			{locales.PerfNextGC(), humanSize(int64(last.nextGC)), locales.PerfNextGCHint(), assetGreen},
+			{locales.PerfPause(), last.pause.Round(time.Microsecond).String(), locales.PerfPauseHint(), assetGreen},
+			{locales.PerfUptime(), time.Since(processStart).Round(time.Second).String(), locales.PerfUptimeHint(), theme.TextMuted},
 		}
-		ui.Text(c, locales.PerfHeapTrend()).FontSize(11).TextColor(theme.TextMuted)
-		widgets.Sparkline(c, perfSamples, [][]float64{heap}, []ui.Color{assetBlue},
-			func(v float64) string { return humanSize(int64(v)) })
-		ui.Text(c, locales.PerfGoroutineTrend()).FontSize(11).TextColor(theme.TextMuted)
-		widgets.Sparkline(c, perfSamples, [][]float64{gors}, []ui.Color{assetCyan},
-			func(v float64) string { return strconv.Itoa(int(v)) })
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 14, 12, 14), style.Gap(8)).Children(func() {
+			ui.Text(locales.PerfNote()).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.MaxLines(2))
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			for i := 0; i < len(stats); i += perfCols {
+				row := stats[i:min(i+perfCols, len(stats))]
+				ui.Row().Style(style.Gap(8)).Children(func() {
+					for _, s := range row {
+						statCard(s.label, s.value, s.hint, s.color)
+					}
+					for j := len(row); j < perfCols; j++ {
+						ui.Box().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+					}
+				})
+			}
+			heap, gors := make([]float64, 0, len(a.perf.samples)), make([]float64, 0, len(a.perf.samples))
+			for _, s := range a.perf.samples {
+				heap = append(heap, s.heap)
+				gors = append(gors, float64(s.goroutines))
+			}
+			ui.Text(locales.PerfHeapTrend()).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
+			widgets.Sparkline(perfSamples, [][]float64{heap}, []style.Color{assetBlue},
+				func(v float64) string { return humanSize(int64(v)) })
+			ui.Text(locales.PerfGoroutineTrend()).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
+			widgets.Sparkline(perfSamples, [][]float64{gors}, []style.Color{assetCyan},
+				func(v float64) string { return strconv.Itoa(int(v)) })
+		})
 	})
 }

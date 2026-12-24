@@ -9,7 +9,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // The terminal's text highlighting, as QuickTerm's settings have it: rules
@@ -138,7 +138,7 @@ func highlightName(r config.HighlightRule) string {
 }
 
 // highlightColor is a rule's color, the text's when the string is no color.
-func highlightColor(s string) ui.Color {
+func highlightColor(s string) style.Color {
 	if len(s) != 7 || s[0] != '#' {
 		return theme.Text
 	}
@@ -146,7 +146,7 @@ func highlightColor(s string) ui.Color {
 	if err != nil {
 		return theme.Text
 	}
-	return ui.RGBA(uint8(n>>16), uint8(n>>8), uint8(n), 1)
+	return style.RGBA(uint8(n>>16), uint8(n>>8), uint8(n), 1)
 }
 
 // saveHighlight keeps the rules, and redraws the pages that show them.

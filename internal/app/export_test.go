@@ -10,6 +10,8 @@ import (
 
 	"finallyshell/internal/config"
 	"finallyshell/locales"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The room past the Connections page's rows imports the connections, and
@@ -18,25 +20,25 @@ func TestConnectionsMenuImportsAndExports(t *testing.T) {
 	a, p, tt := connPageApp(t, "en")
 	// The room past the rows.
 	a.connTree.tree.Open.Clear()
-	tt.Frame()
+	frame(tt)
 
-	tt.RightClickAt(100, 790)
-	if err := tt.ChooseMenuItem(locales.Import()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	tt.RightClickAt(ui.Point{X: 100, Y: 790})
+	if err := chooseMenuItem(tt, locales.Import()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
 	p.until(t, "the import window", func() bool { return a.windowOpen(WindowImport) && a.imp != nil && !a.imp.busy })
 	a.closeWindow(WindowImport)
-	tt.Frame()
+	frame(tt)
 
 	path := filepath.Join(t.TempDir(), "connections.json")
 	p.pickSave(path, nil)
-	tt.RightClickAt(100, 790)
-	if err := tt.ChooseMenuItem(locales.ExportConnections()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	tt.RightClickAt(ui.Point{X: 100, Y: 790})
+	if err := chooseMenuItem(tt, locales.ExportConnections()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
 	p.until(t, "the file", func() bool {
-		_, err := os.Stat(path)
-		return err == nil
+		info, err := os.Stat(path)
+		return err == nil && info.Size() > 0
 	})
 
 	// The dialog it asked, and the document written: the folders and the

@@ -71,15 +71,15 @@ func clickButton(t *testing.T, tt *ui.Tester, name string) {
 	if !ok {
 		t.Fatalf("no %q button; texts %q", name, tt.Texts())
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 }
 
 func TestSidePanelSkeleton(t *testing.T) {
 	a, p := testApp(t)
 	a.setLeftPage(leftSystem) // the monitor's page
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"IP -", "Up -", "Load -", "0%", locales.SystemInfo(), locales.DiskPath()} {
 		if !tt.HasText(want) {
 			t.Errorf("English skeleton: missing %q; texts %q", want, tt.Texts())
@@ -90,7 +90,7 @@ func TestSidePanelSkeleton(t *testing.T) {
 	}
 	saveShot(t, tt, "skeleton-en.png")
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"运行 -", "负载 -", "系统信息", "可用/大小"} {
 		if !tt.HasText(want) {
 			t.Errorf("Chinese skeleton: missing %q", want)
@@ -101,7 +101,7 @@ func TestSidePanelSkeleton(t *testing.T) {
 	// A session still connecting shows its state over the skeleton.
 	demoSession(a, "db-1", "10.0.0.12").status = statusConnecting
 	a.active = 0
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("运行 -") || !tt.HasText(locales.StatusConnecting()) {
 		t.Errorf("connecting: texts %q", tt.Texts())
 	}
@@ -113,9 +113,9 @@ func TestSysInfoDialog(t *testing.T) {
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	clickButton(t, tt, locales.SystemInfo())
 	if !a.sysInfo.open || !a.sysInfo.loading || !tt.HasText(locales.ReadingServerInfo()) {
@@ -157,7 +157,7 @@ func TestSysInfoDialog(t *testing.T) {
 		t.Fatal("Escape left the dialog open")
 	}
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	clickButton(t, tt, "系统信息")
 	f.next(t).reply <- sysInfoReply{info: debianSample(t)}
 	p.until(t, "the system info", func() bool { return !a.sysInfo.loading })
@@ -172,7 +172,7 @@ func TestSysInfoDialog(t *testing.T) {
 
 	// An error, then a retry that works.
 	a.setLanguage("en")
-	tt.Frame()
+	frame(tt)
 	clickButton(t, tt, locales.SystemInfo())
 	f.next(t).reply <- sysInfoReply{err: monitor.ErrSysInfoOutput}
 	p.until(t, "the error", func() bool { return !a.sysInfo.loading })
@@ -197,9 +197,9 @@ func TestSysInfoStaleReads(t *testing.T) {
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	// Opened twice quickly: the first read is canceled, its answer dropped.
 	clickButton(t, tt, locales.SystemInfo())
@@ -228,13 +228,13 @@ func TestSysInfoStaleReads(t *testing.T) {
 	clickButton(t, tt, locales.SystemInfo())
 	pending := f.next(t)
 	a.closeSession(web)
-	tt.Frame()
+	frame(tt)
 	if a.sysInfo.open {
 		t.Fatal("open after its session closed")
 	}
 	pending.reply <- sysInfoReply{err: errors.New("connection closed")}
 	p.until(t, "the posts", func() bool { return len(p.posts) == 0 })
-	tt.Frame()
+	frame(tt)
 	if a.sysInfo.err != nil || a.sysInfo.info.Hostname != "" || a.sysInfo.open {
 		t.Errorf("stale state %+v", a.sysInfo)
 	}
@@ -244,7 +244,7 @@ func TestSysInfoStaleReads(t *testing.T) {
 	f.next(t).reply <- sysInfoReply{info: monitor.SysInfo{Hostname: "db"}}
 	demoSession(a, "web-2", "45.56.78.91")
 	a.cycle(1)
-	tt.Frame()
+	frame(tt)
 	if a.sysInfo.open {
 		t.Error("open for another session")
 	}
@@ -264,9 +264,9 @@ func TestCopyServerAddress(t *testing.T) {
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	// The copy beside the System info button at the end of the line, the IP
 	// left the width before them.
@@ -289,7 +289,7 @@ func TestCopyServerAddress(t *testing.T) {
 		t.Errorf("no toast; texts %q", tt.Texts())
 	}
 	tt.Advance(2 * time.Second)
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(locales.Copied()) {
 		t.Error("the toast outlives its 2 seconds")
 	}
@@ -303,9 +303,9 @@ func TestSysInfoMonitorOff(t *testing.T) {
 	a.active = 0
 	a.setLeftPage(leftSystem) // the monitor's page
 	f := newFakeSysInfo(a)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"IP 45.56.78.90", locales.MonitorOff(), "Up -", "Load -"} {
 		if !tt.HasText(want) {
 			t.Errorf("side panel: missing %q; texts %q", want, tt.Texts())
@@ -324,7 +324,7 @@ func TestSysInfoMonitorOff(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("此主机已关闭服务器监控") {
 		t.Errorf("Chinese: texts %q", tt.Texts())
 	}

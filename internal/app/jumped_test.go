@@ -19,7 +19,7 @@ func TestJumpedSessionHint(t *testing.T) {
 		t.Fatalf("the hint before a jump; texts %q", tt.Texts())
 	}
 	s.panes.panes()[0].shell.comm = "ssh"
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.JumpedSession()) {
 		t.Fatalf("no hint; texts %q", tt.Texts())
 	}

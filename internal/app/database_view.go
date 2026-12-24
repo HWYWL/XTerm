@@ -20,6 +20,7 @@ import (
 	_ "finallyshell/internal/presto"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/go-sql-driver/mysql"
@@ -110,6 +111,7 @@ type dbTableColumns struct {
 	cols    []dbColumn
 }
 
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // dbQuery is a query tab: the SQL being typed, its result, and the last
 // execution's state.
 type dbQuery struct {
@@ -146,8 +148,8 @@ type dbQuery struct {
 	explainRows    [][]string
 	explainFailed  string
 
-	list        ui.ListState
-	explainList ui.ListState
+	list        ListState
+	explainList ListState
 
 	cancel context.CancelFunc
 }
@@ -161,7 +163,7 @@ func newDBQuery(name, text string) *dbQuery {
 		row:  -1,
 		code: &editor.State{
 			Buffer:    buf,
-			Font:      codeFont,
+			Font:      editor.Font{Family: config.DefaultTermFontFamily, Size: 13},
 			Label:     name,
 			NoFolding: true,
 			Bindings:  []editor.Binding{{Mods: ui.Cmd, Key: ui.KeyEnter, Command: editor.NoCommand}},
@@ -230,8 +232,8 @@ type databaseState struct {
 	dragActive bool
 	dragRow    int
 	dragDy     float32
-	gridWidth float32
-	gridTries int
+	gridWidth  float32
+	gridTries  int
 
 	aiOpen bool
 	aiPct  float32
@@ -420,7 +422,8 @@ func dbQueriesSignature(st *databaseState) string {
 
 // saveDBQueriesAtRest saves the session's tabs once typing has rested,
 // and asks for the frame that does while it waits.
-func (a *App) saveDBQueriesAtRest(c *ui.Context, s *Session) {
+func (a *App) saveDBQueriesAtRest(s *Session) {
+	c := ui.Current()
 	st := &s.dbState
 	if !st.queriesLoaded {
 		return
@@ -432,7 +435,7 @@ func (a *App) saveDBQueriesAtRest(c *ui.Context, s *Session) {
 	if sig != st.queriesSeen {
 		st.queriesSeen = sig
 		st.queriesAt = c.Now()
-		c.After(time.Second)
+		c.After(time.Second, func() { touch() })
 		return
 	}
 	if c.Now().Sub(st.queriesAt) < time.Second {
@@ -776,7 +779,8 @@ func (a *App) dbRunQuery(s *Session, q *dbQuery, query string, total int) {
 			} else {
 				q.lastQuery = query
 				q.columns, q.types, q.rows = columns, types, rows
-				q.list = ui.ListState{}
+				// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+				q.list = ListState{}
 				q.message = fmt.Sprintf(locales.DatabaseResult(), len(rows), elapsed.Round(time.Millisecond))
 				if msg != "" {
 					q.message = msg
@@ -842,7 +846,8 @@ func (a *App) dbExplain(s *Session) {
 				q.explainFailed, q.explainColumns, q.explainRows = err.Error(), nil, nil
 			} else {
 				q.explainColumns, q.explainTypes, q.explainRows = columns, types, rows
-				q.explainList = ui.ListState{}
+				// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+				q.explainList = ListState{}
 			}
 			a.redraw()
 		})
@@ -2503,7 +2508,7 @@ func (a *App) dbLoadColumns(s *Session, table string) {
 }
 
 // dbPKColor is the gold of primary keys in the tree and the grid.
-var dbPKColor = ui.Hex("#e8bf6a")
+var dbPKColor = style.Hex("#e8bf6a")
 
 // formatSQL puts each statement on its own lines, one clause to a line,
 // with SQL's keywords in capitals, keeping strings and comments as they

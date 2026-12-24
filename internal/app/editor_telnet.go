@@ -7,25 +7,26 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // telnetPage is the editor's page of a Telnet server: where it is. The
 // login is the terminal's, once connected, as the server asks for it.
-func (a *App) telnetPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+func (a *App) telnetPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Element)
 			})
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+			ui.Field(locales.FieldHost(), func() {
+				input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 			}).Error(errs[fieldAddr])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &ed.port).Width(90))
+			ui.Field(locales.FieldPort(), func() {
+				input(textInput(&ed.port).Style(s.Width(90)))
 			}).Error(errs[fieldPort]).Description(locales.TelnetLoginHint())
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 	})

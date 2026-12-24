@@ -7,12 +7,13 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // databasePage is the editor's page of a database server: its engine,
 // address, login and the database to open.
-func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+func (a *App) databasePage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
 	kinds := []string{
 		locales.DatabaseKindMySQL(), locales.DatabaseKindTiDB(), locales.DatabaseKindOceanBase(),
 		locales.DatabaseKindPostgres(),
@@ -32,46 +33,48 @@ func (a *App) databasePage(c *ui.Context, ed *connEditor, errs map[editorField]s
 		at = 0
 	}
 	chosen := kinds[at]
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Style())
 			})
-			ui.Field(c, locales.FieldDatabaseKind(), func() {
-				if ui.Select(c, &chosen, kinds).Width(220).Changed() {
+			ui.Field(locales.FieldDatabaseKind(), func() {
+				sel := selectInput(&chosen, kinds).Style(style.Width(220))
+				sel.OnChange(func() {
+					defer touch()
 					old := ed.dbKind
 					ed.dbKind = values[indexOfString(kinds, chosen)]
 					if old != ed.dbKind && !sameDatabaseFamily(old, ed.dbKind) && isDefaultPort(ed.port,
 						"3306", "4000", "2881", "5432", "1433", "1521", "0", "8080", "10000", "27017") {
 						ed.port = strconv.Itoa(config.DatabaseDefaultPort(ed.dbKind))
 					}
-				}
+				})
 			}).Description(locales.DatabaseKindHint())
-			ui.Field(c, locales.FieldHost(), func() {
-				input(ui.TextInput(c, &ed.addr).Placeholder("db.example.com").AutoFocus())
+			ui.Field(locales.FieldHost(), func() {
+				input(autoFocusOnce(textInput(&ed.addr).Placeholder("db.example.com")).Element)
 			}).Description(locales.DatabaseHostHint()).Error(errs[fieldAddr])
-			ui.Field(c, locales.FieldPort(), func() {
-				input(ui.TextInput(c, &ed.port).Width(100))
+			ui.Field(locales.FieldPort(), func() {
+				input(textInput(&ed.port).Style(style.Width(100)))
 			}).Error(errs[fieldPort])
-			ui.Field(c, locales.FieldDatabase(), func() {
-				input(ui.TextInput(c, &ed.dbName).Placeholder("app"))
+			ui.Field(locales.FieldDatabase(), func() {
+				input(textInput(&ed.dbName).Placeholder("app").Style())
 			}).Description(locales.DatabaseNameHint())
-			ui.Field(c, locales.FieldDatabaseParams(), func() {
-				input(ui.TextInput(c, &ed.dbParams).Placeholder("authSource=admin&tls=true"))
+			ui.Field(locales.FieldDatabaseParams(), func() {
+				input(textInput(&ed.dbParams).Placeholder("authSource=admin&tls=true").Style())
 			}).Description(locales.DatabaseParamsHint())
 		})
-		ui.Fieldset(c, locales.SectionAuth(), func() {
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &ed.user).Placeholder("root"))
+		ui.Fieldset(locales.SectionAuth(), func() {
+			ui.Field(locales.FieldUser(), func() {
+				input(textInput(&ed.user).Placeholder("root").Style())
 			}).Error(errs[fieldUser])
-			a.passwordField(c, ed, "database", locales.FieldPassword(), &ed.password, input)
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &ed.remember, locales.RememberPassword())
+			a.passwordField(ed, "database", locales.FieldPassword(), &ed.password, input)
+			ui.Field("", func() {
+				checkbox(&ed.remember, locales.RememberPassword())
 			})
 		})
-		ui.Fieldset(c, locales.SectionAdvanced(), func() {
-			ui.Field(c, locales.FieldNotes(), func() {
-				input(ui.TextArea(c, &ed.notes).Lines(2, 4))
+		ui.Fieldset(locales.SectionAdvanced(), func() {
+			ui.Field(locales.FieldNotes(), func() {
+				input(textArea(&ed.notes).Lines(2, 4).Style())
 			})
 		})
 	})

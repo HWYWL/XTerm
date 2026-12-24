@@ -138,7 +138,7 @@ func TestConnectThroughJumpHost(t *testing.T) {
 	jump := startJumpSSH(t)
 	a, p := testApp(t)
 	t.Cleanup(a.CloseAll)
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = mainWin
 	j := &config.Host{ID: "j", Name: "jump-1", Addr: jump.host, Port: jump.port, User: "hop", Auth: config.AuthPassword}
 	h := &config.Host{ID: "t", Name: "app-1", Addr: target.host, Port: target.port, User: "u", Auth: config.AuthPassword,
@@ -149,13 +149,13 @@ func TestConnectThroughJumpHost(t *testing.T) {
 	a.openSession(h)
 	// Once the credential store was read, which has neither.
 	p.until(t, "the prompt", func() bool { return a.pwOpen })
-	mainWin.Frame()
+	frame(mainWin)
 	if !a.pwOpen || a.pwNeed.key != "t" || !mainWin.HasText(locales.EnterPassword()) || !mainWin.HasText(h.Target()) {
 		t.Fatalf("first prompt %+v; texts %q", a.pwNeed, mainWin.Texts())
 	}
 	mainWin.Type("secret")
 	mainWin.Key(0, ui.KeyEnter)
-	mainWin.Frame()
+	frame(mainWin)
 	// Then the jump host's, saying what for.
 	jumpWho := "jump-1 (" + j.Target() + ")"
 	if !a.pwOpen || a.pwNeed == nil || a.pwNeed.key != "j" || !mainWin.HasText(locales.JumpHostPasswordTitle()) ||
@@ -164,7 +164,7 @@ func TestConnectThroughJumpHost(t *testing.T) {
 	}
 	saveShot(t, mainWin, "password-jump-host-en.png")
 	p.SetLocale("zh-Hans")
-	mainWin.Frame()
+	frame(mainWin)
 	if !mainWin.HasText("输入跳板机密码") || !mainWin.HasText("连接 app-1 时需要") {
 		t.Errorf("not in Chinese; texts %q", mainWin.Texts())
 	}

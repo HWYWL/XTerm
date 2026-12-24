@@ -42,9 +42,9 @@ func findTerm(t *testing.T) (*App, *fakePlatform, *Session, *keyConn, *ui.Tester
 		"9:no hay here\r\n" +
 		"12:the NEEDLE again, and a third needle\r\n" +
 		"[root@web-1 ~]# "))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.ClickAt(760, 260) // in the terminal
+	tt.ClickAt(ui.Point{X: 760, Y: 260}) // in the terminal
 	conn.sent(t, term)
 	return a, p, s, conn, tt
 }
@@ -68,7 +68,7 @@ func TestFindBar(t *testing.T) {
 			st = term.SearchStatus()
 			return st.Text == "needle" && !st.Searching && st.Total > 0
 		})
-		tt.Frame()
+		frame(tt)
 		return st
 	}
 	if st := status(); st.Total != 4 || st.Selected != 1 {
@@ -83,19 +83,19 @@ func TestFindBar(t *testing.T) {
 	saveShot(t, tt, "find-en.png")
 
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frame(tt)
 	if st := status(); st.Selected != 2 || !tt.HasText("2 of 4") {
 		t.Errorf("Enter: %+v; texts %q", st, tt.Texts())
 	}
 	tt.Key(0, ui.KeyEnter)
 	tt.Key(0, ui.KeyEnter)
 	tt.Key(0, ui.KeyEnter) // round past the oldest
-	tt.Frame()
+	frame(tt)
 	if st := status(); st.Selected != 1 {
 		t.Errorf("Enter three times more: %+v", st)
 	}
 	tt.Key(ui.Shift, ui.KeyEnter) // back round to the oldest
-	tt.Frame()
+	frame(tt)
 	if st := status(); st.Selected != 4 || !tt.HasText("4 of 4") {
 		t.Errorf("Shift+Enter: %+v", st)
 	}
@@ -104,7 +104,7 @@ func TestFindBar(t *testing.T) {
 	}
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("第 4 项，共 4 项") {
 		t.Errorf("no count in Chinese; texts %q", tt.Texts())
 	}
@@ -112,7 +112,7 @@ func TestFindBar(t *testing.T) {
 	p.SetLocale("en")
 
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if s.pane().find.open || term.SearchStatus().Text != "" {
 		t.Errorf("Escape: open %v, search %+v", s.pane().find.open, term.SearchStatus())
 	}
@@ -124,13 +124,13 @@ func TestFindBar(t *testing.T) {
 	// Opening it again searches for the same text, which the key selects
 	// to type over.
 	tt.Key(find.Mods, find.Key)
-	tt.Frame()
+	frame(tt)
 	if st := status(); st.Total != 4 {
 		t.Errorf("again: %+v", st)
 	}
 	tt.Type("zzz")
 	p.until(t, "no matches", func() bool { return term.SearchStatus().Text == "zzz" && !term.SearchStatus().Searching })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("No matches") || strings.Contains(s.pane().find.query, "needle") {
 		t.Errorf("typed over: query %q; texts %q", s.pane().find.query, tt.Texts())
 	}
@@ -144,7 +144,7 @@ func TestFindBar(t *testing.T) {
 func TestFullScreen(t *testing.T) {
 	a, p, s, conn, tt := findTerm(t)
 	a.setLeftPage(leftSystem) // the monitor's page, with the IP line
-	tt.Frame()
+	frame(tt)
 	panes := []string{locales.SessionsTab(), locales.TabFiles(), "IP 45.56.78.90"}
 	for _, x := range panes {
 		if !tt.HasText(x) {
@@ -161,7 +161,7 @@ func TestFullScreen(t *testing.T) {
 			t.Errorf("%q shows in full screen", x)
 		}
 	}
-	tt.ClickAt(640, 300)
+	tt.ClickAt(ui.Point{X: 640, Y: 300})
 	conn.sent(t, s.term())
 	tt.Key(0, ui.KeyEscape)
 	if got := conn.sent(t, s.term()); got != "\x1b" || !a.fullScreen.on {
@@ -203,7 +203,7 @@ func TestFullScreen(t *testing.T) {
 	tt.Key(fullScreen.Mods, fullScreen.Key)
 	p.full = false // the green button
 	a.WindowLeftFullScreen()
-	tt.Frame()
+	frame(tt)
 	if a.fullScreen.on || !tt.HasText("会话") {
 		t.Errorf("left by the system: app %v", a.fullScreen.on)
 	}
@@ -214,8 +214,8 @@ func TestFindBarRegex(t *testing.T) {
 	_, _, s, _, tt := findTerm(t)
 	p := s.pane()
 	p.find.open, p.find.regex, p.find.query = true, true, "n..dle"
-	tt.Frame()
-	tt.Frame()
+	frame(tt)
+	frame(tt)
 	if !tt.HasText("1 of 3") {
 		t.Fatalf("no regex count; texts %q", tt.Texts())
 	}

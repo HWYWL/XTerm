@@ -139,10 +139,10 @@ func startApp(t *testing.T) (*App, *fakePlatform, *ui.Tester, map[string]*config
 	a, p := testApp(t)
 	hosts := startHosts(a)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
-	tt.Frame()
+	frame(tt)
 	return a, p, tt, hosts
 }
 
@@ -192,7 +192,7 @@ func TestStartPageListsRecentAndClears(t *testing.T) {
 		t.Errorf("%d hosts left, want 7", n)
 	}
 	// The hosts stay listed, by when they were added, without headers.
-	tt.Frame()
+	frame(tt)
 	shownInOrder(t, tt, "new-app", "ci-runner", "db-1", "web-1", "staging", "backup", "legacy")
 	if tt.HasText(locales.RecentHosts()) || tt.HasText(locales.OtherHosts()) {
 		t.Errorf("headers with no recent hosts; texts %q", tt.Texts())
@@ -235,7 +235,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 	if p.redraws == redraws {
 		t.Error("the main window was not redrawn")
 	}
-	tt.Frame()
+	frame(tt)
 	shownInOrder(t, tt, "backup", locales.OtherHosts(), "just-added", "new-app")
 
 	// Duplicated, the copy is newer still.
@@ -244,7 +244,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 	if time.Since(dup.CreatedAt) > time.Minute || dup.CreatedAt.Before(h.CreatedAt) {
 		t.Errorf("duplicate created %v, the host %v", dup.CreatedAt, h.CreatedAt)
 	}
-	tt.Frame()
+	frame(tt)
 	shownInOrder(t, tt, locales.OtherHosts(), dup.Title(), "just-added", "new-app")
 }
 
@@ -254,7 +254,7 @@ func TestStartPageShowsNewHost(t *testing.T) {
 func TestConnectFromNewTab(t *testing.T) {
 	connectBy := map[string]func(t *testing.T, a *App, tt *ui.Tester){
 		"click": func(t *testing.T, a *App, tt *ui.Tester) {
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			tt.ClickAt(ptOf(rowCenter(t, tt, "web-1")))
 		},
 		"enter": func(t *testing.T, a *App, tt *ui.Tester) {
 			tt.Type("shop") // the search has the focus
@@ -282,13 +282,13 @@ func TestConnectFromNewTab(t *testing.T) {
 			h := a.hosts.Host("id-web-1")
 			// A port nothing listens on, to fail at once.
 			h.Auth, h.KeyPath, h.Addr, h.Port = config.AuthPassword, "", "127.0.0.1", 1
-			tt.ClickAt(rowCenter(t, tt, "web-1"))
+			tt.ClickAt(ptOf(rowCenter(t, tt, "web-1")))
 			// Asked once the credential store has none.
 			a.plat.(*fakePlatform).until(t, "the password prompt", func() bool { return a.pwOpen })
 			if a.sessions[1].Host != nil {
 				t.Fatalf("no password asked (open %v)", a.pwOpen)
 			}
-			tt.Frame()
+			frame(tt)
 			tt.Type("secret")
 			if err := tt.Click(locales.Connect()); err != nil {
 				t.Fatal(err)
@@ -299,8 +299,8 @@ func TestConnectFromNewTab(t *testing.T) {
 				t.Fatal(err)
 			}
 			manager := a.plat.(*fakePlatform).show(t, WindowManager)
-			manager.Frame()
-			manager.ClickAt(rowCenter(t, manager, "web-1"))
+			frame(manager)
+			manager.ClickAt(ptOf(rowCenter(t, manager, "web-1")))
 			manager.Key(0, ui.KeyEnter)
 			if a.windowOpen(WindowManager) {
 				t.Error("the manager stayed open")
@@ -327,9 +327,9 @@ func connectFromNewTab(t *testing.T, a *App, tt *ui.Tester, how string, connect 
 			a.sessions[0], a.sessions[1] = other, a.sessions[0] // the new tab second
 			a.active = 1
 			tab := a.sessions[1]
-			tt.Frame()
+			frame(tt)
 			connect(t, a, tt)
-			tt.Frame()
+			frame(tt)
 			if len(a.sessions) != 2 || a.sessions[0] != other || a.sessions[1] != tab {
 				t.Fatalf("rows changed: %q", titles(hostsOf(a.sessions)))
 			}
@@ -381,10 +381,10 @@ func TestOpenWithNewTabsOpen(t *testing.T) {
 			}
 
 			a.active = 0 // the new tab
-			tt.Frame()
-			tt.RightClickAt(rowCenter(t, tt, s.Host.Target()))
-			if err := tt.ChooseMenuItem(locales.DuplicateSession()); err != nil {
-				t.Fatalf("%v; menu %q", err, tt.Menu())
+			frame(tt)
+			tt.RightClickAt(ptOf(rowCenter(t, tt, s.Host.Target())))
+			if err := chooseMenuItem(tt, locales.DuplicateSession()); err != nil {
+				t.Fatalf("%v; menu %q", err, menuLabels(tt))
 			}
 			if len(a.sessions) != 4 || !a.sessions[0].isNewTab() || a.sessions[3].Host != s.Host {
 				t.Fatalf("duplicated into %q", titles(hostsOf(a.sessions)))
@@ -423,7 +423,7 @@ func TestNewTabRows(t *testing.T) {
 	if !ok {
 		t.Fatal("no local terminal button")
 	}
-	tt.ClickAt(local.X+local.W+2+local.W/2, local.Y+local.H/2)
+	tt.ClickAt(ui.Point{X: local.X + local.W + 2 + local.W/2, Y: local.Y + local.H/2})
 	if len(a.sessions) != 3 || !a.sessions[2].isNewTab() || a.active != 2 {
 		t.Fatalf("+ made %d rows, active %d", len(a.sessions), a.active)
 	}
@@ -434,11 +434,11 @@ func TestNewTabRows(t *testing.T) {
 	// The next-tab shortcut goes through the new tabs and the session; the
 	// monitor's page shows the skeleton on a new tab.
 	a.setLeftPage(leftSystem)
-	tt.Frame()
+	frame(tt)
 	nextTab := a.shortcut(scNextTab)
 	for _, want := range []*Session{a.sessions[0], s, a.sessions[2]} {
 		tt.Key(nextTab.Mods, nextTab.Key)
-		tt.Frame()
+		frame(tt)
 		if a.current() != want {
 			t.Fatalf("next tab selected row %d", a.active)
 		}
@@ -452,15 +452,15 @@ func TestNewTabRows(t *testing.T) {
 
 	// A new tab's menu has Close alone.
 	a.setLeftPage(leftSessions)
-	tt.Frame()
-	tt.RightClickAt(rowCenter(t, tt, locales.NotConnected())) // the + button is "New tab" too
-	if items := tt.Menu(); len(items) != 1 {
+	frame(tt)
+	tt.RightClickAt(ptOf(rowCenter(t, tt, locales.NotConnected()))) // the + button is "New tab" too
+	if items := menuLabels(tt); len(items) != 1 {
 		t.Errorf("menu %q", items)
 	}
-	if err := tt.ChooseMenuItem(locales.Close()); err != nil {
+	if err := chooseMenuItem(tt, locales.Close()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.sessions) != 2 || a.sessions[0].isNewTab() {
 		t.Fatalf("the menu closed the wrong row: %q", titles(hostsOf(a.sessions)))
 	}
@@ -475,14 +475,14 @@ func TestNewTabRows(t *testing.T) {
 	tt.Key(closeTab.Mods, closeTab.Key)
 	a.active = 0
 	tt.Key(closeTab.Mods, closeTab.Key)
-	tt.Frame()
+	frame(tt)
 	if len(a.sessions) != 0 {
 		t.Fatalf("%d rows left", len(a.sessions))
 	}
 	if !tt.HasText(locales.QuickConnect()) || !tt.HasText(locales.NoSessions()) {
 		t.Errorf("no start page with the list empty; texts %q", tt.Texts())
 	}
-	tt.ClickAt(rowCenter(t, tt, "db-1"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "db-1")))
 	if len(a.sessions) != 1 || a.sessions[0].Host.Name != "db-1" || a.active != 0 {
 		t.Errorf("connecting with no row opened %d rows, active %d", len(a.sessions), a.active)
 	}
@@ -491,9 +491,9 @@ func TestNewTabRows(t *testing.T) {
 func TestStartPageWithoutHosts(t *testing.T) {
 	a, p := testApp(t)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.NoHostsTitle()) || tt.HasText(locales.QuickConnect()) {
 		t.Fatalf("no empty state; texts %q", tt.Texts())
 	}
@@ -514,9 +514,9 @@ func TestStartPageWithoutHosts(t *testing.T) {
 func TestStartPageWithoutHostsOpensManager(t *testing.T) {
 	a, p := testApp(t)
 	a.NewTab()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.ConnectionManager()); err != nil {
 		t.Fatalf("no connection manager button: %v; texts %q", err, tt.Texts())
 	}
@@ -542,11 +542,11 @@ func TestStartPageShots(t *testing.T) {
 			a.hosts.Remove(db.Host.ID)
 			a.sessions[0], a.sessions[1] = s, a.sessions[0] // the new tab second
 			a.active = 1
-			tt.Frame()
-			tt.Frame()
+			frame(tt)
+			frame(tt)
 			saveShot(t, tt, "start-recent-"+lang+".png")
 			tt.Type("10.0")
-			tt.Frame()
+			frame(tt)
 			if hosts, _ := quickHosts(a.hosts, "10.0"); !tt.HasText("10.0.0.30") || len(hosts) != 2 {
 				t.Errorf("search not filtered; texts %q", tt.Texts())
 			}
@@ -558,15 +558,15 @@ func TestStartPageShots(t *testing.T) {
 			if err := tt.Click(locales.ClearRecents()); err != nil {
 				t.Fatal(err)
 			}
-			tt.Frame()
+			frame(tt)
 			saveShot(t, tt, "start-cleared-"+lang+".png")
 
 			e, ep := testApp(t)
 			ep.SetLocale(lang)
 			e.NewTab()
-			et := ui.NewTester(e.View, 1280, 820)
+			et := ui.NewTester(e.View, float32(1280), float32(820))
 			et.SetLocale(lang)
-			et.Frame()
+			frame(et)
 			saveShot(t, et, "start-empty-"+lang+".png")
 		})
 	}

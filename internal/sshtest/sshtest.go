@@ -14,6 +14,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -443,7 +444,13 @@ func (s *Server) serveExec(ch ssh.Channel, out execOutput) {
 // serveSFTP serves the local file system on ch until the client is done.
 func (s *Server) serveSFTP(ch ssh.Channel) {
 	defer ch.Close()
-	srv, err := sftp.NewServer(ch, sftp.WithServerWorkingDirectory(s.sftpDir))
+	opts := []sftp.ServerOption{sftp.WithServerWorkingDirectory(s.sftpDir)}
+	if runtime.GOOS == "windows" {
+		// The root lists the drives, so "/C:/…" is reachable as the
+		// local paths are.
+		opts = append(opts, sftp.WindowsRootEnumeratesDrives())
+	}
+	srv, err := sftp.NewServer(ch, opts...)
 	if err != nil {
 		return
 	}

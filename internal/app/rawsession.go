@@ -18,6 +18,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -472,43 +473,57 @@ func (a *App) openDirectTerminal(s *Session, p *pane, conn io.ReadWriteCloser, c
 // rawBar is the console bar under the terminal of a serial or Telnet
 // session: a line to send to the device, a clear of the screen, and
 // whether each line the device sends is stamped with the time it came.
-func (a *App) rawBar(c *ui.Context, s *Session) {
+func (a *App) rawBar(s *Session) {
 	con := s.rawConsole()
 	live := s.status == statusConnected
-	ui.Row(c).Background(theme.Background).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).
-		Padding(6, 10).Gap(8).AlignItems(ui.Center).Children(func() {
-		field := ui.TextInput(c, &con.input).Label(locales.RawInputLabel()).
-			Placeholder(locales.RawInputPlaceholder()).Grow(1).MinWidth(0).
+	ui.Row().Style(style.Background(theme.Background), style.BorderColor(theme.Border), style.Padding(6, 10), style.Gap(8), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		field := textInput(&con.input).
+			Placeholder(locales.RawInputPlaceholder()).
+			OnSubmit(func() {
+				defer touch()
+
+				a.rawSend(s, con)
+			}).
+			Label(locales.RawInputLabel()).
+			Style(style.Grow(1), style.MinWidth(0)).
 			Disabled(!live)
 		if con.focus {
 			field.AutoFocus()
 			con.focus = false
 		}
-		send := field.Submitted()
-		if ui.Button(c, locales.RawSend()).Disabled(!live).Clicked() || send {
+		ui.Button(locales.RawSend()).Disabled(!live).OnClick(func() {
+			defer touch()
+
 			a.rawSend(s, con)
-		}
-		if ui.Button(c, locales.RawClear()).Disabled(!live).Clicked() {
+		})
+		ui.Button(locales.RawClear()).Disabled(!live).OnClick(func() {
+			defer touch()
+
 			if t := s.term(); t != nil {
 				t.ClearScreen()
 			}
-		}
+		})
 		on := con.stamps.Load()
-		if ui.Checkbox(c, &on, locales.RawTimestamps()).Changed() {
+		checkbox(&on, locales.RawTimestamps()).OnChange(func() {
+			defer touch()
+
 			con.stamps.Store(on)
-		}
-		if ui.Checkbox(c, &con.hex, locales.RawHex()).Changed() {
-			// A hexadecimal line is bytes, not text: no line ending unless
-			// the user chose one.
-		}
+		})
+		// A hexadecimal line is bytes, not text: no line ending unless the
+		// user chose one.
+		checkbox(&con.hex, locales.RawHex())
 		names, values := rawEOLNames()
 		eol := names[slices.Index(values, con.eol)]
-		if ui.Select(c, &eol, names).Width(78).Label(locales.RawLineEnd()).Changed() {
+		selectInput(&eol, names).Style(style.Width(78)).Label(locales.RawLineEnd()).OnChange(func() {
+			defer touch()
+
 			con.eol = values[slices.Index(names, eol)]
-		}
-		if ui.Button(c, locales.RawSaveLog()).Disabled(!live).Clicked() {
+		})
+		ui.Button(locales.RawSaveLog()).Disabled(!live).OnClick(func() {
+			defer touch()
+
 			a.rawSaveLog(s)
-		}
+		})
 	})
 }
 

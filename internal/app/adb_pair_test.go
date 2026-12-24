@@ -138,7 +138,7 @@ func TestADBPairNotSaved(t *testing.T) {
 		t.Errorf("a pairing section on a cable; texts %q", tt.Texts())
 	}
 	choose(t, tt, locales.FieldADBConnection(), locales.AdbWireless())
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.AdbPair()) || !tt.HasText(locales.AdbPairPort()) ||
 		!tt.HasText(locales.AdbPairCode()) || !tt.HasText(locales.AdbPairButton()) {
 		t.Errorf("no pairing section; texts %q", tt.Texts())
@@ -150,7 +150,7 @@ func TestADBPairNotSaved(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}

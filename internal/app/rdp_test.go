@@ -39,7 +39,7 @@ func TestRDP(t *testing.T) {
 	a, p := testApp(t)
 	a.hosts.Add(h)
 	a.passwords[h.ID] = password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	t.Cleanup(a.CloseAll)
 	a.openSessionIn(nil, h)
@@ -56,17 +56,17 @@ func TestRDP(t *testing.T) {
 	// the server sends before it draws the desktop.
 	start := time.Now()
 	p.until(t, "the desktop", func() bool { return time.Since(start) > 5*time.Second })
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "rdp-real-en.png")
 	if s.desktop().w <= 0 || s.desktop().h <= 0 {
 		t.Errorf("no frame size: %d×%d", s.desktop().w, s.desktop().h)
 	}
 	// The screen takes the pointer and the keyboard.
 	before := s.desktop().delivered.Load()
-	tt.ClickAt(800, 400)
-	tt.Frame()
+	tt.ClickAt(ui.Point{X: 800, Y: 400})
+	frame(tt)
 	tt.Key(0, ui.KeyUp)
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the input to reach the connection", func() bool { return s.desktop().delivered.Load() > before })
 	if s.status != statusConnected {
 		t.Errorf("after 5s: status %v, err %v", s.status, s.err)

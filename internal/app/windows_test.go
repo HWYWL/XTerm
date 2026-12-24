@@ -21,13 +21,13 @@ type fakeWindows struct {
 // fakeWindow is a secondary window the app opened.
 type fakeWindow struct {
 	spec   WindowSpec
-	view   func(c *ui.Context)
+	view   func()
 	closed func()
 	tt     *ui.Tester // the window's view, once a test shows it
 	title  string     // as RetitleWindow last set it
 }
 
-func (p *fakeWindows) OpenWindow(spec WindowSpec, view func(c *ui.Context), closed func()) {
+func (p *fakeWindows) OpenWindow(spec WindowSpec, view func(), closed func()) {
 	if p.windows == nil {
 		p.windows = map[WindowKind]*fakeWindow{}
 	}
@@ -75,7 +75,7 @@ func (p *fakeWindows) CloseWindow(kind WindowKind) {
 	w.closed()
 }
 
-func (p *fakeWindows) Redraw() { p.redraws++ }
+func (p *fakeWindows) Redraw() { p.redraws++; touch() }
 
 func (p *fakeWindows) setLocale(tag string) {
 	for _, w := range p.windows {
@@ -95,7 +95,7 @@ func (p *fakePlatform) show(t *testing.T, kind WindowKind) *ui.Tester {
 		t.Fatalf("no %s window open", kind)
 	}
 	if w.tt == nil {
-		w.tt = ui.NewTester(w.view, w.spec.Width, w.spec.Height)
+		w.tt = ui.NewTester(w.view, float32(w.spec.Width), float32(w.spec.Height))
 		w.tt.SetScale(2)
 		w.tt.SetLocale(p.locale)
 	}
@@ -148,7 +148,7 @@ func TestWindowSpecsFitTheirLeastSize(t *testing.T) {
 
 	// A spec smaller than its least size opens at the least size.
 	a, p := testApp(t)
-	a.openWindow(WindowSpec{Kind: "test-small", Title: locales.Options, Width: 100, Height: 50, MinWidth: 300, MinHeight: 200}, func(*ui.Context) {})
+	a.openWindow(WindowSpec{Kind: "test-small", Title: locales.Options, Width: 100, Height: 50, MinWidth: 300, MinHeight: 200}, func() {})
 	if s := p.windows["test-small"].spec; s.Width != 300 || s.Height != 200 {
 		t.Errorf("opened at %dx%d", s.Width, s.Height)
 	}
@@ -159,7 +159,7 @@ func TestWindowSpecsFitTheirLeastSize(t *testing.T) {
 func TestModalChildOfChild(t *testing.T) {
 	const manager, editor WindowKind = "test-manager", "test-editor"
 	a, p := testApp(t)
-	view := func(c *ui.Context) { ui.Text(c, "x") }
+	view := func() { ui.Text("x") }
 	a.openWindow(WindowSpec{Kind: manager, Title: locales.ManagerTitle, Width: 600, Height: 400}, view)
 	a.openWindow(WindowSpec{Kind: editor, Title: locales.EditConnection, Width: 500, Height: 400, Parent: manager, Modal: true}, view)
 	if w := p.windows[editor]; w == nil || w.spec.Parent != manager || !w.spec.Modal {
@@ -220,7 +220,7 @@ func TestCmdWClosesWindowOnMac(t *testing.T) {
 func TestClosingMainClosesWindows(t *testing.T) {
 	const manager, editor WindowKind = "test-manager", "test-editor"
 	a, p := testApp(t)
-	view := func(c *ui.Context) {}
+	view := func() {}
 	a.openOptions()
 	a.openWindow(WindowSpec{Kind: manager, Title: locales.ManagerTitle, Width: 600, Height: 400}, view)
 	a.openWindow(WindowSpec{Kind: editor, Title: locales.EditConnection, Width: 500, Height: 400, Parent: manager, Modal: true}, view)
@@ -234,7 +234,7 @@ func TestOptionsWindowChangesLanguage(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	mainWin := ui.NewTester(a.View, 1280, 820)
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
 	mainWin.SetScale(2)
 	p.tt = mainWin
 	if err := mainWin.Click(locales.Options()); err != nil {
@@ -271,7 +271,7 @@ func TestOptionsWindowChangesLanguage(t *testing.T) {
 		t.Errorf("options not in Chinese; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "options-zh.png")
-	mainWin.Frame()
+	frame(mainWin)
 	if !mainWin.HasText("会话") {
 		t.Errorf("main window not in Chinese; texts %q", mainWin.Texts())
 	}

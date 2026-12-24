@@ -23,14 +23,15 @@ func (a *App) startRedisInfo(s *Session, ctx context.Context, c *redis.Client) {
 			if ctx.Err() != nil {
 				return
 			}
-			a.post(func() {
+			a.postData(func() bool {
 				if ctx.Err() != nil || s.redisStats != c {
-					return
+					return false
 				}
 				s.redisInfo, s.redisInfoErr, s.redisInfoAt = info, err, time.Now()
 				if err == nil {
 					s.noteRedisStats(info)
 				}
+				return true
 			})
 			select {
 			case <-ctx.Done():

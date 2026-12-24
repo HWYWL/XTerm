@@ -77,7 +77,7 @@ func openTable(t *testing.T, a *App, p *fakePlatform, path string) *ui.Tester {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
 	p.until(t, "the list read", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	return tt
 }
 
@@ -116,7 +116,7 @@ func TestImportTable(t *testing.T) {
 	}
 	saveShot(t, tt, "import-table-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"CSV 或 Excel 文件", "密码", "保存模板…", "列表里的密码存进系统的密钥库，不写进连接文件。", "servers-en.csv:8：端口不在 1 到 65535 之间"} {
 		if !tt.HasText(s) {
 			t.Errorf("missing %q; texts %q", s, tt.Texts())
@@ -124,11 +124,11 @@ func TestImportTable(t *testing.T) {
 	}
 	saveShot(t, tt, "import-table-zh.png")
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "import-table-dark-zh.png")
 	tt.SetDark(false)
 	p.SetLocale("")
-	tt.Frame()
+	frame(tt)
 
 	if err := tt.Click(locales.ImportCount(5)); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
@@ -163,7 +163,7 @@ func TestImportTable(t *testing.T) {
 		t.Errorf("saved %s", *saved)
 	}
 	manager := p.show(t, WindowManager)
-	manager.Frame()
+	frame(manager)
 	if want := locales.ImportResult(5, 0, 2); !manager.HasText(want) {
 		t.Errorf("no %q; texts %q", want, manager.Texts())
 	}
@@ -189,7 +189,7 @@ func TestImportTableFiles(t *testing.T) {
 			t.Fatalf("%v; texts %q", err, tt.Texts())
 		}
 		p.until(t, "the list read", func() bool { return !a.imp.busy })
-		tt.Frame()
+		frame(tt)
 		if !tt.HasText(want) {
 			t.Errorf("%s: no %q; texts %q", path, want, tt.Texts())
 		}
@@ -205,7 +205,7 @@ func TestImportTableFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.until(t, "the list read", func() bool { return !a.imp.busy })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.TableWorkbook()) {
 		t.Errorf("texts %q", tt.Texts())
 	}
@@ -243,7 +243,7 @@ func TestImportTableTemplate(t *testing.T) {
 				t.Fatalf("%v; texts %q", err, tt.Texts())
 			}
 			p.until(t, "the template saved", func() bool { return !a.imp.saving })
-			tt.Frame()
+			frame(tt)
 			if c.want != "" && !tt.HasText(c.want) {
 				t.Errorf("no %q; texts %q", c.want, tt.Texts())
 			}

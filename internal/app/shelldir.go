@@ -10,7 +10,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
-	"github.com/egoist/mygo/ui"
+
 	"golang.org/x/crypto/ssh"
 )
 
@@ -76,6 +76,9 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 	// comm is the program last sent the UI thread: only the goroutine uses
 	// it.
 	comm := ""
+	// sentDir is the directory last sent the UI thread: only a change
+	// reaches it, so a command that keeps the folder wakes no frame.
+	sentDir := ""
 	// read reads the directory, when dir, and the foreground program,
 	// when the tabs show agents, and reports whether the tab shows one
 	// after it. A read that fails, as one that times out, tells nothing:
@@ -103,8 +106,8 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 		if agents && err == nil {
 			ag = sh.Agent()
 		}
-		newDir := dir && d != ""
-		// Only a change redraws: one from what was sent, though the UI
+		newDir := dir && d != "" && d != sentDir
+		// Only a change draws: one from what was sent, though the UI
 		// thread may not have taken it yet, or since the setting changed.
 		newAgent := agents && err == nil && (ag != sent || turn != sentTurn)
 		// The program in the foreground tells that the shell went to
@@ -113,8 +116,12 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 		if ctx.Err() != nil || !newDir && !newAgent && !newComm {
 			return agents && ag != nil
 		}
+		if newDir {
+			sentDir = d
+		}
 		if newAgent {
-			sent, sentTurn = ag, turn
+			sent = ag
+			sentTurn = turn
 		}
 		if newComm {
 			comm = sh.Comm
@@ -122,18 +129,26 @@ func (a *App) startShellDir(ctx context.Context, s *Session, p *pane, client *ss
 		// The UI thread gets the program now, not the variable the next
 		// read changes: reading it there would race with this goroutine.
 		sentComm := comm
-		a.post(func() {
+		a.postUI(func() {
 			if ctx.Err() != nil || p.shell.wake != wake {
 				return
 			}
 			if newDir {
 				a.shellDirRead(s, p, d, baseline)
 			}
+			changed := false
 			if newComm {
 				p.shell.comm = sentComm
 			}
 			if newAgent {
+				old := p.shell.agent
 				a.shellAgentRead(p, ag)
+				if p.shell.agent != old {
+					changed = true
+				}
+			}
+			if changed {
+				touch()
 			}
 		})
 		return agents && ag != nil
@@ -267,13 +282,15 @@ func (s *Session) shellDir() string {
 
 // followButton is the file panel's toggle for following the terminal's
 // directory, for every session.
-func (a *App) followButton(c *ui.Context, s *Session) {
+func (a *App) followButton(s *Session) {
 	on := !a.settings.NoFollowTerminalDir
-	b := widgets.ToggleIconButton(c, "folder-sync", locales.FollowTerminalDir(), on)
-	if b.Clicked() {
+	b := widgets.ToggleIconButton("folder-sync", locales.FollowTerminalDir(), on)
+	b.OnClick(func() {
+		defer touch()
+
 		a.changeSettings(func() { a.settings.NoFollowTerminalDir = on })
 		if !on { // turned on: go where the shell is now
 			a.followShellDir(s)
 		}
-	}
+	})
 }

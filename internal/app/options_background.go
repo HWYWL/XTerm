@@ -1,12 +1,12 @@
 package app
 
 import (
-	"fmt"
 	"math"
 
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,56 +23,69 @@ var backgroundFits = []struct {
 
 // backgroundPage is the Background image page: the image under the
 // terminal, how it fits, and how much of it shows, over a preview.
-func (a *App) backgroundPage(c *ui.Context) {
+func (a *App) backgroundPage() {
 	st := &a.look
-	ui.Form(c, func() {
-		ui.Field(c, locales.BackgroundImage(), func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(96, 60).Shrink(0).Radius(4).Border(1, theme.Border).Background(a.termColors().Background).Clip().Center().Children(func() {
+	ui.Form(func() {
+		ui.Field(locales.BackgroundImage(), func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+				// TODO(mygo 1.0): .Background(a.termColors().Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(96), style.Height(60), style.NoShrink(true), style.Radius(4), style.BorderWidth(1), style.BorderColor(theme.Border), style.Background(a.termColors().Background), style.Overflow(style.Clip), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if img := a.backgroundImage(); img != nil {
-						ui.Image(c, img).Size(96, 60).Fit(ui.Cover)
+						ui.Image(img).Fit(ui.Cover).Style(style.Width(96), style.Height(60))
 					} else if a.settings.TermBackground != "" && st.imageErr == nil {
-						ui.Spinner(c).TextColor(a.termColors().Foreground)
+						// TODO(mygo 1.0): .TextColor(a.termColors().Foreground) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Spinner().Style(style.TextColor(a.termColors().Foreground))
 					} else {
-						ui.Text(c, locales.BackgroundNone()).FontSize(12).TextColor(a.termColors().Foreground.Alpha(0.7))
+						// TODO(mygo 1.0): .TextColor(a.termColors().Foreground.Alpha(0.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(locales.BackgroundNone()).Style(style.FontSize(12), style.TextColor(a.termColors().Foreground.Alpha(0.7)))
 					}
 				})
-				if ui.Button(c, locales.ChooseImage()).Disabled(st.choosing).Clicked() {
+				ui.Button(locales.ChooseImage()).Disabled(st.choosing).OnClick(func() {
+					defer touch()
+
 					a.chooseBackground()
-				}
-				if ui.Button(c, locales.RemoveImage()).Disabled(a.settings.TermBackground == "").Clicked() {
+				})
+				ui.Button(locales.RemoveImage()).Disabled(a.settings.TermBackground == "").OnClick(func() {
+					defer touch()
+
 					a.removeBackground()
-				}
+				})
 			})
 		}).Error(a.imageErrorText()).Description(locales.BackgroundCopyNote())
-		ui.Field(c, locales.BackgroundFit(), func() {
+		ui.Field(locales.BackgroundFit(), func() {
 			chosen := a.settings.TermBackgroundFit
-			ui.RadioGroup(c, func() {
+			ui.RadioGroup(func() {
 				for _, f := range backgroundFits {
-					ui.Radio(c, &chosen, f.fit, f.name())
+					f := f
+					r := radio(&chosen, f.fit, f.name())
+					r.OnChange(func() {
+						defer touch()
+						a.changeTerminalSettings(func() { a.settings.TermBackgroundFit = chosen })
+					})
 				}
-			}).Row().Gap(16).Label(locales.BackgroundFit()).Disabled(a.settings.TermBackground == "")
-			if chosen != a.settings.TermBackgroundFit {
-				a.changeTerminalSettings(func() { a.settings.TermBackgroundFit = chosen })
-			}
+			}).Style(style.Direction(style.Horizontal), style.Gap(16)).Label(locales.BackgroundFit()).Disabled(a.settings.TermBackground == "")
 		})
-		ui.Field(c, locales.BackgroundOpacity(), func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Field(locales.BackgroundOpacity(), func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 				pct := float64(a.backgroundOpacity() * 100)
-				if ui.Slider(c, &pct, 5, 100).Width(220).Label(locales.BackgroundOpacity()).Disabled(a.settings.TermBackground == "").Changed() {
+				sl := slider(&pct, 5, 100).Style(style.Width(220)).Label(locales.BackgroundOpacity()).Disabled(a.settings.TermBackground == "")
+				sl.OnChange(func() {
+					defer touch()
 					v := float32(math.Round(pct))
 					a.changeTerminalSettings(func() { a.settings.TermBackgroundOpacity = orZero(v, config.DefaultBackgroundOpacity) })
-				}
-				pctText := ui.Text(c, fmt.Sprintf("%.0f%%", a.backgroundOpacity()*100)).Width(40)
+				})
+				pctStyle := []style.Attr{style.Width(40)}
 				if a.settings.TermBackground == "" {
-					pctText.TextColor(theme.TextMuted)
+					pctStyle = append(pctStyle, style.TextColor(theme.TextMuted))
 				}
+				ui.Textf("%.0f%%", a.backgroundOpacity()*100).Style(pctStyle...)
 			})
 		}).Description(locales.BackgroundOpacityHint())
 	})
-	a.lookPreview(c, false)
+	a.lookPreview(false)
 	s := a.settings
-	a.lookFooter(c, locales.LookAppliesNow(), func() {
+	a.lookFooter(locales.LookAppliesNow(), func() {
 		a.settings.TermBackgroundFit, a.settings.TermBackgroundOpacity = "", 0
 	}, s.TermBackgroundFit == "" && s.TermBackgroundOpacity == 0)
 }

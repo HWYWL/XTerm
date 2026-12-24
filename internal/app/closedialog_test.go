@@ -13,9 +13,9 @@ import (
 func closeTest(t *testing.T) (*App, *fakePlatform, *ui.Tester) {
 	t.Helper()
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, p, tt
 }
 
@@ -27,14 +27,14 @@ func TestCloseAskRemembers(t *testing.T) {
 		t.Fatal("closed without asking")
 	}
 	p.drain() // the question comes with the next frame
-	tt.Frame()
+	frame(tt)
 	if !a.closeAsk || !tt.HasText(locales.CloseAskTitle()) {
 		t.Fatalf("no question; texts %q", tt.Texts())
 	}
 	if err := tt.Click(locales.CloseAskRemember()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.closeAskRemember {
 		t.Fatal("the box did not check")
 	}
@@ -68,11 +68,11 @@ func TestCloseAskQuits(t *testing.T) {
 	a, p, tt := closeTest(t)
 	a.CloseRequested()
 	p.drain()
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.CloseAskRemember()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.CloseAskQuit()); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestCloseAskWithoutTray(t *testing.T) {
 	p.noTray = true
 	a.CloseRequested()
 	p.drain()
-	tt.Frame()
+	frame(tt)
 	if tt.HasText(locales.CloseAskTray()) || !tt.HasText(locales.CloseAskQuit()) {
 		t.Errorf("without a tray: texts %q", tt.Texts())
 	}
@@ -107,9 +107,9 @@ func TestCloseAskCancels(t *testing.T) {
 	demoSession(a, "web", "10.0.0.1")
 	a.CloseRequested()
 	p.drain()
-	tt.Frame()
+	frame(tt)
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frame(tt)
 	if a.closeAsk || a.settings.CloseAction != config.CloseAsk || p.inTray || p.quits != 0 {
 		t.Fatalf("cancel: asking %v, action %q, in the tray %v, quit %d",
 			a.closeAsk, a.settings.CloseAction, p.inTray, p.quits)

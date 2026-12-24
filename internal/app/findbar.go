@@ -6,6 +6,7 @@ import (
 
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -25,6 +26,10 @@ type findState struct {
 	rxLines []string
 	rxValid bool
 	rxAt    string
+	// moved is set when the find bar steps to another match, prev the
+	// match it was on before.
+	moved bool
+	prev  int
 }
 
 // openFind shows the find bar of the selected session's focused pane,
@@ -45,7 +50,7 @@ func (a *App) openFind() {
 // keyboard back to the terminal, view. It comes after the terminal's view
 // in the frame, which drives the search, so that the count it shows is
 // the frame's.
-func (a *App) findBar(c *ui.Context, p *pane, view ui.Element) {
+func (a *App) findBar(p *pane, view ui.Element) {
 	f := &p.find
 	if !f.open {
 		return
@@ -53,7 +58,12 @@ func (a *App) findBar(c *ui.Context, p *pane, view ui.Element) {
 	term := p.term
 	st := term.SearchStatus()
 	total, current := st.Total, f.match
+	moved := f.moved
 	before := f.match
+	if moved {
+		before = f.prev
+		f.moved = false
+	}
 	// A regular expression is matched line by line in the terminal's text;
 	// the chosen line is then searched literally, which scrolls to it.
 	if f.regex {
@@ -72,25 +82,50 @@ func (a *App) findBar(c *ui.Context, p *pane, view ui.Element) {
 		total = len(f.rxLines)
 		current = min(f.match, max(total-1, 0))
 	} else {
-		f.match = max(st.Selected-1, 0)
+		if !moved {
+			f.match = max(st.Selected-1, 0)
+		}
 		current = f.match
 	}
-	var bar ui.Element
-	ui.Box(c.Key(f.opened)).Absolute().Top(0).Right(16).Width(460).MaxWidthPercent(92).ZIndex(2).
-		Radius(0, 0, 6, 6).Clip().Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, 0.35)).Children(func() {
-		ui.Column(c).Gap(2).Children(func() {
-			bar = ui.FindBar(c, &f.open, &f.query, total, &f.match)
-			ui.Row(c).Padding(0, 8, 5, 8).Children(func() {
-				ui.Checkbox(c, &f.regex, locales.FindRegex()).FontSize(11)
+	openSig := ui.NewSignal(f.open)
+	querySig := ui.NewSignal(f.query)
+	matchSig := ui.NewSignal(f.match)
+	ui.Watch(openSig.Get, func(on bool, _ bool) {
+		if f.open == on {
+			return
+		}
+		f.open = on
+		if !on {
+			term.EndSearch()
+			f.rxQuery, f.rxLines, f.rxAt = "", nil, ""
+			view.Focus()
+		}
+		touch()
+	})
+	ui.Watch(querySig.Get, func(q string, _ string) {
+		if f.query == q {
+			return
+		}
+		f.query = q
+		touch()
+	})
+	ui.Watch(matchSig.Get, func(m int, _ int) {
+		if f.match == m {
+			return
+		}
+		f.prev = f.match
+		f.match, f.moved = m, true
+		touch()
+	})
+	ui.Box().Key(f.opened).Style(style.Position(style.Absolute), style.Top(0), style.Right(16), style.Width(460), style.MaxWidth(style.Percent(92)), style.ZIndex(2), style.Overflow(style.Clip), style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 8, Spread: 0, Color: style.RGBA(0, 0, 0, 0.35)}), style.Radius(0, 0, 6, 6)).Children(func() {
+		ui.Column().Style(style.Gap(2)).Children(func() {
+			ui.FindBar(openSig, querySig, func() int { return total }, matchSig)
+			ui.Row().Style(style.Padding(0, 8, 5, 8)).Children(func() {
+				checkbox(&f.regex, locales.FindRegex()).Style(style.FontSize(11))
 			})
 		})
 	})
-	moved := bar.Changed()
 	switch {
-	case !f.open:
-		term.EndSearch()
-		f.rxQuery, f.rxLines, f.rxAt = "", nil, ""
-		view.Focus()
 	case f.regex:
 		if !f.rxValid || len(f.rxLines) == 0 {
 			term.EndSearch()

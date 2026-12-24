@@ -12,6 +12,7 @@ import (
 	"finallyshell/internal/record"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -252,7 +253,7 @@ func (a *App) recordingDays(now time.Time) map[string]int {
 var assetProtocols = []struct {
 	id    string
 	label func() string
-	color ui.Color
+	color style.Color
 }{
 	{"ssh", locales.AssetsSsh, assetBlue},
 	{"sftp", func() string { return "SFTP" }, assetBlue},
@@ -479,18 +480,18 @@ var assetsWindow = WindowSpec{
 func (a *App) openAssets() { a.openWindow(assetsWindow, a.assetsView) }
 
 // assetsView is the window: the ranges, the counts, the cards and the grid.
-func (a *App) assetsView(c *ui.Context) {
+func (a *App) assetsView() {
 	st := a.assetWindowAt(time.Now())
-	ui.Column(c).Fill().Padding(12, 14, 12, 14).Gap(10).Children(func() {
-		a.assetsHeader(c)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 14, 12, 14), style.Gap(10)).Children(func() {
+		a.assetsHeader()
 		// The cards keep their own heights, and the window scrolls when
 		// they are taller than it: a squeezed card would draw its grid or
 		// its note past its border.
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).FillWidth().Gap(10).Children(func() {
-				a.assetCounts(c, st)
-				a.assetCards(c, st)
-				assetHeatCard(c, st)
+		scrollView().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+				a.assetCounts(st)
+				a.assetCards(st)
+				assetHeatCard(st)
 			})
 		})
 	})
@@ -498,30 +499,36 @@ func (a *App) assetsView(c *ui.Context) {
 
 // assetsHeader is the title, the ranges and reset; the window's own title
 // bar closes it.
-func (a *App) assetsHeader(c *ui.Context) {
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.AssetsTitle()).FontSize(18).FontWeight(700)
-		ui.Spacer(c)
-		ui.Text(c, locales.AssetsRange()).FontSize(11).TextColor(theme.TextMuted)
+func (a *App) assetsHeader() {
+	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		ui.Text(locales.AssetsTitle()).Style(style.FontSize(18), style.FontWeight(700))
+		ui.Spacer()
+		ui.Text(locales.AssetsRange()).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, r := range assetRanges {
 			id := r.id
 			if id == a.assetRange {
-				ui.PrimaryButton(c, r.label())
+				ui.PrimaryButton(r.label())
 				continue
 			}
-			if ui.Button(c, r.label()).Clicked() {
+			// TODO(mygo 1.0): this handler changes a.assetRange, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(r.label()).OnClick(func() {
+				defer touch()
+
 				a.assetRange = id
-			}
+			})
 		}
-		if ui.Button(c, locales.AssetsReset()).Clicked() {
+		ui.Button(locales.AssetsReset()).OnClick(func() {
+			defer touch()
+
 			a.resetAssetStats()
-		}
+		})
 	})
 }
 
 // assetCounts is the row of six counts: the connections and the sessions,
 // and the range's logins and commands.
-func (a *App) assetCounts(c *ui.Context, st assetWindow) {
+func (a *App) assetCounts(st assetWindow) {
 	items := []struct {
 		label string
 		value int
@@ -533,15 +540,14 @@ func (a *App) assetCounts(c *ui.Context, st assetWindow) {
 		{locales.AssetsLoginOK(), st.login},
 		{locales.AssetsLoginFail(), st.fail},
 	}
-	ui.Column(c).Gap(8).Children(func() {
+	ui.Column().Style(style.Gap(8)).Children(func() {
 		for i := 0; i < len(items); i += 3 {
 			row := items[i:min(i+3, len(items))]
-			ui.Row(c).Gap(8).Children(func() {
+			ui.Row().Style(style.Gap(8)).Children(func() {
 				for _, it := range row {
-					ui.Column(c).Basis(0).Grow(1).Shrink(1).MinWidth(0).Gap(2).
-						Padding(10, 12, 10, 12).Radius(8).Border(1, theme.Border).Children(func() {
-						ui.Text(c, strconv.Itoa(it.value)).FontSize(19).FontWeight(700)
-						ui.Text(c, it.label).FontSize(11).TextColor(theme.TextMuted).SingleLine().MinWidth(0)
+					ui.Column().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2), style.Padding(10, 12, 10, 12), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border)).Children(func() {
+						ui.Text(strconv.Itoa(it.value)).Style(style.FontSize(19), style.FontWeight(700))
+						ui.Text(it.label).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.SingleLine(true), style.MinWidth(0))
 					})
 				}
 			})
@@ -552,37 +558,37 @@ func (a *App) assetCounts(c *ui.Context, st assetWindow) {
 // assetSlice is a part of a ring.
 type assetSlice struct {
 	n     int
-	color ui.Color
+	color style.Color
 	label string
 }
 
 // assetCards is the two rows of three cards: the protocols, the health and
 // the sessions, then the risky commands, the logins and the scale.
-func (a *App) assetCards(c *ui.Context, st assetWindow) {
-	ui.Row(c).Gap(8).Children(func() {
-		assetRing(c, locales.AssetsProtocols(), st.protocols)
-		assetBarCard(c, locales.AssetsHealth(), []assetBar{
+func (a *App) assetCards(st assetWindow) {
+	ui.Row().Style(style.Gap(8)).Children(func() {
+		assetRing(locales.AssetsProtocols(), st.protocols)
+		assetBarCard(locales.AssetsHealth(), []assetBar{
 			{label: locales.AssetsAvailable(), n: st.available, color: assetGreen},
 			{label: locales.AssetsUnavailable(), n: st.unavailable, color: assetRed},
 			{label: locales.AssetsUnknown(), n: st.unknown, color: assetOrange},
 		})
-		assetRing(c, locales.AssetsSessions(), []assetSlice{
+		assetRing(locales.AssetsSessions(), []assetSlice{
 			{n: st.online, color: assetGreen, label: locales.AssetsOnline()},
 			{n: st.connecting, color: assetOrange, label: locales.StatusConnecting()},
 			{n: st.closed, color: assetBlue, label: locales.AssetsOffline()},
 			{n: st.failed, color: assetRed, label: locales.StatusFailed()},
 		})
 	})
-	ui.Row(c).Gap(8).Children(func() {
-		assetBarCard(c, locales.AssetsCmdRisk(), []assetBar{
+	ui.Row().Style(style.Gap(8)).Children(func() {
+		assetBarCard(locales.AssetsCmdRisk(), []assetBar{
 			{label: locales.AssetsNormal(), n: st.cmd - st.risk, color: assetGreen},
 			{label: locales.AssetsRisky(), n: st.risk, color: assetRed},
 		})
-		assetRing(c, locales.AssetsLogins(), []assetSlice{
+		assetRing(locales.AssetsLogins(), []assetSlice{
 			{n: st.login, color: assetGreen, label: locales.AssetsSuccess()},
 			{n: st.fail, color: assetRed, label: locales.AssetsFailed()},
 		})
-		assetBarCard(c, locales.AssetsScale(), []assetBar{
+		assetBarCard(locales.AssetsScale(), []assetBar{
 			{label: locales.AssetsCommands(), n: st.cmd, color: assetOrange},
 			{label: locales.AssetsRecordings(), n: st.recordings, color: assetPurple},
 			{label: locales.AssetsOnline(), n: st.online, color: assetCyan},
@@ -592,30 +598,29 @@ func (a *App) assetCards(c *ui.Context, st assetWindow) {
 }
 
 // assetCardFrame is the frame of a card, with its title at the top.
-func assetCardFrame(c *ui.Context, title string) ui.Element {
-	e := ui.Column(c).Basis(0).Grow(1).Shrink(1).MinWidth(0).Gap(8).
-		Padding(10, 12, 10, 12).Radius(8).Border(1, theme.Border)
+func assetCardFrame(title string) ui.Element {
+	e := ui.Column().Style(style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(8), style.Padding(10, 12, 10, 12), style.Radius(8), style.BorderWidth(1), style.BorderColor(theme.Border))
 	e.Children(func() {
-		ui.Text(c, title).FontSize(12).FontWeight(600)
+		ui.Text(title).Style(style.FontSize(12), style.FontWeight(600))
 	})
 	return e
 }
 
 // assetRing is a card with a ring and its legend.
-func assetRing(c *ui.Context, title string, slices []assetSlice) {
+func assetRing(title string, slices []assetSlice) {
 	total := 0
 	for _, s := range slices {
 		total += s.n
 	}
-	assetCardFrame(c, title).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(92, 92).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+	assetCardFrame(title).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(92), style.Height(92), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 				if total > 0 {
 					drawRing(p, r, slices, total)
 				}
 			})
 			if total == 0 {
-				ui.Text(c, locales.AssetsEmpty()).FontSize(11).TextColor(theme.TextMuted)
+				ui.Text(locales.AssetsEmpty()).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
 				return
 			}
 			// A long legend is split in two columns, so the card keeps
@@ -624,12 +629,12 @@ func assetRing(c *ui.Context, title string, slices []assetSlice) {
 			if perCol > 6 {
 				perCol = (perCol + 1) / 2
 			}
-			ui.Row(c).Gap(8).Grow(1).MinWidth(0).AlignItems(ui.Start).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Grow(1), style.MinWidth(0), style.Align(style.Start)).Children(func() {
 				for start := 0; start < len(slices); start += perCol {
 					group := slices[start:min(start+perCol, len(slices))]
-					ui.Column(c).Gap(4).Basis(0).Grow(1).MinWidth(0).Children(func() {
+					ui.Column().Style(style.Gap(4), style.Basis(0), style.Grow(1), style.MinWidth(0)).Children(func() {
 						for _, s := range group {
-							assetLegendRow(c, s)
+							assetLegendRow(s)
 						}
 					})
 				}
@@ -640,39 +645,40 @@ func assetRing(c *ui.Context, title string, slices []assetSlice) {
 
 // assetLegendRow is a slice's line of the legend: its color, its name and
 // its count.
-func assetLegendRow(c *ui.Context, s assetSlice) {
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(8, 8).Radius(4).Background(s.color).Shrink(0)
-		ui.Text(c, s.label).FontSize(11).SingleLine().MinWidth(0).Grow(1).Tooltip(s.label)
-		ui.Text(c, strconv.Itoa(s.n)).FontSize(11).TextColor(theme.TextMuted)
+func assetLegendRow(s assetSlice) {
+	ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		// TODO(mygo 1.0): .Background(s.color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(s.color), style.NoShrink(true))
+		ui.Text(s.label).Style(style.FontSize(11), style.SingleLine(true), style.MinWidth(0), style.Grow(1)).Tooltip(s.label)
+		ui.Text(strconv.Itoa(s.n)).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
 	})
 }
 
 // assetBarCard is a card of bars, wide in proportion to the largest.
-func assetBarCard(c *ui.Context, title string, bars []assetBar) {
+func assetBarCard(title string, bars []assetBar) {
 	maxN := 0
 	for _, b := range bars {
 		if b.n > maxN {
 			maxN = b.n
 		}
 	}
-	assetCardFrame(c, title).Children(func() {
+	assetCardFrame(title).Children(func() {
 		if maxN == 0 {
-			ui.Text(c, locales.AssetsEmpty()).FontSize(11).TextColor(theme.TextMuted)
+			ui.Text(locales.AssetsEmpty()).Style(style.FontSize(11), style.TextColor(theme.TextMuted))
 			return
 		}
 		for _, b := range bars {
 			bar := b
-			ui.Row(c).Gap(6).Height(18).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, bar.label).Width(70).FontSize(11).TextColor(theme.TextMuted).SingleLine().MinWidth(0)
-				ui.Box(c).Grow(1).Shrink(1).MinWidth(0).Height(7).Radius(3).Background(assetTrack).
+			ui.Row().Style(style.Gap(6), style.Height(18), style.Align(style.Center)).Children(func() {
+				ui.Text(bar.label).Style(style.Width(70), style.FontSize(11), style.TextColor(theme.TextMuted), style.SingleLine(true), style.MinWidth(0))
+				ui.Box().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(7), style.Radius(3), style.Background(assetTrack)).
 					Draw(func(p *ui.Painter, r ui.Rect) {
 						if bar.n == 0 {
 							return
 						}
 						p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(bar.n) / float32(maxN), H: r.H}, bar.color, r.H/2)
 					})
-				ui.Text(c, strconv.Itoa(bar.n)).Width(30).FontSize(11).TextAlign(ui.End).TextColor(theme.TextMuted)
+				ui.Text(strconv.Itoa(bar.n)).Style(style.Width(30), style.FontSize(11), style.TextAlign(style.End), style.TextColor(theme.TextMuted))
 			})
 		}
 	})
@@ -683,24 +689,24 @@ func assetBarCard(c *ui.Context, title string, bars []assetBar) {
 type assetBar struct {
 	label string
 	n     int
-	color ui.Color
+	color style.Color
 }
 
 // The colors of the counts, the bars and the grid, as QuickTerm's dashboard
 // has them.
 var (
-	assetGreen  = ui.RGBA(0, 185, 107, 1)
-	assetRed    = ui.RGBA(255, 77, 79, 1)
-	assetBlue   = ui.RGBA(59, 130, 246, 1)
-	assetPurple = ui.RGBA(163, 113, 247, 1)
-	assetCyan   = ui.RGBA(57, 197, 207, 1)
-	assetOrange = ui.RGBA(250, 173, 20, 1)
-	assetPink   = ui.RGBA(236, 72, 153, 1)
-	assetLime   = ui.RGBA(132, 204, 22, 1)
-	assetIndigo = ui.RGBA(99, 102, 241, 1)
-	assetTeal   = ui.RGBA(20, 184, 166, 1)
-	assetYellow = ui.RGBA(234, 179, 8, 1)
-	assetTrack  = ui.RGBA(128, 128, 128, 0.25)
+	assetGreen  = style.RGBA(0, 185, 107, 1)
+	assetRed    = style.RGBA(255, 77, 79, 1)
+	assetBlue   = style.RGBA(59, 130, 246, 1)
+	assetPurple = style.RGBA(163, 113, 247, 1)
+	assetCyan   = style.RGBA(57, 197, 207, 1)
+	assetOrange = style.RGBA(250, 173, 20, 1)
+	assetPink   = style.RGBA(236, 72, 153, 1)
+	assetLime   = style.RGBA(132, 204, 22, 1)
+	assetIndigo = style.RGBA(99, 102, 241, 1)
+	assetTeal   = style.RGBA(20, 184, 166, 1)
+	assetYellow = style.RGBA(234, 179, 8, 1)
+	assetTrack  = style.RGBA(128, 128, 128, 0.25)
 )
 
 // drawRing strokes the slices as one ring, from the top round clockwise.
@@ -733,9 +739,9 @@ func drawRing(p *ui.Painter, r ui.Rect, slices []assetSlice, total int) {
 // week, a row a day from Monday, a cell darker with more commands that day.
 // The cells fill the card's width and the grid's own height, so the grid
 // stays inside the card whatever the window's size.
-func assetHeatCard(c *ui.Context, st assetWindow) {
-	assetCardFrame(c, locales.AssetsActivity()).Children(func() {
-		ui.Box(c).FillWidth().Height(132).Draw(func(p *ui.Painter, r ui.Rect) {
+func assetHeatCard(st assetWindow) {
+	assetCardFrame(locales.AssetsActivity()).Children(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(132)).Draw(func(p *ui.Painter, r ui.Rect) {
 			w, h := r.W/assetsWeeks, r.H/7
 			for col := 0; col < assetsWeeks; col++ {
 				for row := 0; row < 7; row++ {
@@ -748,24 +754,24 @@ func assetHeatCard(c *ui.Context, st assetWindow) {
 				}
 			}
 		})
-		ui.Text(c, locales.AssetsHeatNote()).FontSize(10).TextColor(theme.TextMuted)
+		ui.Text(locales.AssetsHeatNote()).Style(style.FontSize(10), style.TextColor(theme.TextMuted))
 	})
 }
 
 // assetHeatColor is a cell's color: no command is the track, and the rest
 // go from light to solid blue in four steps up to the busiest day.
-func assetHeatColor(n, maxN int) ui.Color {
+func assetHeatColor(n, maxN int) style.Color {
 	if n <= 0 || maxN <= 0 {
 		return assetTrack
 	}
 	level := (n*4 + maxN - 1) / maxN // 1..4, rounded up
 	switch level {
 	case 1:
-		return ui.RGBA(59, 130, 246, 0.25)
+		return style.RGBA(59, 130, 246, 0.25)
 	case 2:
-		return ui.RGBA(59, 130, 246, 0.45)
+		return style.RGBA(59, 130, 246, 0.45)
 	case 3:
-		return ui.RGBA(59, 130, 246, 0.7)
+		return style.RGBA(59, 130, 246, 0.7)
 	default:
 		return assetBlue
 	}

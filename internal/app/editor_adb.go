@@ -9,6 +9,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -21,66 +22,72 @@ func adbModes() (names, values []string) {
 
 // adbPage is the editor's page of an Android device: whether it is on a
 // cable or the network, and where it is.
-func (a *App) adbPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+func (a *App) adbPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
 	names, values := adbModes()
 	mode := ed.adbModeOrDefault()
 	chosen := names[slices.Index(values, mode)]
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldNamePlaceholder()))
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				input(textInput(&ed.name).Placeholder(locales.FieldNamePlaceholder()).Element)
 			})
-			ui.Field(c, locales.FieldADBConnection(), func() {
-				if ui.Select(c, &chosen, names).Width(200).Changed() {
-					ed.adbMode = values[slices.Index(names, chosen)]
+			ui.Field(locales.FieldADBConnection(), func() {
+				selectInput(&chosen, names).Style(s.Width(200)).OnChange(func() {
+					defer touch()
+
+					if i := slices.Index(names, chosen); i >= 0 {
+						ed.adbMode = values[i]
+					}
 					if ed.adbMode == config.ADBTCP && strings.TrimSpace(ed.port) == "22" {
 						ed.port = strconv.Itoa(config.ADBPort)
 					}
-				}
+				})
 			})
 			if mode == config.ADBTCP {
-				ui.Field(c, locales.FieldHost(), func() {
-					input(ui.TextInput(c, &ed.addr).Placeholder(locales.FieldHostPlaceholder()).AutoFocus())
+				ui.Field(locales.FieldHost(), func() {
+					input(autoFocusOnce(textInput(&ed.addr).Placeholder(locales.FieldHostPlaceholder())).Element)
 				}).Error(errs[fieldAddr])
-				ui.Field(c, locales.FieldPort(), func() {
-					ui.Row(c).Children(func() {
-						input(ui.TextInput(c, &ed.port).Width(90))
+				ui.Field(locales.FieldPort(), func() {
+					ui.Row().Children(func() {
+						input(textInput(&ed.port).Style(s.Width(90)))
 					})
 				}).Error(errs[fieldPort]).Description(locales.AdbHint())
 			} else {
-				ui.Field(c, locales.FieldADBDevice(), func() {
-					input(ui.TextInput(c, &ed.adbDevice).Placeholder(locales.FieldADBDevicePlaceholder()).AutoFocus())
+				ui.Field(locales.FieldADBDevice(), func() {
+					input(autoFocusOnce(textInput(&ed.adbDevice).Placeholder(locales.FieldADBDevicePlaceholder())).Element)
 				}).Description(locales.FieldADBDeviceHint() + " · " + locales.AdbWiredHint())
-				ui.Field(c, locales.AdbTools(), func() {
-					a.adbToolsRow(c)
+				ui.Field(locales.AdbTools(), func() {
+					a.adbToolsRow()
 				})
 			}
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 		if mode == config.ADBTCP {
-			ui.Fieldset(c, locales.AdbPair(), func() {
-				ui.Field(c, locales.AdbPairPort(), func() {
-					ui.Row(c).Children(func() {
-						ui.TextInput(c, &ed.adbPairPort).Placeholder(locales.AdbPairHint())
+			ui.Fieldset(locales.AdbPair(), func() {
+				ui.Field(locales.AdbPairPort(), func() {
+					ui.Row().Children(func() {
+						textInput(&ed.adbPairPort).Placeholder(locales.AdbPairHint())
 					})
 				})
-				ui.Field(c, locales.AdbPairCode(), func() {
-					ui.Row(c).Children(func() {
-						ui.TextInput(c, &ed.adbPairCode).Placeholder("123456").Width(120)
+				ui.Field(locales.AdbPairCode(), func() {
+					ui.Row().Children(func() {
+						textInput(&ed.adbPairCode).Placeholder("123456").Style(s.Width(120))
 					})
 				})
-				ui.Field(c, "", func() {
-					ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-						pair := ui.Button(c, locales.AdbPairButton()).
+				ui.Field("", func() {
+					ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+						pair := ui.Button(locales.AdbPairButton()).
 							Disabled(ed.adbPairing || strings.TrimSpace(ed.adbPairPort) == "" ||
 								strings.TrimSpace(ed.adbPairCode) == "")
-						if pair.Clicked() {
+						pair.OnClick(func() {
+							defer touch()
+
 							a.adbPair(ed)
-						}
+						})
 						if ed.adbPairing {
-							widgets.Muted(c, locales.AdbPairingNow()).FontSize(11)
+							widgets.Muted(locales.AdbPairingNow()).Style(s.FontSize(11))
 						}
 					})
 				})
@@ -89,7 +96,7 @@ func (a *App) adbPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 					if ed.adbPairErr {
 						color = theme.Danger
 					}
-					ui.Text(c, ed.adbPairMsg).FontSize(11).TextColor(color).Wrap()
+					ui.Text(ed.adbPairMsg).Style(s.FontSize(11), s.TextColor(color))
 				}
 			})
 		}

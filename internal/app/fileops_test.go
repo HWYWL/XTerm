@@ -3,6 +3,7 @@ package app
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -22,6 +23,11 @@ func (f *editorFixture) settled(t *testing.T) {
 		d := f.a.fileDlg
 		return (d == nil || !d.busy && !d.motion.goingOut()) && !f.s.files.loading && len(f.s.files.treeBusy) == 0
 	})
+	// Let the dialog layer that just closed leave the frames before the
+	// panel takes a click.
+	for range 5 {
+		f.tt.Frame()
+	}
 }
 
 func (f *editorFixture) exists(name string) bool {
@@ -32,9 +38,17 @@ func (f *editorFixture) exists(name string) bool {
 // menu right-clicks the row of name and chooses item from its menu.
 func (f *editorFixture) menu(t *testing.T, name, item string) {
 	t.Helper()
-	f.tt.RightClickAt(rowCenter(t, f.tt, name))
-	if err := f.tt.ChooseMenuItem(item); err != nil {
-		t.Fatalf("%s: %v; menu %q", name, err, f.tt.Menu())
+	// A dialog that just closed may still be playing its exit over the
+	// panel for a few frames; wait for the right-click to reach the row.
+	for range 60 {
+		f.tt.RightClickAt(ptOf(rowCenter(t, f.tt, name)))
+		if f.tt.SystemMenu() != nil || menuOpen(f.tt) {
+			break
+		}
+		f.tt.Frame()
+	}
+	if err := chooseMenuItem(f.tt, item); err != nil {
+		t.Fatalf("%s: %v; menu %q", name, err, menuLabels(f.tt))
 	}
 	f.tt.Frame()
 }
@@ -44,18 +58,25 @@ func (f *editorFixture) menu(t *testing.T, name, item string) {
 func (f *editorFixture) treeMenu(t *testing.T, p, item string) {
 	t.Helper()
 	f.showInTree(t, p)
-	f.menu(t, filepath.Base(p), item)
+	f.menu(t, path.Base(p), item)
 }
 
 func (f *editorFixture) showInTree(t *testing.T, p string) {
 	t.Helper()
 	tree := &f.s.files.tree
+	base := path.Base(p)
 	for i := range tree.Rows() {
 		if tree.Item(i) == p {
-			tree.List.ScrollIntoView(i)
-			f.tt.Frame()
-			f.tt.Frame()
-			return
+			// A virtual tree scrolls to a far row over frames, measuring
+			// the rows above it; aim it again each frame until it shows.
+			for range 5000 {
+				tree.List.ScrollIntoView(i)
+				f.tt.Frame()
+				if _, ok := f.tt.Find(base); ok {
+					return
+				}
+			}
+			t.Fatalf("%s is not shown after scrolling to row %d; texts %q", p, i, f.tt.Texts())
 		}
 	}
 	t.Fatalf("%s is not in the tree", p)
@@ -103,7 +124,7 @@ func TestFileOpsInTable(t *testing.T) {
 	saveShot(t, tt, "file-rename-taken-en.png")
 	// A name with a slash is refused before it goes to the server.
 	a.fileDlg.name = "a/b"
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -137,9 +158,9 @@ func TestFileOpsInTable(t *testing.T) {
 	}
 
 	// F2 renames the row chosen.
-	tt.ClickAt(rowCenter(t, tt, "legacy.ini"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "legacy.ini")))
 	tt.Key(0, ui.KeyF2)
-	tt.Frame()
+	frame(tt)
 	if a.fileDlg == nil || a.fileDlg.op != opRename || a.fileDlg.old != "legacy.ini" {
 		t.Fatalf("F2: dialog %+v", a.fileDlg)
 	}
@@ -151,9 +172,9 @@ func TestFileOpsInTable(t *testing.T) {
 
 	// Delete asks, for a folder with what it holds, and deletes.
 	os.WriteFile(filepath.Join(f.dir, "logs", "app.log"), []byte("x"), 0o644)
-	tt.ClickAt(rowCenter(t, tt, "logs"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "logs")))
 	tt.Key(0, ui.KeyDelete)
-	tt.Frame()
+	frame(tt)
 	if a.fileDlg == nil || a.fileDlg.op != opDelete || !tt.HasText(locales.DeleteFileTitle("logs")) || !tt.HasText(locales.DeleteFoldersBody(1)) {
 		t.Fatalf("Delete: dialog %+v; texts %q", a.fileDlg, tt.Texts())
 	}
@@ -185,8 +206,8 @@ func TestFileOpsInTable(t *testing.T) {
 
 	// A delete that fails half way asks again for what is left: here
 	// ghost isn't there, so the first try removes legacy.ini and fails.
-	a.askDelete(s, f.dir, []string{"legacy.ini", "ghost"}, false)
-	tt.Frame()
+	a.askDelete(s, f.remote, []string{"legacy.ini", "ghost"}, false)
+	frame(tt)
 	tt.Click(locales.Delete())
 	f.settled(t)
 	if a.fileDlg == nil || a.fileDlg.err == nil || f.exists("legacy.ini") {
@@ -211,9 +232,9 @@ func TestFileOpsInTable(t *testing.T) {
 	saveShot(t, tt, "file-rename-zh.png")
 	tt.Key(0, ui.KeyEscape)
 	f.settled(t)
-	tt.ClickAt(rowCenter(t, tt, "deploy.sh"))
+	tt.ClickAt(ptOf(rowCenter(t, tt, "deploy.sh")))
 	tt.Key(0, ui.KeyDelete)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("删除“deploy.sh”？") || !tt.HasText("将从服务器上删除，无法撤销。") {
 		t.Errorf("Chinese: texts %q", tt.Texts())
 	}
@@ -229,14 +250,14 @@ func TestFileOpsInTree(t *testing.T) {
 		os.MkdirAll(filepath.Join(f.dir, d), 0o755)
 	}
 	// In docs, srv shows in the tree alone, not in the table.
-	a.openDir(s, f.dir)
+	a.openDir(s, f.remote)
 	f.settled(t)
-	a.openDir(s, filepath.Join(f.dir, "docs"))
+	a.openDir(s, f.rp("docs"))
 	f.settled(t)
 	docs := s.files.cwd
 
-	f.treeMenu(t, filepath.Join(f.dir, "srv"), locales.NewFolder())
-	if a.fileDlg == nil || a.fileDlg.dir != filepath.Join(f.dir, "srv") {
+	f.treeMenu(t, f.rp("srv"), locales.NewFolder())
+	if a.fileDlg == nil || a.fileDlg.dir != f.rp("srv") {
 		t.Fatalf("dialog %+v", a.fileDlg)
 	}
 	tt.Type("cache")
@@ -247,7 +268,7 @@ func TestFileOpsInTree(t *testing.T) {
 	}
 
 	// Renaming a folder that isn't current leaves the current one.
-	f.treeMenu(t, filepath.Join(f.dir, "srv"), locales.Rename())
+	f.treeMenu(t, f.rp("srv"), locales.Rename())
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("service")
 	tt.Key(0, ui.KeyEnter)
@@ -260,39 +281,39 @@ func TestFileOpsInTree(t *testing.T) {
 	}
 
 	// Renaming a folder the current one is in follows it.
-	a.openDir(s, filepath.Join(f.dir, "service", "www"))
+	a.openDir(s, f.rp("service", "www"))
 	f.settled(t)
-	f.treeMenu(t, filepath.Join(f.dir, "service"), locales.Rename())
+	f.treeMenu(t, f.rp("service"), locales.Rename())
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("svc")
 	tt.Key(0, ui.KeyEnter)
 	f.settled(t)
-	if want := filepath.Join(f.dir, "svc", "www"); s.files.cwd != want || s.files.err != nil {
+	if want := f.rp("svc", "www"); s.files.cwd != want || s.files.err != nil {
 		t.Fatalf("cwd %s, want %s; err %v", s.files.cwd, want, s.files.err)
 	}
-	if !s.files.tree.Open.Has(filepath.Join(f.dir, "svc")) || s.files.tree.Open.Has(filepath.Join(f.dir, "service")) {
+	if !s.files.tree.Open.Has(f.rp("svc")) || s.files.tree.Open.Has(f.rp("service")) {
 		t.Error("the tree's open folders didn't follow the rename")
 	}
 
 	// Deleting it goes to the folder it was in.
-	f.treeMenu(t, filepath.Join(f.dir, "svc"), locales.Delete())
+	f.treeMenu(t, f.rp("svc"), locales.Delete())
 	if !tt.HasText(locales.DeleteFileTitle("svc")) {
 		t.Fatalf("texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "tree-delete-en.png")
 	tt.Click(locales.Delete())
 	f.settled(t)
-	if f.exists("svc") || s.files.cwd != f.dir || s.files.err != nil {
+	if f.exists("svc") || s.files.cwd != f.remote || s.files.err != nil {
 		t.Fatalf("svc %v; cwd %s; err %v", f.exists("svc"), s.files.cwd, s.files.err)
 	}
 
 	// The root has no Rename or Delete.
 	f.showInTree(t, "/")
-	tt.RightClickAt(rowCenter(t, tt, "/"))
-	if menu := tt.Menu(); slices.Contains(menu, locales.Rename()) || slices.Contains(menu, locales.Delete()) || !slices.Contains(menu, locales.NewFolder()) {
+	tt.RightClickAt(ptOf(rowCenter(t, tt, "/")))
+	if menu := menuLabels(tt); slices.Contains(menu, locales.Rename()) || slices.Contains(menu, locales.Delete()) || !slices.Contains(menu, locales.NewFolder()) {
 		t.Errorf("menu of /: %q", menu)
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 }
 
 // The file dialog takes half the window, within its least and greatest
@@ -325,16 +346,16 @@ func TestFileDialogFollowsTheWindow(t *testing.T) {
 	title := locales.RenameFileTitle("app.yaml")
 
 	p.winW, p.winH = 1280, 820
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	if r, ok := tt.Find(title); !ok || r.W != 560 {
 		t.Fatalf("the dialog is %v wide in 1280, ok %v; texts %q", r.W, ok, tt.Texts())
 	}
 
-	tt.SetSize(800, 820)
+	tt.Resize(float32(800), float32(820))
 	p.winW = 800
-	tt.Frame()
+	frame(tt)
 	if r, ok := tt.Find(title); !ok || r.W != 400 {
 		t.Fatalf("the dialog is %v wide in 800, ok %v", r.W, ok)
 	}
@@ -353,9 +374,9 @@ func TestFileTableSortsByColumn(t *testing.T) {
 		{Name: "aaa.log", Size: 200, Mode: 0o644},
 		{Name: "ccc.bin", Size: 3000, Mode: 0o600},
 	}
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	names := func() []string {
 		out := make([]string, 0, len(s.files.entries))
 		for _, e := range s.files.entries {

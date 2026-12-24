@@ -11,6 +11,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,6 +21,7 @@ import (
 // transparent: the app draws their background under them, the theme's
 // color with the background image showing through it (terminalBackdrop).
 
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // appearance is the state of the terminal's look beyond termFont and
 // termTheme, and of the pages that set it.
 type appearance struct {
@@ -45,7 +47,7 @@ type appearance struct {
 	themes   map[string]*terminal.Theme // the themes the color page showed
 
 	themeQuery    string
-	themeList     ui.ListState
+	themeList     ListState
 	themeScrolled bool // the list scrolled to the theme chosen
 }
 
@@ -361,9 +363,10 @@ func (a *App) backgroundOpacity() float32 {
 // terminalBackdrop is the box a terminal shows in: the theme's
 // background, and the background image showing through it, its corners
 // rounded by radius.
-func (a *App) terminalBackdrop(c *ui.Context, radius float32) ui.Element {
+func (a *App) terminalBackdrop(radius float32) ui.Element {
 	bg := a.termColors().Background
-	e := ui.Box(c).Background(bg).Radius(radius)
+	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	e := ui.Box().Style(style.Background(bg), style.Radius(radius))
 	if img := a.backgroundImage(); img != nil {
 		fit, opacity := a.settings.TermBackgroundFit, a.backgroundOpacity()
 		e.Draw(func(p *ui.Painter, r ui.Rect) { drawBackdrop(p, r, radius, img, fit, opacity, bg) })
@@ -377,7 +380,7 @@ const maxTiles = 64
 
 // drawBackdrop draws img into r as fit says, with bg over it so that
 // opacity of the image shows, within corners rounded by radius.
-func drawBackdrop(p *ui.Painter, r ui.Rect, radius float32, img *ui.Bitmap, fit string, opacity float32, bg ui.Color) {
+func drawBackdrop(p *ui.Painter, r ui.Rect, radius float32, img *ui.Bitmap, fit string, opacity float32, bg style.Color) {
 	p.Clip(r, radius, func() {
 		switch fit {
 		case config.BackgroundTile:

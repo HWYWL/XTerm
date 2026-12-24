@@ -13,7 +13,7 @@ import (
 	"finallyshell/internal/telnet"
 	"finallyshell/locales"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // The System page of a Telnet tab: the link and the options the server
@@ -356,14 +356,12 @@ func (a *App) startTelnetMeter(s *Session, ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				a.post(func() {
+				a.postData(func() bool {
 					if ctx.Err() != nil {
-						return
+						return false
 					}
 					m.sample(time.Now())
-					if a.connSession() == s {
-						a.redraw()
-					}
+					return a.connSession() == s
 				})
 			}
 		}
@@ -445,7 +443,7 @@ func telnetOptionText(o telnet.Option) string {
 }
 
 // telnetOptionColor is green once agreed, red once refused.
-func telnetOptionColor(o telnet.Option) ui.Color {
+func telnetOptionColor(o telnet.Option) style.Color {
 	switch o {
 	case telnet.OptionOn:
 		return assetGreen

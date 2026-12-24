@@ -48,10 +48,10 @@ func TestSSH(t *testing.T) {
 	// Upload by dropping on the table, then download it back.
 	local := filepath.Join(t.TempDir(), "hello.txt")
 	os.WriteFile(local, []byte("hi from finallyshell"), 0o644)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	box, _ := tt.Find("Name")
-	if !tt.DropFiles(box.X+40, box.Y+120, local) {
+	if !tt.DropFiles(ui.Point{X: box.X + 40, Y: box.Y + 120}, local) {
 		t.Fatal("the table took no files")
 	}
 	p.until(t, "the upload", func() bool { return len(a.transfers.jobs) == 1 && a.transfers.active() == 0 })
@@ -159,7 +159,7 @@ func TestSSHProcesses(t *testing.T) {
 	other := "sleep " + strconv.Itoa(900000+rand.IntN(90000))
 	s.term().Send([]byte("FS_PROCS_TEST=from-finallyshell " + args + " &\r" + other + " &\r"))
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	find := func(args string) (monitor.Process, bool) {
 		i := slices.IndexFunc(s.procs.list, func(pr monitor.Process) bool { return pr.Args == args })
@@ -297,7 +297,7 @@ func TestSSHNetwork(t *testing.T) {
 	py := `import socket, time; l = socket.socket(); l.bind(("127.0.0.1", ` + port + `)); l.listen(); c = socket.create_connection(("127.0.0.1", ` + port + `)); s, _ = l.accept(); time.sleep(60)`
 	s.term().Send([]byte("python3 -c '" + py + "' &\r"))
 	a.bottomTab = tabNetwork
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	title := "127.0.0.1:" + port
 	var row monitor.NetGroup
@@ -316,7 +316,7 @@ func TestSSHNetwork(t *testing.T) {
 	s.net.filter = port
 	p.until(t, "the row alone", func() bool { return len(s.net.shown()) >= 1 && tt.HasText("127.0.0.1") })
 	a.openNetTab(s, row)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("ESTAB") || tt.HasText("Location") {
 		t.Errorf("connections: %q", tt.Texts())
 	}
@@ -325,7 +325,7 @@ func TestSSHNetwork(t *testing.T) {
 	a.startTrace(s, "127.0.0.1")
 	tr := s.net.tabs[s.net.tab].trace
 	p.until(t, "the trace", func() bool { return !tr.running })
-	tt.Frame()
+	frame(tt)
 	switch r := tr.r; {
 	case r.NoNextTrace && r.Tool == "":
 		if !errors.Is(r.Err, monitor.ErrNoTraceTool) || !tt.HasText(monitor.NextTraceInstall) {

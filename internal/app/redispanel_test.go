@@ -68,9 +68,9 @@ func redisPanelApp(t *testing.T, info string) (*App, *ui.Tester, *Session) {
 	}
 	a.active = 0
 	a.setLeftPage(leftSystem)
-	tt := ui.NewTester(func(c *ui.Context) { a.View(c) }, 1280, 820)
+	tt := ui.NewTester(func() { a.View() }, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, tt, s
 }
 
@@ -105,7 +105,7 @@ func TestRedisPanelShowsInfo(t *testing.T) {
 	if err := tt.Click("Server"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if a.redisSectionsDlg == nil {
 		t.Fatal("the button opened no dialog")
 	}
@@ -129,7 +129,7 @@ func TestRedisPanelShowsInfo(t *testing.T) {
 	if err := tt.Click("Memory"); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if a.redisSection != "Memory" || a.redisSectionsDlg.section != "Memory" {
 		t.Errorf("the section %q, the dialog's %q", a.redisSection, a.redisSectionsDlg.section)
 	}
@@ -182,7 +182,7 @@ func TestRedisPanelBeforeInfo(t *testing.T) {
 		t.Errorf("no reading note; texts %q", tt.Texts())
 	}
 	s.redisInfoErr = errors.New("NOAUTH Authentication required")
-	tt.Frame()
+	frame(tt)
 	if !strings.Contains(strings.Join(tt.Texts(), " "), "INFO") {
 		t.Errorf("no error; texts %q", tt.Texts())
 	}

@@ -162,9 +162,9 @@ func processesApp(t *testing.T) (*App, *fakePlatform, *Session, *fakeProcesses, 
 	a.processes.api = f
 	a.bottomTab = tabProcesses
 	a.terminalPct = 28 // room for the list and the details
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the processes", func() bool { return s.procs.loaded })
 	return a, p, s, f, tt
 }
@@ -181,10 +181,10 @@ func TestProcessesList(t *testing.T) {
 		t.Errorf("first rows %d, %d", view[0].PID, view[1].PID)
 	}
 	s.procs.pid = 7267
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "processes-en.png")
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"进程", "用户", "内存", "命令行", "路径", "7 个进程"} {
 		if !tt.HasText(want) {
 			t.Errorf("Chinese: missing %q", want)
@@ -206,7 +206,7 @@ func TestProcessesList(t *testing.T) {
 		}
 	}
 	s.procs.filter = "deploy"
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("2 of 7 processes") {
 		t.Errorf("no filtered count; texts %q", tt.Texts())
 	}
@@ -216,7 +216,7 @@ func TestProcessesList(t *testing.T) {
 	if err := tt.Click("Memory"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if s.procs.sort.Column != "mem" {
 		t.Errorf("sort %+v", s.procs.sort)
 	}
@@ -230,14 +230,14 @@ func TestProcessesList(t *testing.T) {
 	})
 	s.procs.poll.pollNow()
 	p.until(t, "the new process", func() bool { return len(s.procs.list) == 8 })
-	tt.Frame()
+	frame(tt)
 	if s.procs.pid != 7267 || s.procs.row < 0 || s.procs.shown()[s.procs.row].PID != 7267 {
 		t.Errorf("choice %d at row %d", s.procs.pid, s.procs.row)
 	}
 
 	// Polling stops while another tab shows, and starts again with it.
 	a.bottomTab = tabFiles
-	tt.Frame()
+	frame(tt)
 	if s.procs.poll.run != nil || len(a.polls) != 0 {
 		t.Error("still polling behind the Files tab")
 	}
@@ -247,12 +247,12 @@ func TestProcessesList(t *testing.T) {
 		t.Error("read while not shown")
 	}
 	a.bottomTab = tabProcesses
-	tt.Frame()
+	frame(tt)
 	p.until(t, "a read again", func() bool { return f.reads() > n })
 
 	// Disconnected: the last list stays, greyed, with the banner.
 	s.status, s.err = statusClosed, errConnectionLost
-	tt.Frame()
+	frame(tt)
 	if s.procs.poll.run != nil || !tt.HasText("java") || !tt.HasText("Reconnect") {
 		t.Errorf("disconnected: polling %v; texts %q", s.procs.poll.run != nil, tt.Texts())
 	}
@@ -264,14 +264,14 @@ func TestProcessesDetails(t *testing.T) {
 	view := s.procs.shown()
 	a.openProcTab(s, view[0]) // java
 	p.until(t, "the details", func() bool { return !s.procs.tabs[0].loading })
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"7267-java", "Working directory", "/opt/app", "/usr/lib/jvm/java-17/bin/java", "Environment", "JAVA_HOME", "/usr/lib/jvm/java-17", "SPRING_PROFILES_ACTIVE"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q; texts %q", want, tt.Texts())
 		}
 	}
 	s.procs.pid = 7267
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "process-details-en.png")
 
 	// Opening it again chooses its tab; another opens a second.
@@ -282,7 +282,7 @@ func TestProcessesDetails(t *testing.T) {
 	systemd := s.procs.list[0]
 	a.openProcTab(s, systemd)
 	p.until(t, "systemd's details", func() bool { return !s.procs.tabs[1].loading })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("1-systemd") || !tt.HasText("Needs root") {
 		t.Errorf("another user's process; texts %q", tt.Texts())
 	}
@@ -290,7 +290,7 @@ func TestProcessesDetails(t *testing.T) {
 	// A process gone since.
 	a.openProcTab(s, monitor.Process{PID: 4021, Name: "bash"})
 	p.until(t, "bash's details", func() bool { return !s.procs.tabs[2].loading })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Process 4021 is no longer running.") {
 		t.Errorf("gone; texts %q", tt.Texts())
 	}
@@ -306,7 +306,7 @@ func TestProcessesDetails(t *testing.T) {
 	}
 
 	a.setLanguage("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{"工作目录", "环境变量", "JAVA_HOME"} {
 		if !tt.HasText(want) {
 			t.Errorf("Chinese: missing %q", want)
@@ -317,14 +317,14 @@ func TestProcessesDetails(t *testing.T) {
 	// The context menu opens the details too.
 	a.setLanguage("en")
 	a.closeProcTab(s, 0)
-	tt.Frame()
+	frame(tt)
 	if err := tt.RightClick("/usr/sbin/mysqld --daemonize --pid-file=/run/mysqld/mysqld.pid"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Open Details"); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, "Open Details"); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
-	tt.Frame()
+	frame(tt)
 	if d := a.processes.detail; d == nil || d.p.PID != 812 {
 		t.Errorf("the menu opened no dialog")
 	}
@@ -341,10 +341,10 @@ func TestProcessesSignals(t *testing.T) {
 	if err := tt.RightClick(java.Args); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Send Signal", "SIGHUP"); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, "Send Signal", "SIGHUP"); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
-	tt.Frame()
+	frame(tt)
 	if d := a.processes.dlg; d == nil || d.sig != "HUP" || d.pid != 7267 || !tt.HasText("Send SIGHUP to java (7267)?") {
 		t.Fatalf("dialog %+v; texts %q", a.processes.dlg, tt.Texts())
 	}
@@ -355,7 +355,7 @@ func TestProcessesSignals(t *testing.T) {
 	f.set(func() { f.sigErr = &monitor.SignalError{Msg: "Operation not permitted"} })
 	tt.Click("Send")
 	p.until(t, "the refusal", func() bool { return a.processes.dlg != nil && a.processes.dlg.err != nil })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("The server refused: Operation not permitted") {
 		t.Errorf("no refusal; texts %q", tt.Texts())
 	}
@@ -370,13 +370,13 @@ func TestProcessesSignals(t *testing.T) {
 	// Kill: TERM, then KILL when it is still running.
 	f.set(func() { f.alive[7267] = true })
 	a.askSignal(s, java, "TERM", true)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Kill java (7267)?") {
 		t.Fatalf("no kill dialog; texts %q", tt.Texts())
 	}
 	tt.Click("Kill")
 	p.until(t, "the offer of SIGKILL", func() bool { return a.processes.dlg != nil && a.processes.dlg.still })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("java (7267) is still running") {
 		t.Errorf("no offer; texts %q", tt.Texts())
 	}
@@ -390,7 +390,7 @@ func TestProcessesSignals(t *testing.T) {
 	// A process that quits on TERM closes the dialog.
 	f.set(func() { f.alive[7267] = false })
 	a.askSignal(s, java, "TERM", true)
-	tt.Frame()
+	frame(tt)
 	tt.Click("Kill")
 	p.until(t, "the dialog closed", func() bool { return a.processes.dlg == nil })
 	if got := f.sent(); len(got) != 5 || got[4] != "TERM 7267@3000" {
@@ -399,9 +399,9 @@ func TestProcessesSignals(t *testing.T) {
 
 	// Cancel sends nothing.
 	a.askSignal(s, java, "STOP", false)
-	tt.Frame()
+	frame(tt)
 	tt.Click("Cancel")
-	tt.Frame()
+	frame(tt)
 	if a.processes.dlg != nil || len(f.sent()) != 5 {
 		t.Errorf("cancel: dialog %v, sent %q", a.processes.dlg != nil, f.sent())
 	}
@@ -420,13 +420,13 @@ func TestProcessesSignals(t *testing.T) {
 		}
 		a.sendSignal(a.processes.dlg)
 		p.until(t, "the answer", func() bool { return a.processes.dlg != nil && !a.processes.dlg.busy })
-		tt.Frame()
+		frame(tt)
 		if d := a.processes.dlg; !d.gone || !tt.HasText("The process has already ended. No signal was sent.") {
 			t.Errorf("%+v: gone %v; texts %q", step, d.gone, tt.Texts())
 		}
 		saveShot(t, tt, "signal-gone-en.png")
 		tt.Click("Close")
-		tt.Frame()
+		frame(tt)
 		if a.processes.dlg != nil {
 			t.Errorf("%+v: Close left the dialog open", step)
 		}
@@ -442,21 +442,19 @@ func TestProcessesNotLinux(t *testing.T) {
 	a.active = 0
 	a.processes.api = &fakeProcesses{listErr: monitor.ErrNotLinux}
 	a.bottomTab = tabProcesses
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	p.until(t, "the error", func() bool { return s.procs.err != nil })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Only Linux servers are supported") {
 		t.Errorf("texts %q", tt.Texts())
 	}
 
 	// Another error says what it was.
 	s.procs.err = errors.New("boom")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Could not list the processes: boom") {
 		t.Errorf("texts %q", tt.Texts())
 	}
 }
-
-

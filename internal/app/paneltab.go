@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -100,24 +101,28 @@ func (a *App) backToTerminal(p *Session) {
 
 // panelArea is the main area of the panel row p: the bottom panel alone,
 // on p's tab.
-func (a *App) panelArea(c *ui.Context, p *Session) { a.bottomPanel(c, &p.panelTab) }
+func (a *App) panelArea(p *Session) { a.bottomPanel(&p.panelTab) }
 
 // panelCornerButton is the button at the right end of the bottom panel's
 // tabs: on a session's row it opens the panel row, on tab, and on a
 // panel row it goes back to the session's terminal. A new tab has none,
 // nor has a local terminal, whose pages but Commands have nothing to show.
-func (a *App) panelCornerButton(c *ui.Context, tab int) {
+func (a *App) panelCornerButton(tab int) {
 	s := a.current()
 	switch {
 	case s.isPanelTab():
-		if widgets.IconButton(c, "minimize-2", locales.BackToTerminal()).Clicked() {
+		widgets.IconButton("minimize-2", locales.BackToTerminal()).OnClick(func() {
+			defer touch()
+
 			a.backToTerminal(s)
-		}
+		})
 	case s == nil || s.isNewTab() || s.isLocal():
 	default:
-		if widgets.IconButton(c, "maximize-2", locales.OpenPanelTab()).Clicked() {
+		widgets.IconButton("maximize-2", locales.OpenPanelTab()).OnClick(func() {
+			defer touch()
+
 			a.openPanelTab(s, tab)
-		}
+		})
 	}
 }
 
@@ -153,35 +158,39 @@ func listLabel(s *Session) string {
 // panelRow is the row of the panel row p in the session list: indented
 // under its session's, one line with its tab's icon and name. It reports
 // whether the user closed it.
-func (a *App) panelRow(c *ui.Context, p *Session, active bool) (closed bool) {
-	row := ui.Row(c).Gap(8).Padding(5, 4, 5, 8+panelIndent).Radius(5).AlignItems(ui.Center).Tooltip(panelLabel(p))
-	hovered := row.Hovered()
+func (a *App) panelRow(p *Session, active bool) (closed bool) {
+	row := ui.Row().Style(style.Gap(8), style.Padding(5, 4, 5, 8+panelIndent), style.Radius(5), style.Align(style.Center)).Tooltip(panelLabel(p))
 	row.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.BackToTerminal()).Chosen() {
+		m.Item(locales.BackToTerminal()).OnClick(func() {
+			defer touch()
+
 			a.backToTerminal(p)
-		}
+		})
 		m.Separator()
-		if m.Item(locales.Close()).Danger().Chosen() {
-			closed = true
-		}
+		// TODO(mygo 1.0): this handler changes closed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item(locales.Close()).Danger().OnClick(func() {
+			defer touch()
+
+			a.closeSession(p)
+		})
 	})
 	row.Children(func() {
 		icon := "app-window"
 		if p.panelTab >= 0 && p.panelTab < len(panelTabIcons) {
 			icon = panelTabIcons[p.panelTab]
 		}
-		ui.Icon(c, icons.Get(icon)).FontSize(14).Shrink(0)
-		name := ui.Text(c, panelTabName(p)).SingleLine().Grow(1).MinWidth(0)
+		ui.Icon(icons.Get(icon)).Style(style.FontSize(14), style.NoShrink(true))
+		nameStyle := []style.Attr{style.SingleLine(true), style.Grow(1), style.MinWidth(0)}
 		if active {
-			name.Bold()
+			nameStyle = append(nameStyle, style.FontWeight(style.Bold))
 		}
-		closeBtn := widgets.IconButton(c, "x", locales.Close()).Size(20, 20)
-		if !hovered && !active {
-			closeBtn.Invisible()
-		}
-		if closeBtn.Clicked() {
-			closed = true
-		}
+		ui.Text(panelTabName(p)).Style(nameStyle...)
+		closeBtn := widgets.IconButton("x", locales.Close()).Style(style.Width(20), style.Height(20), style.Invisible(!active))
+		closeBtn.OnClick(func() {
+			defer touch()
+
+			a.closeSession(p)
+		})
 	})
 	return closed
 }

@@ -11,15 +11,17 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // tunnelEditor is the connection editor's Tunnels page: the host's
 // tunnels as edited, saved with the host on OK, and the dialog that adds
 // or changes one.
 type tunnelEditor struct {
 	list  []config.Tunnel
-	table ui.ListState
+	table ListState
 	row   int // the row chosen, -1 for none
 
 	dialog  bool
@@ -95,19 +97,19 @@ func tunnelColumns() []ui.TableColumn {
 		{ID: "type", Title: locales.ColTunnelType(), Width: 110},
 		{ID: "listen", Title: locales.ColTunnelListen(), MinWidth: 120},
 		{ID: "target", Title: locales.ColTunnelTarget(), MinWidth: 120},
-		{ID: "enabled", Title: locales.ColTunnelEnabled(), Width: 64, Align: ui.Center},
+		{ID: "enabled", Title: locales.ColTunnelEnabled(), Width: 64, Align: style.Center},
 	}
 }
 
 // tunnelsPage is the editor's Tunnels page: a table of the host's
 // tunnels, with buttons to add, change and remove them.
-func (a *App) tunnelsPage(c *ui.Context, ed *connEditor) {
+func (a *App) tunnelsPage(ed *connEditor) {
 	te := &ed.tunnels
-	widgets.Muted(c, locales.TunnelsIntro()).FontSize(12)
+	widgets.Muted(locales.TunnelsIntro()).Style(style.FontSize(12))
 	// A Redis connection has no SSH session of its own: its tunnels go
 	// through the jump host's, so it needs one.
 	if ed.protocol == editorRedis && ed.proxy.kind != config.ProxyJump {
-		widgets.Muted(c, locales.RedisTunnelsNote()).FontSize(12)
+		widgets.Muted(locales.RedisTunnelsNote()).Style(style.FontSize(12))
 	}
 	list := te.list
 	if te.row >= len(list) {
@@ -115,7 +117,8 @@ func (a *App) tunnelsPage(c *ui.Context, ed *connEditor) {
 	}
 	te.table.Selected = &te.row
 	te.table.Label = func(i int) string { return tunnelKindLabel(list[i].Kind) + " " + list[i].ListenAddr() }
-	table := ui.Table(c, &te.table, tunnelColumns(), len(list), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	table := tableView(&te.table, tunnelColumns(), len(list), func(row, col int) {
 		t := &list[row]
 		muted := theme.TextMuted
 		if row == te.row {
@@ -123,49 +126,63 @@ func (a *App) tunnelsPage(c *ui.Context, ed *connEditor) {
 		}
 		switch col {
 		case 0:
-			ui.Text(c, tunnelKindLabel(t.Kind)).SingleLine()
+			ui.Text(tunnelKindLabel(t.Kind)).Style(style.SingleLine(true))
 		case 1:
-			ui.Row(c).Gap(6).Children(func() {
-				ui.Text(c, t.ListenAddr()).SingleLine()
+			ui.Row().Style(style.Gap(6)).Children(func() {
+				ui.Text(t.ListenAddr()).Style(style.SingleLine(true))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if !config.IsLoopback(t.ListenHost) {
-					ui.Icon(c, icons.Get("triangle-alert")).FontSize(13).TextColor(theme.Warning).Tooltip(publicWarning(t.Kind))
+					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(13), style.TextColor(theme.Warning)).Tooltip(publicWarning(t.Kind))
 				}
 			})
 		case 2:
-			text := ui.Text(c, tunnelTarget(t)).SingleLine()
+			attrs := []style.Attr{style.SingleLine(true)}
 			if t.Kind == config.TunnelDynamic {
-				text.TextColor(muted)
+				attrs = append(attrs, style.TextColor(muted))
 			}
+			ui.Text(tunnelTarget(t)).Style(attrs...)
 		case 3:
 			on := t.Enabled()
-			if ui.Checkbox(c, &on, "").Label(locales.TunnelStartWithSession()).Changed() {
+			cb := checkbox(&on, "").Label(locales.TunnelStartWithSession())
+			cb.OnChange(func() {
+				defer touch()
 				te.list[row].Disabled = !on
-			}
+			})
 		}
-	}).Height(220).Border(1, theme.Border).Radius(6)
+	}).Style(style.Height(220), style.BorderWidth(1), style.BorderColor(theme.Border), style.Radius(6))
 	table.Children(func() {
 		if len(list) == 0 {
-			widgets.Muted(c, locales.TunnelsEmpty()).Padding(36, 12)
+			widgets.Muted(locales.TunnelsEmpty()).Style(style.Padding(36, 12))
 		}
 	})
-	if table.Submitted() && te.row >= 0 {
+	if te.table.Submitted() && te.row >= 0 {
 		te.open(te.row)
 	}
 	chosen := te.row >= 0 && te.row < len(list)
-	ui.Row(c).Gap(8).Children(func() {
-		if ui.Button(c, locales.TunnelAdd()).Clicked() {
+	ui.Row().Style(style.Gap(8)).Children(func() {
+		ui.Button(locales.TunnelAdd()).OnClick(func() {
+			defer touch()
+
 			te.open(-1)
-		}
-		if ui.Button(c, locales.TunnelEdit()).Disabled(!chosen).Clicked() && chosen {
-			te.open(te.row)
-		}
-		if ui.Button(c, locales.TunnelRemove()).Disabled(!chosen).Clicked() && chosen {
-			te.list = slices.Delete(te.list, te.row, te.row+1)
-			te.row = min(te.row, len(te.list)-1)
-		}
+		})
+		ui.Button(locales.TunnelEdit()).Disabled(!chosen).OnClick(func() {
+			defer touch()
+			if chosen {
+				te.open(te.row)
+			}
+		})
+		ui.Button(locales.TunnelRemove()).Disabled(!chosen).OnClick(func() {
+			defer touch()
+			if chosen {
+				te.list = slices.Delete(te.list, te.row, te.row+1)
+				te.row = min(te.row, len(te.list)-1)
+			}
+		})
 	})
-	widgets.Muted(c, locales.TerminalNextConnect()).FontSize(12)
-	ui.Modal(c, &te.dialog, func() { te.dialogView(c) })
+	widgets.Muted(locales.TerminalNextConnect()).Style(style.FontSize(12))
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep te.dialog in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	modal(&te.dialog, func() { te.dialogView() })
 }
 
 // open shows the dialog for the tunnel in row, or a new one for -1.
@@ -310,7 +327,7 @@ func publicWarning(k config.TunnelKind) string {
 
 // dialogView is the dialog that adds or changes a tunnel. Enter is OK,
 // and Escape, as a click outside, Cancel.
-func (te *tunnelEditor) dialogView(c *ui.Context) {
+func (te *tunnelEditor) dialogView() {
 	f := &te.form
 	var errs map[tunnelField]string
 	if f.checked {
@@ -318,31 +335,35 @@ func (te *tunnelEditor) dialogView(c *ui.Context) {
 	}
 	// Enter where no field takes it, and in a text input, which takes it as
 	// submitting: the editor's Enter waits while the dialog shows.
-	submit := c.Shortcut(0, ui.KeyEnter)
-	input := func(e ui.Element) ui.Element {
-		submit = e.Submitted() || submit
-		return e
-	}
+	ui.Shortcut(0, ui.KeyEnter, func() {
+		defer touch()
+		te.saveDialog()
+	})
 	title := locales.TunnelNew()
 	if te.editing >= 0 {
 		title = locales.TunnelChange()
 	}
-	ui.Column(c).Width(460).Gap(10).Children(func() {
-		ui.Text(c, title).FontSize(15).Bold()
-		ui.Form(c, func() {
-			ui.Field(c, locales.FieldTunnelType(), func() {
+	ui.Column().Style(style.Width(460), style.Gap(10)).Children(func() {
+		ui.Text(title).Style(style.FontSize(15), style.FontWeight(style.Bold))
+		ui.Form(func() {
+			ui.Field(locales.FieldTunnelType(), func() {
 				kinds := []config.TunnelKind{config.TunnelLocal, config.TunnelRemote, config.TunnelDynamic}
 				labels := make([]string, len(kinds))
 				for i, k := range kinds {
 					labels[i] = tunnelKindLabel(k)
 				}
 				chosen := tunnelKindLabel(f.kind)
-				if ui.Select(c, &chosen, labels).Width(200).Changed() {
+				sel := selectInput(&chosen, labels).Style(style.Width(200))
+				sel.OnChange(func() {
+					defer touch()
 					f.kind = kinds[max(0, slices.Index(labels, chosen))]
-				}
+				})
 			}).Description(kindHint(f.kind))
-			ui.Field(c, locales.FieldListenPort(), func() {
-				input(ui.TextInput(c, &f.listenPort).Width(90).AutoFocus())
+			ui.Field(locales.FieldListenPort(), func() {
+				autoFocusOnce(textInput(&f.listenPort)).OnSubmit(func() {
+					defer touch()
+					te.saveDialog()
+				}).Style(style.Width(90))
 			}).Error(errs[fieldListenPort])
 			loopback := locales.TunnelLoopbackNote()
 			if remoteSide(f.kind) {
@@ -351,18 +372,25 @@ func (te *tunnelEditor) dialogView(c *ui.Context) {
 			if f.public {
 				loopback = ""
 			}
-			ui.Field(c, "", func() {
-				if ui.Checkbox(c, &f.public, locales.TunnelOtherHosts()).Changed() && f.public && strings.TrimSpace(f.listenHost) == "" {
-					f.listenHost = "0.0.0.0"
-				}
+			ui.Field("", func() {
+				cb := checkbox(&f.public, locales.TunnelOtherHosts())
+				cb.OnChange(func() {
+					defer touch()
+					if f.public && strings.TrimSpace(f.listenHost) == "" {
+						f.listenHost = "0.0.0.0"
+					}
+				})
 			}).Description(loopback)
 			if f.public {
-				ui.Field(c, locales.FieldListenAddr(), func() {
-					input(ui.TextInput(c, &f.listenHost).Width(200))
+				ui.Field(locales.FieldListenAddr(), func() {
+					textInput(&f.listenHost).OnSubmit(func() {
+						defer touch()
+						te.saveDialog()
+					}).Style(style.Width(200))
 				}).Error(errs[fieldListenHost])
-				ui.Row(c).Gap(8).Padding(8, 10).Radius(6).Background(theme.Warning.Alpha(0.12)).Children(func() {
-					ui.Icon(c, icons.Get("triangle-alert")).FontSize(15).TextColor(theme.Warning)
-					ui.Text(c, publicWarning(f.kind)).FontSize(12).Grow(1).MinWidth(0)
+				ui.Row().Style(style.Gap(8), style.Padding(8, 10), style.Radius(6), style.Background(theme.Warning.Alpha(0.12))).Children(func() {
+					ui.Icon(icons.Get("triangle-alert")).Style(style.FontSize(15), style.TextColor(theme.Warning))
+					ui.Text(publicWarning(f.kind)).Style(style.FontSize(12), style.Grow(1), style.MinWidth(0))
 				})
 			}
 			if f.kind != config.TunnelDynamic {
@@ -370,29 +398,35 @@ func (te *tunnelEditor) dialogView(c *ui.Context) {
 				if remoteSide(f.kind) {
 					placeholder = locales.TargetHostPlaceholderRemote()
 				}
-				ui.Field(c, locales.FieldTargetHost(), func() {
-					input(ui.TextInput(c, &f.targetHost).Placeholder(placeholder))
+				ui.Field(locales.FieldTargetHost(), func() {
+					textInput(&f.targetHost).Placeholder(placeholder).OnSubmit(func() {
+						defer touch()
+						te.saveDialog()
+					})
 				}).Error(errs[fieldTargetHost])
-				ui.Field(c, locales.FieldTargetPort(), func() {
-					input(ui.TextInput(c, &f.targetPort).Width(90))
+				ui.Field(locales.FieldTargetPort(), func() {
+					textInput(&f.targetPort).OnSubmit(func() {
+						defer touch()
+						te.saveDialog()
+					}).Style(style.Width(90))
 				}).Error(errs[fieldTargetPort])
 			}
-			ui.Field(c, "", func() {
-				ui.Checkbox(c, &f.enabled, locales.TunnelStartWithSession())
+			ui.Field("", func() {
+				checkbox(&f.enabled, locales.TunnelStartWithSession())
 			})
 		})
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			if ui.Button(c, locales.Cancel()).Clicked() {
+		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				te.dialog = false
-			}
-			if ui.PrimaryButton(c, locales.Ok()).Clicked() {
-				submit = true
-			}
+			})
+			ui.PrimaryButton(locales.Ok()).OnClick(func() {
+				defer touch()
+				te.saveDialog()
+			})
 		})
 	})
-	if submit {
-		te.saveDialog()
-	}
 }
 
 // kindHint says what a tunnel of kind does.

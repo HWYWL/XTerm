@@ -6,6 +6,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -46,7 +47,7 @@ type optionPage struct {
 	title  func() string
 	// view builds the page below its title; nil shows that it is still to
 	// come.
-	view func(a *App, c *ui.Context)
+	view func(a *App)
 }
 
 // optionPages are the options window's pages, in the order of its tree,
@@ -129,80 +130,105 @@ func (a *App) openOptions() { a.openWindow(optionsWindow, a.optionsView) }
 
 // optionsView is the options window: the pages, and Done below them.
 // The options apply as they change, so there is nothing to confirm.
-func (a *App) optionsView(c *ui.Context) {
+func (a *App) optionsView() {
 	pages := make([]widgets.NavPage, len(optionPages))
 	for i, p := range optionPages {
-		pages[i] = widgets.NavPage{ID: p.id, Parent: p.parent, Title: p.title, View: func(c *ui.Context) {
+		pages[i] = widgets.NavPage{ID: p.id, Parent: p.parent, Title: p.title, View: func() {
 			if p.view == nil {
-				widgets.Muted(c, locales.OptionsComingLater())
+				widgets.Muted(locales.OptionsComingLater())
 				return
 			}
-			p.view(a, c)
+			p.view(a)
 		}}
 	}
-	ui.Column(c).Fill().Children(func() {
-		widgets.NavPages(c, &a.optionsNav, pages).Grow(1).MinHeight(0)
-		ui.Row(c).Padding(10, 14).Justify(ui.End).BorderWidth(1, 0, 0, 0).BorderColor(theme.Border).Children(func() {
-			if ui.PrimaryButton(c, locales.Done()).Clicked() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.optionsNav.Changed = touch
+		widgets.NavPages(&a.optionsNav, pages).Style(s.Grow(1), s.MinHeight(0))
+		ui.Row().Style(s.Padding(10, 14), s.Justify(s.End), s.BorderColor(theme.Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.PrimaryButton(locales.Done()).OnClick(func() {
+				defer touch()
+
 				a.closeWindow(WindowOptions)
-			}
+			})
 		})
 	})
 }
 
 // generalPage is the General page: the language, the appearance, how
 // tabs open, and what closing the window does.
-func (a *App) generalPage(c *ui.Context) {
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Text(c, locales.SettingsLanguage()).Bold()
+func (a *App) generalPage() {
+	ui.Column().Style(s.Gap(8)).Children(func() {
+		ui.Text(locales.SettingsLanguage()).Style(s.FontWeight(s.Bold))
 		chosen := a.settings.Language
-		ui.RadioGroup(c, func() {
-			ui.Radio(c, &chosen, "", locales.FollowSystem())
+		ui.RadioGroup(func() {
+			radio(&chosen, "", locales.FollowSystem()).OnChange(func() {
+				defer touch()
+				if chosen != a.settings.Language {
+					a.setLanguage(chosen)
+				}
+			})
 			for _, tag := range a.plat.Languages() {
-				ui.Radio(c, &chosen, tag, i18n.Autonym(tag))
+				radio(&chosen, tag, i18n.Autonym(tag)).OnChange(func() {
+					defer touch()
+					if chosen != a.settings.Language {
+						a.setLanguage(chosen)
+					}
+				})
 			}
-		}).Row().Gap(16).Label(locales.SettingsLanguage())
-		if chosen != a.settings.Language {
-			a.setLanguage(chosen)
-		}
+		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.SettingsLanguage())
 	})
-	a.appearanceRow(c)
+	a.appearanceRow()
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsTabsAndWindow()).Bold()
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsTabsAndWindow()).Style(s.FontWeight(s.Bold))
 		autoSelect := !a.settings.NoAutoSelectTab
-		if ui.Checkbox(c, &autoSelect, locales.OptionAutoSelectTab()).Changed() {
+		checkbox(&autoSelect, locales.OptionAutoSelectTab()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.NoAutoSelectTab = !autoSelect })
-		}
+		})
 		// What closing the window does, as the tray's menu sets it too.
 		closeNow := a.CloseAction()
-		ui.RadioGroup(c, func() {
-			ui.Radio(c, &closeNow, config.CloseAsk, locales.OptionCloseAsk())
-			ui.Radio(c, &closeNow, config.CloseTray, locales.OptionCloseTray())
-			ui.Radio(c, &closeNow, config.CloseQuit, locales.OptionCloseQuit())
-		}).Row().Gap(16).Label(locales.OptionCloseAction())
-		if closeNow != a.CloseAction() {
-			a.changeSettings(func() { a.settings.CloseAction = closeNow })
-		}
+		ui.RadioGroup(func() {
+			radio(&closeNow, config.CloseAsk, locales.OptionCloseAsk()).OnChange(func() {
+				defer touch()
+				if closeNow != a.CloseAction() {
+					a.changeSettings(func() { a.settings.CloseAction = closeNow })
+				}
+			})
+			radio(&closeNow, config.CloseTray, locales.OptionCloseTray()).OnChange(func() {
+				defer touch()
+				if closeNow != a.CloseAction() {
+					a.changeSettings(func() { a.settings.CloseAction = closeNow })
+				}
+			})
+			radio(&closeNow, config.CloseQuit, locales.OptionCloseQuit()).OnChange(func() {
+				defer touch()
+				if closeNow != a.CloseAction() {
+					a.changeSettings(func() { a.settings.CloseAction = closeNow })
+				}
+			})
+		}).Style(s.Direction(s.Horizontal), s.Gap(16)).Label(locales.OptionCloseAction())
 		confirm := !a.settings.NoConfirmClose
-		if ui.Checkbox(c, &confirm, locales.OptionConfirmClose()).Changed() {
+		checkbox(&confirm, locales.OptionConfirmClose()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.NoConfirmClose = !confirm })
-		}
-		widgets.Muted(c, locales.OptionConfirmCloseNote()).FontSize(12).PaddingStart(18)
+		})
+		widgets.Muted(locales.OptionConfirmCloseNote()).Style(s.FontSize(12), s.PaddingStart(18))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsConnections()).Bold()
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.OptionKeepAliveBefore())
+	ui.Column().Style(s.Gap(8), s.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsConnections()).Style(s.FontWeight(s.Bold))
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Text(locales.OptionKeepAliveBefore())
 			secs := float64(a.settings.KeepAliveInterval())
-			if ui.NumberInput(c, &secs, 0, config.MaxKeepAliveSeconds, 1).Width(110).Label(locales.OptionKeepAliveLabel()).Changed() {
+			numberInput(&secs, 0, config.MaxKeepAliveSeconds, 1).Style(s.Width(110)).Label(locales.OptionKeepAliveLabel()).OnChange(func() {
+				defer touch()
 				a.changeSettings(func() { a.settings.SetKeepAliveInterval(int(secs)) })
-			}
-			ui.Text(c, locales.OptionKeepAliveAfter())
+			})
+			ui.Text(locales.OptionKeepAliveAfter())
 		})
-		widgets.Muted(c, locales.OptionKeepAliveNote()).FontSize(12)
-		a.agentOption(c)
+		widgets.Muted(locales.OptionKeepAliveNote()).Style(s.FontSize(12))
+		a.agentOption()
 	})
 }
 

@@ -21,6 +21,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -324,7 +325,7 @@ func (a *App) connect(s *Session, secret string) {
 				a.post(func() { a.notify(locales.AgentForwardFailed(describeError(msg))) })
 			}
 		}
-		a.post(func() { a.loggedIn(s.Host) })
+		a.postUI(func() { a.loggedIn(s.Host) })
 		if ctx.Err() != nil { // closed while connecting
 			client.Close()
 			return
@@ -399,29 +400,35 @@ func (a *App) connect(s *Session, secret string) {
 		// channels turn it off.
 		if spec.exec {
 			go monitor.Run(ctx, client, monitor.Interval, func(st monitor.Stats) {
-				a.post(func() {
-					if ctx.Err() == nil {
-						s.stats = st
+				a.postData(func() bool {
+					if ctx.Err() != nil {
+						return false
 					}
+					s.stats = st
+					return true
 				})
 			})
 		}
 		sc, err := remotefs.NewClient(client)
 		if err != nil {
-			a.post(func() { s.files.err = &sftpError{err} })
+			a.postUI(func() {
+			s.files.err = &sftpError{err}
+			a.dataChanged()
+		})
 			return
 		}
 		home, _ := sc.Getwd()
 		if home == "" {
 			home = "/"
 		}
-		a.post(func() {
+		a.postUI(func() {
 			if ctx.Err() != nil {
 				sc.Close()
 				return
 			}
 			s.sftp = sc
 			a.openDir(s, home)
+			a.dataChanged()
 		})
 	}()
 }
@@ -643,7 +650,7 @@ func (s *Session) end() {
 	}
 }
 
-func (s *Session) statusColor(t *ui.Theme) ui.Color {
+func (s *Session) statusColor(t *ui.Theme) style.Color {
 	switch s.status {
 	case statusConnected:
 		return t.Success

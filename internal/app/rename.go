@@ -7,6 +7,7 @@ import (
 
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -78,22 +79,44 @@ func (a *App) renameMenu(m *ui.Menu, s *Session) {
 	if !canRename(s) {
 		return
 	}
-	if m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).Chosen() {
+	m.Item(locales.Rename()).Shortcut(0, ui.KeyF2).OnClick(func() {
+		defer touch()
+
 		a.startRename(s)
-	}
-	if s.name != "" && m.Item(locales.ResetName()).Chosen() {
-		a.endRename(false)
-		s.name = ""
+	})
+	if s.name != "" {
+		m.Item(locales.ResetName()).OnClick(func() {
+			defer touch()
+			a.endRename(false)
+			s.name = ""
+		})
 	}
 }
 
 // renameKey renames the selected session with F2 while the session list
 // has the keyboard focus. The terminal keeps F2 for its programs.
-func (a *App) renameKey(c *ui.Context) {
-	if a.sessList.Shortcut(c, 0, ui.KeyF2) && a.rename.s == nil {
-		if s := a.current(); s != nil {
-			a.startRename(s)
+func (a *App) renameKey() {
+	if a.rename.s != nil {
+		return
+	}
+	l := a.sessList.list
+	if l == nil {
+		return
+	}
+	l.OnShortcut(0, ui.KeyF2, func() {
+		defer touch()
+		if a.rename.s == nil {
+			if s := a.current(); s != nil {
+				a.startRename(s)
+			}
 		}
+	})
+}
+
+// focusSessionList gives the session list the keyboard again.
+func (a *App) focusSessionList() {
+	if a.sessList.list != nil {
+		a.sessList.list.Focus()
 	}
 }
 
@@ -111,36 +134,50 @@ func renamedTooltip(s *Session) string {
 // moving away goes back to the name it had. It takes the keys the list
 // would take (Up, Down, Page Up, Page Down) and the letters it chooses
 // rows by; a press in it selects text rather than dragging the row.
-func (a *App) renameField(c *ui.Context, active bool) {
+func (a *App) renameField(active bool) {
 	r := &a.rename
 	pad := float32(2)
-	in := ui.TextInputBase(c, &r.text).FillWidth().MinWidth(0).
-		Padding(pad, pad*2).Margin(-pad-1, -pad*2-1).Radius(4).
-		Background(theme.Background).Border(1, theme.Accent).TextColor(theme.Text).
-		Label(locales.Rename())
+	attrs := []style.Attr{
+		style.Width(style.Fill), style.MinWidth(0), style.Padding(pad, pad*2),
+		style.Margin(-pad-1, -pad*2-1), style.Radius(4),
+		style.Background(theme.Background), style.BorderWidth(1), style.BorderColor(theme.Accent),
+		style.TextColor(theme.Text),
+	}
 	if active {
-		in.Bold()
+		attrs = append(attrs, style.FontWeight(style.Bold))
 	}
+	in := textInput(&r.text)
+	in.Label(locales.Rename())
+	in.Style(attrs...)
 	for _, k := range []ui.Key{ui.KeyUp, ui.KeyDown, ui.KeyPageUp, ui.KeyPageDown} {
-		in.Shortcut(0, k)
+		k := k
+		in.OnShortcut(0, k, func() {})
 	}
-	switch {
-	case r.fresh:
-		r.fresh = false
-		in.Focus().SetTextSelection(0, len([]rune(r.text)))
-	case in.Submitted():
+	in.OnShortcut(0, ui.KeyEscape, func() {
+		defer touch()
+		a.endRename(false)
+		a.focusSessionList()
+	})
+	in.OnSubmit(func() {
+		defer touch()
 		a.endRename(true)
-		a.sessList.Focus(c) // the keys go to the list again, as in Finder
-	case in.Shortcut(0, ui.KeyEscape):
+		a.focusSessionList()
+	})
+	in.OnPressOutside(func() {
+		defer touch()
 		a.endRename(false)
-		a.sessList.Focus(c)
-	case in.PressedOutside():
-		a.endRename(false)
-	case in.FocusLeft() && !in.FocusWithin():
-		// The focus went elsewhere in the window. The window losing the
-		// keyboard, as the user switches apps, leaves it on the field
-		// (FocusWithin, unlike FocusLeft, does not ask the window), which
-		// keeps it.
-		a.endRename(false)
+	})
+	in.OnFocusLeave(func() {
+		// The window losing the keyboard leaves the focus on the field,
+		// which keeps it; only a move to something else ends renaming.
+		if !in.Focused() {
+			defer touch()
+			a.endRename(false)
+		}
+	})
+	if r.fresh {
+		r.fresh = false
+		setTextSelection(in, 0, len([]rune(r.text)))
 	}
+	in.AutoFocus()
 }

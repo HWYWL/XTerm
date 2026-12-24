@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -176,42 +177,43 @@ func (a *App) switchLeftPanel() {
 // order leftTabs gives them, as plain links, the one shown in the text's
 // color and the others muted. It is a pane of its own, as the row of
 // session tabs is, with the gap of the panes below it.
-func (a *App) leftTabBar(c *ui.Context) {
+func (a *App) leftTabBar() {
 	pages, labels := a.leftTabs()
 	page := a.leftPage()
 	if !slices.Contains(pages, page) {
 		page = pages[0]
 	}
 	top, bottom := glassTone()
-	bar := ui.Row(c).Height(sessionTabBarHeight).PaddingX(6).Gap(theme.Space(1.5)).
-		AlignItems(ui.Center).Radius(sessionTabRadius).Border(1, colors.frame).Clip().
-		Gradient(top, bottom, 180)
+	// TODO(mygo 1.0): .Gradient(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, ui.GradientFill(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := ui.Row().Style(style.Height(sessionTabBarHeight), style.Padding(0, 6, 0, 6), style.Gap(theme.Space(1.5)), style.Align(style.Center), style.Radius(sessionTabRadius), style.BorderWidth(1), style.BorderColor(colors.frame), style.Overflow(style.Clip), ui.GradientFill(ui.LinearGradient{From: top, To: bottom, Angle: 180}))
 	bar.Children(func() {
 		// Each page in a pill of its own, with its corners round as its
 		// height, so that the links show their bounds apart. The pills
 		// share the row alike, the labels centered, so that they fill it
 		// and shrink together when more pages come.
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, p := range pages {
-			pill := ui.Row(c).Basis(0).Grow(1).Shrink(1).MinWidth(0).Height(22).
-				Padding(0, theme.Space(1)).Radius(11).Border(1, theme.Border).
-				AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer)
-			switch {
-			case p == page:
-				pill.Background(theme.Background)
-			case pill.Hovered():
-				pill.Background(theme.SurfaceHover)
+			pillAttrs := []style.Attr{style.Basis(0), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(22), style.Padding(0, theme.Space(1)), style.Radius(11), style.BorderWidth(1), style.BorderColor(theme.Border), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer)}
+			if p == page {
+				pillAttrs = append(pillAttrs, style.Background(theme.Background))
+			} else {
+				pillAttrs = append(pillAttrs, style.Hover(style.Background(theme.SurfaceHover)))
 			}
+			pill := ui.Row().Style(pillAttrs...)
 			pill.Children(func() {
-				t := ui.Text(c, labels[i]).FontSize(11).SingleLine().MinWidth(0)
+				textAttrs := []style.Attr{style.FontSize(11), style.SingleLine(true), style.MinWidth(0)}
 				if p == page {
-					t.TextColor(theme.Text).FontWeight(600)
+					textAttrs = append(textAttrs, style.TextColor(theme.Text), style.FontWeight(style.Semibold))
 				} else {
-					t.TextColor(theme.TextMuted)
+					textAttrs = append(textAttrs, style.TextColor(theme.TextMuted))
 				}
+				ui.Text(labels[i]).Style(textAttrs...)
 			})
-			if pill.Clicked() {
+			pill.OnClick(func() {
+				defer touch()
+
 				a.setLeftPage(p)
-			}
+			})
 		}
 	})
 }
@@ -231,67 +233,78 @@ func (a *App) showMonitorOfConnection() {
 // leftToolBar is the row under the tabs, with the page's own buttons: a
 // local terminal and a new tab over the session list, a new connection over
 // the tree. A page with none has no row.
-func (a *App) leftToolBar(c *ui.Context) {
+func (a *App) leftToolBar() {
 	page := a.leftPage()
 	if page != leftSessions && page != leftConnections {
 		return
 	}
-	ui.Row(c).Padding(0, theme.Space(2), theme.Space(0.5), theme.Space(2)).
-		Gap(2).AlignItems(ui.Center).Children(func() {
-		ui.Spacer(c)
-		a.leftPageButtons(c, page)
+	ui.Row().Style(style.Padding(0, theme.Space(2), theme.Space(0.5), theme.Space(2)), style.Gap(2), style.Align(style.Center)).Children(func() {
+		ui.Spacer()
+		a.leftPageButtons(page)
 	})
 }
 
 // leftPageButtons are the buttons of page, in its row under the tabs: the
 // local terminal and a new tab, or a new connection.
-func (a *App) leftPageButtons(c *ui.Context, page int) {
+func (a *App) leftPageButtons(page int) {
 	switch page {
 	case leftConnections:
-		if headerButton(c, "plus", locales.NewConnection()).Clicked() {
+		headerButton("plus", locales.NewConnection()).OnClick(func() {
+			defer touch()
+
 			m := &a.connTree
 			a.newConnectionIn(m, a.treeTarget(m))
-		}
+		})
 	case leftSessions:
-		if headerButton(c, "square-terminal", locales.LocalTerminal()).Clicked() {
+		headerButton("square-terminal", locales.LocalTerminal()).OnClick(func() {
+			defer touch()
+
 			a.openLocal(nil)
-		}
-		if headerButton(c, "plus", locales.NewTab()).Clicked() {
+		})
+		headerButton("plus", locales.NewTab()).OnClick(func() {
+			defer touch()
+
 			a.NewTab()
-		}
+		})
 	}
 }
 
 // headerButton is a button of the left column's tool row, and of the row of
 // tabs: an icon button a little narrower than the others, so that the row
 // stays compact in a sidebar of the default width.
-func headerButton(c *ui.Context, icon, label string) ui.Element {
-	return widgets.IconButton(c, icon, label).Width(20)
+func headerButton(icon, label string) ui.Element {
+	return widgets.IconButton(icon, label).Style(style.Width(20))
 }
 
 // connectionPage is the Connections page: the search over the tree.
-func (a *App) connectionPage(c *ui.Context) {
+func (a *App) connectionPage() {
 	m := &a.connTree
 	var later []func() // what changes the tree, once it is built
-	ui.Column(c).Grow(1).MinHeight(0).Gap(4).Padding(0, 4, 4, 4).Children(func() {
-		search := ui.SearchField(c, &m.query).Placeholder(locales.SearchConnections()).Label(locales.SearchConnections()).
-			FillWidth().Margin(0, 2)
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(4), style.Padding(0, 4, 4, 4)).Children(func() {
+		search := searchField(&m.query).Placeholder(locales.SearchConnections()).
+			OnSubmit(func() {
+				defer touch()
+
+				a.connectFound(m)
+			}).
+			Style(style.Width(style.Fill), style.Margin(0, 2)).
+			Label(locales.SearchConnections())
 		if a.left.focusSearch {
-			search.Focus()
+			search.AutoFocus()
 			a.left.focusSearch = false
 		}
-		if search.Changed() {
+		search.OnChange(func() {
+			defer touch()
 			a.searchChanged(m)
-		}
-		if search.Shortcut(0, ui.KeyDown) {
+		})
+		search.OnShortcut(0, ui.KeyDown, func() {
+			defer touch()
 			m.focus = true
-		}
-		if search.Submitted() {
-			a.connectFound(m)
-		}
-		a.connTreeView(c, m, &later)
+		})
+		a.connTreeView(m, &later)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if m.saveErr != nil {
-			ui.Text(c, m.saveErr()).TextColor(theme.Danger).FontSize(12).Padding(0, 6)
+			ui.Text(m.saveErr()).Style(style.TextColor(theme.Danger), style.FontSize(12), style.Padding(0, 6))
 		}
 	})
 	for _, fn := range later {
@@ -303,32 +316,39 @@ func (a *App) connectionPage(c *ui.Context) {
 // connTreeView is the page's tree: one column, as the rows of the
 // session list are, with its own arrows (the Prefix of its rows), so
 // that the whole row takes the menu and the drops.
-func (a *App) connTreeView(c *ui.Context, m *managerState, later *[]func()) {
+func (a *App) connTreeView(m *managerState, later *[]func()) {
 	t := a.newManagerTree(m)
-	choose := a.treeFrame(c, m, t)
+	choose := a.treeFrame(m, t)
 	over := managerItem{}
 	drop := a.treeDropZone(m, later, &over)
-	var prefix ui.OutlineRow
-	m.tree.Prefix = func(r ui.OutlineRow) { prefix = r }
-	tree := ui.Outline(c, &m.tree, t.roots(), t.children, func(it managerItem) {
-		a.connTreeRow(c, m, it, prefix, drop, later)
-	}).Grow(1).MinHeight(0)
+	var prefix OutlineRow
+	m.tree.Prefix = func(r OutlineRow) { prefix = r }
+	tree := outlineView(&m.tree, t.roots(), t.children, func(it managerItem) {
+		a.connTreeRow(m, it, prefix, drop, later)
+	}).Style(style.Grow(1), style.MinHeight(0))
+	tree.OnKey(func(ev ui.KeyEvent) bool {
+		switch ev.Key {
+		case ui.KeyUp, ui.KeyDown, ui.KeyLeft, ui.KeyRight, ui.KeyEnter:
+			touch()
+		}
+		return false
+	})
 	drop(tree, managerItem{}, "")
 	m.over = over
 	tree.Children(func() {
 		if t.search && len(t.roots()) == 0 {
-			widgets.Muted(c, locales.NoMatchingHosts()).Padding(8, 10)
+			widgets.Muted(locales.NoMatchingHosts()).Style(style.Padding(8, 10))
 		} else if len(a.hosts.Live()) == 0 && len(a.hosts.Folders) == 0 {
-			widgets.Muted(c, locales.ConnTreeEmpty()).Padding(8, 10)
+			widgets.Muted(locales.ConnTreeEmpty()).Style(style.Padding(8, 10))
 		}
 	})
 	a.newItemsMenu(tree, m, "", later)
-	a.finishTree(c, m, tree, choose, later)
+	a.finishTree(m, tree, choose, later)
 }
 
 // connTreeRow is the row of it, a folder or a host, as deep and open as
 // r says.
-func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.OutlineRow, drop func(ui.Element, managerItem, string), later *[]func()) {
+func (a *App) connTreeRow(m *managerState, it managerItem, r OutlineRow, drop func(ui.Element, managerItem, string), later *[]func()) {
 	var f *config.Folder
 	var h *config.Host
 	into := ""
@@ -347,47 +367,51 @@ func (a *App) connTreeRow(c *ui.Context, m *managerState, it managerItem, r ui.O
 	if m.isChosen(it) {
 		color, muted = theme.AccentText, theme.AccentText.Alpha(0.75)
 	}
-	row := ui.Row(c).Grow(1).MinWidth(0).AlignSelf(ui.Stretch).Gap(5).AlignItems(ui.Center).Padding(4, 8, 4, 4).Radius(4)
+	rowAttrs := []style.Attr{style.Grow(1), style.MinWidth(0), style.AlignSelf(style.Stretch), style.Gap(5), style.Align(style.Center), style.Padding(4, 8, 4, 4), style.Radius(4)}
 	if it == m.over {
-		row.Background(theme.Accent.Alpha(0.14))
+		rowAttrs = append(rowAttrs, style.Background(theme.Accent.Alpha(0.14)))
 	}
+	row := ui.Row().Style(rowAttrs...)
 	drop(row, it, into)
 	// A list choosing one row does not choose it on a right-click: the
 	// menu acts on the row it was opened on, chosen for it.
-	row.ContextMenu(func(menu *ui.Menu) {
-		*later = append(*later, func() {
-			if i := m.rowOfItem(it); i >= 0 {
-				m.row = i
-			}
-		})
-		a.managerItemMenu(c, m, menu, it, later)
+	r.Element().ContextMenu(func(menu *ui.Menu) {
+		if i := m.rowOfItem(it); i >= 0 {
+			m.row = i
+		}
+		a.managerItemMenu(m, menu, it, later)
 	})
 	if h != nil {
 		row.Tooltip(hostTooltip(h))
 	}
 	row.Children(func() {
-		if r.Depth > 0 {
-			ui.Box(c).Width(float32(r.Depth) * connIndent).Shrink(0)
+		if r.Depth() > 0 {
+			ui.Box().Style(style.Width(float32(r.Depth())*connIndent), style.NoShrink(true))
 		}
-		arrow := r.Arrow().Size(16, 16).Center()
-		if r.Branch {
+		arrow := r.Arrow().Style(style.Width(16), style.Height(16), style.Align(style.Center), style.Justify(style.Center))
+		if r.HasChildren() {
 			icon := "chevron-right"
-			if r.Open {
+			if r.Expanded() {
 				icon = "chevron-down"
 			}
+			arrow.OnPointer(func(ev ui.PointerEvent) {
+				if ev.Kind == ui.PointerPress {
+					touch()
+				}
+			})
 			arrow.Children(func() {
-				ui.Icon(c, icons.Get(icon)).FontSize(13).TextColor(muted)
+				ui.Icon(icons.Get(icon)).Style(style.FontSize(13), style.TextColor(muted))
 			})
 		}
 		if f != nil {
-			ui.Icon(c, icons.Get("folder")).FontSize(15).TextColor(folderColor)
-			ui.Text(c, f.Name).SingleLine().MinWidth(0).TextColor(color)
+			ui.Icon(icons.Get("folder")).Style(style.FontSize(15), style.TextColor(folderColor))
+			ui.Text(f.Name).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
 			return
 		}
-		a.hostIcon(c, h, 14, color)
-		ui.Text(c, h.Title()).SingleLine().MinWidth(0).TextColor(color)
+		a.hostIcon(h, 14, color)
+		ui.Text(h.Title()).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
 		if dot, ok := a.sessionDot(h); ok {
-			widgets.StatusDot(c, dot)
+			widgets.StatusDot(dot)
 		}
 	})
 }
@@ -405,7 +429,7 @@ func hostTooltip(h *config.Host) string {
 // sessionDot is the color of the dot of h's row: the color of its
 // sessions' dots in the session list, of one connected, else of one
 // connecting. ok is false when none is.
-func (a *App) sessionDot(h *config.Host) (color ui.Color, ok bool) {
+func (a *App) sessionDot(h *config.Host) (color style.Color, ok bool) {
 	for _, s := range a.sessions {
 		if s.Host == nil || s.Host.ID != h.ID { // a new tab, a local terminal
 			continue

@@ -32,9 +32,9 @@ func TestLeftTabs(t *testing.T) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 
 	// The helper leaves it on the sessions, with the three tabs in the row.
 	if a.left.page != leftSessions {
@@ -63,7 +63,7 @@ func TestLeftTabs(t *testing.T) {
 	if err := tt.Click(locales.System()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.left.page != leftSystem || config.LoadSettings().LeftPanelPage != config.LeftPanelSystem {
 		t.Errorf("page %d, saved %q", a.left.page, config.LoadSettings().LeftPanelPage)
 	}
@@ -78,7 +78,7 @@ func TestLeftTabs(t *testing.T) {
 	if err := tt.Click(locales.ConnectionsPage()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.left.page != leftConnections || config.LoadSettings().LeftPanelPage != config.LeftPanelConnections {
 		t.Errorf("page %d, saved %q", a.left.page, config.LoadSettings().LeftPanelPage)
 	}
@@ -90,7 +90,7 @@ func TestLeftTabs(t *testing.T) {
 	if err := tt.Click(locales.SessionsTab()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.left.page != leftSessions || config.LoadSettings().LeftPanelPage != "" {
 		t.Errorf("page %d, saved %q", a.left.page, config.LoadSettings().LeftPanelPage)
 	}
@@ -101,17 +101,17 @@ func TestLeftTabs(t *testing.T) {
 	// With the monitor in the right column, its tab goes, and the page with
 	// it: the connections stay shown.
 	a.setMonitorOnRight(true)
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.Find(locales.System()); ok {
 		t.Errorf("system tab with the monitor on the right; texts %q", tt.Texts())
 	}
 	a.setLeftPage(leftSystem)
-	tt.Frame()
+	frame(tt)
 	if _, ok := tt.Find(locales.System()); ok {
 		t.Errorf("system page shown with the monitor on the right; texts %q", tt.Texts())
 	}
 	a.setLeftPage(leftConnections)
-	tt.Frame()
+	frame(tt)
 	if a.left.page != leftConnections || !tt.HasText(locales.SearchConnections()) {
 		t.Errorf("page %d with the monitor on the right", a.left.page)
 	}

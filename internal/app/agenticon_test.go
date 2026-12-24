@@ -33,9 +33,9 @@ func agentServer(t *testing.T) (*App, *fakePlatform, *Session, *ui.Tester, *fake
 // agentShown is the agent the row of s shows, as assistive technology
 // sees its logo: "" for none.
 func agentShown(tt *ui.Tester, s *Session) string {
-	tt.Frame()
+	frame(tt)
 	for i := range monitor.Agents {
-		if info, ok := tt.Access(monitor.Agents[i].Name); ok && info.Bounds.W > 0 {
+		if info, ok := tt.AccessNamed(monitor.Agents[i].Name); ok && info.Bounds.W > 0 {
 			return monitor.Agents[i].Name
 		}
 	}
@@ -54,7 +54,7 @@ func TestAgentIcon(t *testing.T) {
 	fd.run(claudeArgs...)
 	tt.Key(0, ui.KeyEnter)
 	p.until(t, "Claude Code", func() bool { return agentShown(tt, s) == "Claude Code" })
-	info, _ := tt.Access("Claude Code")
+	info, _ := tt.AccessNamed("Claude Code")
 	name, ok := tt.Find(s.label())
 	if !ok || info.Bounds.X < name.X+30 || info.Bounds.X+info.Bounds.W > name.X+name.W-20 || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
 		t.Errorf("logo at %+v, name at %+v", info.Bounds, name)
@@ -62,14 +62,14 @@ func TestAgentIcon(t *testing.T) {
 	if info.Bounds.H < 13 || info.Bounds.H > 15 {
 		t.Errorf("logo %v high", info.Bounds.H)
 	}
-	tt.Move(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.MoveTo(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Advance(2 * time.Second)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Claude Code") {
 		t.Errorf("no tooltip; texts %q", tt.Texts())
 	}
-	tt.Move(760, 200)
-	tt.Frame()
+	tt.MoveTo(ui.Point{X: 760, Y: 200})
+	frame(tt)
 
 	// A custom name keeps the logo.
 	s.name = "build"
@@ -244,13 +244,13 @@ func TestAgentIconRows(t *testing.T) {
 	a, p := testApp(t)
 	s := demoSession(a, "web-1", "10.0.0.7")
 	s.pane().shell.agent = &monitor.Agents[0]
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openPanelTab(s, tabFiles)
 	// The panel row first, so that a logo it showed would be the first.
 	a.sessions[0], a.sessions[1] = a.sessions[1], a.sessions[0]
-	tt.Frame()
-	info, ok := tt.Access("Claude Code")
+	frame(tt)
+	info, ok := tt.AccessNamed("Claude Code")
 	name, _ := tt.Find("web-1")
 	if !ok || info.Bounds.Y > name.Y+name.H || info.Bounds.Y+info.Bounds.H < name.Y {
 		t.Errorf("the first logo at %+v, the session's name at %+v", info.Bounds, name)
@@ -294,12 +294,12 @@ func TestAgentIconScreenshots(t *testing.T) {
 				}
 			}
 			a.active = 0
-			tt := ui.NewTester(a.View, 1280, 820)
+			tt := ui.NewTester(a.View, float32(1280), float32(820))
 			tt.SetScale(2)
 			tt.SetLocale(lang)
 			tt.SetDark(dark)
 			p.tt = tt
-			tt.Frame()
+			frame(tt)
 			mode := "light"
 			if dark {
 				mode = "dark"

@@ -14,6 +14,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -72,7 +73,8 @@ func dividers(a *App, tt *ui.Tester) []divider {
 				box, _ := tt.Find(locales.ColName())
 				return mainX() + cardGap + a.treeWidth + 0.5, box.Y + box.H/2
 			},
-			room: func() float32 { return mainW() - 2*cardGap - 1 },
+			// The pane of glass keeps a 1 DIP border on either side.
+			room: func() float32 { return mainW() - 2*cardGap - 2 - 1 },
 		},
 	}
 }
@@ -80,18 +82,18 @@ func dividers(a *App, tt *ui.Tester) []divider {
 // drag drags d's handle by delta DIPs along its axis, in steps.
 func (d divider) drag(tt *ui.Tester, delta float32) {
 	x, y := d.at()
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	for i := float32(1); i <= 4; i++ {
 		if d.vertical {
-			tt.Move(x, y+delta*i/4)
+			tt.MoveTo(ui.Point{X: x, Y: y + delta*i/4})
 		} else {
-			tt.Move(x+delta*i/4, y)
+			tt.MoveTo(ui.Point{X: x + delta*i/4, Y: y})
 		}
 	}
 	if d.vertical {
-		tt.Release(x, y+delta)
+		tt.Release(ui.Point{X: x, Y: y + delta})
 	} else {
-		tt.Release(x+delta, y)
+		tt.Release(ui.Point{X: x + delta, Y: y})
 	}
 }
 
@@ -111,9 +113,9 @@ func splitApp(t *testing.T) (*App, *fakePlatform, *ui.Tester) {
 	a, p := testApp(t)
 	demoSession(a, "web-1", "45.56.78.90")
 	a.active = 0
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	return a, p, tt
 }
 
@@ -125,10 +127,10 @@ func TestDragSplitDividers(t *testing.T) {
 
 			// The pointer shows that it resizes over the handle.
 			x, y := d.at()
-			tt.Move(x, y)
-			want := ui.CursorResizeEW
+			tt.MoveTo(ui.Point{X: x, Y: y})
+			want := style.CursorResizeEW
 			if d.vertical {
-				want = ui.CursorResizeNS
+				want = style.CursorResizeNS
 			}
 			if got := tt.Cursor(); got != want {
 				t.Fatalf("cursor over the divider at (%.1f, %.1f) is %v, want %v", x, y, got, want)
@@ -158,8 +160,7 @@ func TestDragSplitDividers(t *testing.T) {
 			// A double click puts it back at its default.
 			d.drag(tt, -150)
 			x, y = d.at()
-			tt.ClickAt(x, y)
-			tt.ClickAt(x, y)
+			doubleClickAt(tt, ui.Point{X: x, Y: y})
 			def := map[string]float32{"sidebar": defaultSideWidth, "terminal": defaultTerminalPct, "tree": defaultTreeWidth}[name]
 			if !near(*d.size, def) {
 				t.Errorf("double click: size %.2f, want %v", *d.size, def)
@@ -174,7 +175,7 @@ func TestSplitDividersMoveWithArrows(t *testing.T) {
 		// A click on the handle gives the divider the focus without moving it.
 		x, y := d.at()
 		before := d.dips()
-		tt.ClickAt(x, y)
+		tt.ClickAt(ui.Point{X: x, Y: y})
 		if got := d.dips(); got != before {
 			t.Errorf("%s: a click moved it from %.1f to %.1f", d.name, before, got)
 		}
@@ -182,7 +183,7 @@ func TestSplitDividersMoveWithArrows(t *testing.T) {
 		if d.vertical {
 			back, forth = ui.KeyUp, ui.KeyDown
 		}
-		step := theme.Space(2.5)
+		step := float32(10)
 		tt.Key(0, forth)
 		if got := d.dips(); !near(got, before+step) {
 			t.Errorf("%s: %v moved it from %.1f to %.1f, want %.1f", d.name, forth, before, got, before+step)
@@ -236,7 +237,7 @@ func until(t *testing.T, tt *ui.Tester, what string, cond func() bool) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
 		time.Sleep(5 * time.Millisecond)
-		tt.Frame()
+		frame(tt)
 	}
 }
 
@@ -252,7 +253,7 @@ func TestDraggingDividersResizesTerminal(t *testing.T) {
 	}
 	defer term.Close()
 	s.setTerm(term)
-	tt.Frame()
+	frame(tt)
 
 	// told checks that the terminal and the other end have the same size,
 	// and returns it.
@@ -391,14 +392,14 @@ type tabDivider struct {
 
 // handleNear finds a divider's handle from (x, y), moving the pointer by
 // (dx, dy) until it shows cursor, and returns the handle's middle.
-func handleNear(t *testing.T, tt *ui.Tester, x, y, dx, dy float32, cursor ui.Cursor) (float32, float32) {
+func handleNear(t *testing.T, tt *ui.Tester, x, y, dx, dy float32, cursor style.CursorShape) (float32, float32) {
 	t.Helper()
 	x0, y0 := x, y
 	for range 200 {
-		tt.Move(x, y)
+		tt.MoveTo(ui.Point{X: x, Y: y})
 		if tt.Cursor() == cursor {
 			n := float32(0)
-			for tt.Move(x+dx*(n+1), y+dy*(n+1)); tt.Cursor() == cursor; tt.Move(x+dx*(n+1), y+dy*(n+1)) {
+			for tt.MoveTo(ui.Point{X: x + dx*(n+1), Y: y + dy*(n+1)}); tt.Cursor() == cursor; tt.MoveTo(ui.Point{X: x + dx*(n+1), Y: y + dy*(n+1)}) {
 				n++
 			}
 			return x + dx*n/2, y + dy*n/2
@@ -423,18 +424,18 @@ func testTabDividers(t *testing.T, a *App, tt *ui.Tester, ds []tabDivider) {
 			t.Fatalf("%s: starts at %v, want %v", d.name, *d.size, d.def)
 		}
 		x, y := d.at()
-		tt.Press(x, y)
+		tt.Press(ui.Point{X: x, Y: y}, 0)
 		for i := float32(1); i <= 4; i++ {
 			if d.vertical {
-				tt.Move(x, y+10*i)
+				tt.MoveTo(ui.Point{X: x, Y: y + 10*i})
 			} else {
-				tt.Move(x+10*i, y)
+				tt.MoveTo(ui.Point{X: x + 10*i, Y: y})
 			}
 		}
 		if d.vertical {
-			tt.Release(x, y+40)
+			tt.Release(ui.Point{X: x, Y: y + 40})
 		} else {
-			tt.Release(x+40, y)
+			tt.Release(ui.Point{X: x + 40, Y: y})
 		}
 		if *d.size <= d.def {
 			t.Errorf("%s: dragged 40 DIPs, size %v", d.name, *d.size)
@@ -461,8 +462,7 @@ func testTabDividers(t *testing.T, a *App, tt *ui.Tester, ds []tabDivider) {
 	// A double click puts them back, and that is saved too.
 	for _, d := range ds {
 		x, y := d.at()
-		tt.ClickAt(x, y)
-		tt.ClickAt(x, y)
+		doubleClickAt(tt, ui.Point{X: x, Y: y})
 		if *d.size != d.def {
 			t.Errorf("%s: double click: size %v, want %v", d.name, *d.size, d.def)
 		}
@@ -484,14 +484,14 @@ func TestProcessesSplitSizesPersist(t *testing.T) {
 	a, p, s, _, tt := processesApp(t)
 	a.openProcTab(s, s.procs.shown()[0]) // java
 	p.until(t, "the details", func() bool { return !s.procs.tabs[0].loading })
-	tt.Frame()
+	frame(tt)
 	testTabDividers(t, a, tt, []tabDivider{
 		{
 			name: "list", vertical: true, size: &a.processes.listPct, def: defaultProcListPct,
 			at: func() (float32, float32) {
 				// Above the details' tabs.
 				box, _ := tt.Find("7267-java")
-				return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+				return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 			},
 			saved:    func(s config.Settings) float32 { return s.ProcListPercent },
 			restored: func(b *App) float32 { return b.processes.listPct },
@@ -501,7 +501,7 @@ func TestProcessesSplitSizesPersist(t *testing.T) {
 			at: func() (float32, float32) {
 				// Left of the environment's title.
 				box, _ := tt.Find(locales.ProcEnvironment())
-				return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, ui.CursorResizeEW)
+				return handleNear(t, tt, box.X, box.Y+box.H/2, -0.5, 0, style.CursorResizeEW)
 			},
 			saved:    func(s config.Settings) float32 { return s.ProcFieldsPercent },
 			restored: func(b *App) float32 { return b.processes.fieldsPct },
@@ -514,13 +514,13 @@ func TestNetworkSplitSizePersists(t *testing.T) {
 	// In the panel's tab of its own, which shares the sessions' size.
 	a.openPanelTab(s, tabNetwork)
 	a.openNetTab(s, netGroup(t, s, "0.0.0.0:80"))
-	tt.Frame()
+	frame(tt)
 	testTabDividers(t, a, tt, []tabDivider{{
 		name: "list", vertical: true, size: &a.network.listPct, def: defaultNetListPct,
 		at: func() (float32, float32) {
 			// Above the count of the connections, right of the tabs.
 			box, _ := tt.Find("4 connections")
-			return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, ui.CursorResizeNS)
+			return handleNear(t, tt, box.X+box.W/2, box.Y, 0, -0.5, style.CursorResizeNS)
 		},
 		saved:    func(s config.Settings) float32 { return s.NetListPercent },
 		restored: func(b *App) float32 { return b.network.listPct },
@@ -565,7 +565,7 @@ func TestSSHResize(t *testing.T) {
 	h := &config.Host{ID: "test", Addr: hostname, Port: port, User: user, Auth: config.AuthPassword}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = pass
-	tt := ui.NewTester(a.View, winW, winH)
+	tt := ui.NewTester(a.View, float32(winW), float32(winH))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()

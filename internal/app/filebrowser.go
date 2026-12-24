@@ -6,7 +6,7 @@ package app
 
 import (
 	"context"
-	"fmt"
+
 	"path"
 	"slices"
 	"strings"
@@ -14,9 +14,13 @@ import (
 	"finallyshell/internal/remotefs"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
+// TODO(mygo 1.0): OutlineState is gone: ui.Tree and ui.OutlineTable take the items, a key and their children; what is open is .Expanded(set), a *ui.Set of keys
 // browserState is the state of a file panel: the folder shown, its
 // entries, what is chosen, the order of the table, and the tree of the
 // folders above and beside it.
@@ -26,8 +30,8 @@ type browserState struct {
 	entries  []remotefs.Entry
 	loading  bool
 	err      error
-	table    ui.ListState
-	chosen   ui.Selection[string] // names in cwd
+	table    ListState
+	chosen   Selection[string] // names in cwd
 	row      int
 
 	// sort is the order the user chose with a click on a column's header,
@@ -44,10 +48,14 @@ type browserState struct {
 	// later one was asked for is dropped, as it may be older than it.
 	seq uint64
 
-	tree     ui.OutlineState[string]
+	tree     OutlineState[string]
 	treeRow  int
 	subdirs  map[string][]string // the directories in each loaded directory
 	treeBusy map[string]bool
+
+	// dragOverDir is the folder a file drag is over, for outlining it
+	// while files are dropped on it.
+	dragOverDir string
 }
 
 // browserDir lists a folder of the panel's files, folders first and then
@@ -164,9 +172,9 @@ func (a *App) listFolder(f *browserState, read browserDir, ctx context.Context, 
 	seq := f.seq
 	go func() {
 		entries, err := read(ctx, dir)
-		a.post(func() {
+		a.postData(func() bool {
 			if f.seq != seq {
-				return // a later folder was asked for
+				return false // a later folder was asked for
 			}
 			f.loading = false
 			if err != nil {
@@ -174,7 +182,7 @@ func (a *App) listFolder(f *browserState, read browserDir, ctx context.Context, 
 					f.err = &dirError{dir, err}
 					f.pathEdit = f.cwd
 				}
-				return
+				return true
 			}
 			f.err = nil
 			if dir != f.cwd {
@@ -194,18 +202,21 @@ func (a *App) listFolder(f *browserState, read browserDir, ctx context.Context, 
 			}
 			f.reveal = ""
 			// Open the tree down to the directory.
-			for p := dir; ; p = path.Dir(p) {
+			for p := treePath(dir); ; {
 				f.tree.Open.Add(p)
-				if p == "/" {
+				parent := path.Dir(p)
+				if parent == p || p == "/" || p == "." {
 					break
 				}
+				p = parent
 			}
-			for p := path.Dir(dir); p != "/" && f.subdirs[p] == nil; p = path.Dir(p) {
+			for p := path.Dir(dir); p != "/" && p != "." && f.subdirs[p] == nil; p = path.Dir(p) {
 				loadSub(p)
 			}
 			if dir != "/" && f.subdirs["/"] == nil {
 				loadSub("/")
 			}
+			return true
 		})
 	}()
 }
@@ -218,13 +229,14 @@ func (a *App) loadSubdirsInto(f *browserState, read browserDir, ctx context.Cont
 	f.treeBusy[dir] = true
 	go func() {
 		entries, err := read(ctx, dir)
-		a.post(func() {
+		a.postData(func() bool {
 			delete(f.treeBusy, dir)
 			if err != nil {
 				f.subdirs[dir] = []string{}
-				return
+				return true
 			}
 			f.subdirs[dir] = dirNames(dir, entries)
+			return true
 		})
 	}()
 }
@@ -232,9 +244,9 @@ func (a *App) loadSubdirsInto(f *browserState, read browserDir, ctx context.Cont
 // folderTree draws the tree of the folders the panel browses, and opens
 // the one chosen. row adds what the panel does with a folder — a drop
 // target, its menu — and open lists a folder.
-func (a *App) folderTree(c *ui.Context, f *browserState, loadSub func(dir string), row func(ui.Element, string), open func(string)) {
+func (a *App) folderTree(f *browserState, loadSub func(dir string), row func(ui.Element, string), open func(string)) {
 	f.tree.List.Selected = &f.treeRow
-	tree := ui.Outline(c, &f.tree, []string{"/"}, func(dir string) []string {
+	outlineView(&f.tree, []string{"/"}, func(dir string) []string {
 		subs, loaded := f.subdirs[dir]
 		if !loaded {
 			if f.tree.Open.Has(dir) {
@@ -247,31 +259,32 @@ func (a *App) folderTree(c *ui.Context, f *browserState, loadSub func(dir string
 		}
 		return subs
 	}, func(dir string) {
-		line := ui.Row(c).Gap(5).Grow(1).Radius(4)
+		line := ui.Row().Style(style.Gap(5), style.Grow(1), style.Radius(4))
+		line.OnClick(func() {
+			defer touch()
+			if dir != f.cwd {
+				open(dir)
+			}
+		})
 		row(line, dir)
 		line.Children(func() {
 			name := path.Base(dir)
 			// "/" is a folder like any other, not a workspace's root,
 			// which themes give an icon of its own.
-			a.fileIcon(c, name, true, f.tree.Open.Has(dir), false)
-			t := ui.Text(c, name).SingleLine()
+			a.fileIcon(name, true, f.tree.Open.Has(dir), false)
+			t := ui.Text(name).Style(style.SingleLine(true))
 			if dir == f.cwd {
-				t.Bold()
+				t = t.Style(style.FontWeight(style.Bold))
 			}
 		})
-	}).Fill()
-	if tree.Changed() {
-		if dir := f.tree.Item(f.treeRow); dir != "" && dir != f.cwd {
-			open(dir)
-		}
-	}
+	}).Style(style.Width(style.Fill), style.Height(style.Fill))
 }
 
 // browserTable draws the panel's table, in the order chosen, and hands
 // the entry opened to submit. decorate adds what the panel does with the
 // table itself — its menu, its keys — and zone is where files are
 // dropped to upload them.
-func (a *App) browserTable(c *ui.Context, f *browserState, columns []ui.TableColumn, zone ui.Element, submit func(remotefs.Entry), decorate func(ui.Element)) {
+func (a *App) browserTable(f *browserState, columns []ui.TableColumn, zone ui.Element, submit func(remotefs.Entry), decorate func(ui.Element)) {
 	f.table.Sort = &f.sort
 	if f.sort != f.applied {
 		f.sortEntries()
@@ -281,60 +294,70 @@ func (a *App) browserTable(c *ui.Context, f *browserState, columns []ui.TableCol
 	f.table.Selection = &f.chosen
 	f.table.Key = func(i int) any { return entries[i].Name }
 	f.table.Label = func(i int) string { return entries[i].Name }
-	over := zone.FileDragOver() && f.cwd != ""
+	zone.OnFileDragOver(func(over bool) {
+		defer touch()
+		if over {
+			f.dragOverDir = f.cwd
+		} else if f.dragOverDir == f.cwd {
+			f.dragOverDir = ""
+		}
+	})
+	over := f.dragOverDir == f.cwd && f.cwd != ""
 	zone.Children(func() {
-		t := ui.Table(c, &f.table, columns, len(entries), func(row, col int) {
+		t := tableView(&f.table, columns, len(entries), func(row, col int) {
 			e := entries[row]
-			a.fileCell(c, e, col, f.chosen.Has(e.Name))
-		}).Grow(1)
+			a.fileCell(e, col, f.chosen.Has(e.Name))
+		}).Style(style.Grow(1))
 		// A double click or Enter opens a folder, or a file.
-		if t.Submitted() && f.row >= 0 && f.row < len(entries) {
+		if f.table.Submitted() && f.row >= 0 && f.row < len(entries) {
 			submit(entries[f.row])
 		}
 		if decorate != nil {
 			decorate(t)
 		}
 		if over {
-			ui.Text(c, locales.DropToUpload(f.cwd)).Padding(6, 12).Radius(6).
-				Background(theme.Accent).TextColor(theme.AccentText).
-				Attach(ui.AnchorBottom, ui.AnchorBottom).Bottom(12)
+			ui.Text(locales.DropToUpload(f.cwd)).Style(style.Padding(6, 12), style.Radius(6), style.Background(theme.Accent), style.TextColor(theme.AccentText), style.Attach(
+
+				style.AnchorBottom, style.AnchorBottom), style.Bottom(12))
 		}
 	})
 }
 
 // fileCell draws one cell of the panel's table: the name with its icon,
 // the size, the kind, the time, the permissions and the owner.
-func (a *App) fileCell(c *ui.Context, e remotefs.Entry, col int, chosen bool) {
+func (a *App) fileCell(e remotefs.Entry, col int, chosen bool) {
 	switch col {
 	case 0:
 		// A chosen row keeps the table's text color, which shows on
 		// the accent.
-		ui.Row(c).Gap(6).Children(func() {
-			a.entryIcon(c, e)
-			name := ui.Text(c, e.Name).SingleLine()
+		ui.Row().Style(style.Gap(6)).Children(func() {
+			a.entryIcon(e)
+			nameStyle := []style.Attr{style.SingleLine(true)}
 			if e.Broken && !chosen {
-				name.TextColor(theme.Danger)
+				nameStyle = append(nameStyle, style.TextColor(theme.Danger))
 			}
+			ui.Text(e.Name).Style(nameStyle...)
 			if e.Target != "" {
 				// As ls -l shows it; cut before the name.
-				target := ui.Text(c, "→ "+e.Target).SingleLine().Shrink(1).MinWidth(0)
+				targetStyle := []style.Attr{style.SingleLine(true), style.Shrink(1), style.MinWidth(0)}
 				if !chosen {
-					target.TextColor(theme.TextMuted)
+					targetStyle = append(targetStyle, style.TextColor(theme.TextMuted))
 				}
+				ui.Text("→ " + e.Target).Style(targetStyle...)
 			}
 		})
 	case 1:
 		// A broken link has no file to measure.
 		if !e.IsDir() && !e.Broken {
-			ui.Text(c, formatSize(e.Size))
+			ui.Text(formatSize(e.Size))
 		}
 	case 2:
-		ui.Text(c, entryKind(e)).SingleLine()
+		ui.Text(entryKind(e)).Style(style.SingleLine(true))
 	case 3:
-		ui.Text(c, e.ModTime.Format("2006/01/02 15:04")).SingleLine()
+		ui.Text(e.ModTime.Format("2006/01/02 15:04")).Style(style.SingleLine(true))
 	case 4:
-		ui.Text(c, e.Mode.Perm().String()).Font("monospace")
+		ui.Text(e.Mode.Perm().String()).Style(style.Font("monospace"))
 	case 5:
-		ui.Text(c, fmt.Sprintf("%d/%d", e.UID, e.GID))
+		ui.Textf("%d/%d", e.UID, e.GID)
 	}
 }

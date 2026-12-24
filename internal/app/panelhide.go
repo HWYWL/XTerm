@@ -4,6 +4,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -75,10 +76,10 @@ func (a *App) openBottomTab(tab int) {
 
 // collapsedMainArea is the main area while the bottom panel is collapsed:
 // the terminal over the panel's row of tabs.
-func (a *App) collapsedMainArea(c *ui.Context) {
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
-		ui.Column(c).Grow(1).MinHeight(0).FillWidth().Children(func() { a.terminalArea(c) })
-		a.panelTabRow(c, a.bottomTabs(), &a.bottomTab, true)
+func (a *App) collapsedMainArea() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(theme.Background)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() { a.terminalArea() })
+		a.panelTabRow(a.bottomTabs(), &a.bottomTab, true)
 	})
 }
 
@@ -88,14 +89,15 @@ func (a *App) collapsedMainArea(c *ui.Context) {
 // on one opens the panel on it. Under the terminal it has the button
 // that collapses and opens the panel, and the context menu
 // (bottomPanelMenu); a panel row's has neither.
-func (a *App) panelTabRow(c *ui.Context, tabs []bottomTab, tab *int, collapsed bool) {
+func (a *App) panelTabRow(tabs []bottomTab, tab *int, collapsed bool) {
 	underTerminal := !a.current().isPanelTab()
-	row := ui.Row(c).PaddingX(6).AlignItems(ui.Center).BorderColor(colors.line)
+	attrs := []style.Attr{style.Padding(0, 6, 0, 6), style.Align(style.Center), style.BorderColor(colors.line)}
 	if collapsed {
-		row.BorderWidth(1, 0, 0, 0)
+		attrs = append(attrs, style.BorderWidth(1, 0, 0, 0))
 	} else {
-		row.BorderWidth(0, 0, 1, 0)
+		attrs = append(attrs, style.BorderWidth(0, 0, 1, 0))
 	}
+	row := ui.Row().Style(attrs...)
 	if underTerminal {
 		row.ContextMenu(a.bottomPanelMenu)
 	}
@@ -107,18 +109,18 @@ func (a *App) panelTabRow(c *ui.Context, tabs []bottomTab, tab *int, collapsed b
 		// The tabs scroll sideways where they do not fit, as in the
 		// right column, so that the buttons stay in view; the wheel
 		// scrolls them too (tabsWheel).
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Scrollbars(false).
-			TrackScroll(&a.panelTabsScroll).HandleInput(a.tabsWheel).Children(func() {
+		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Scrollbars(false).
+			TrackScroll(a.panelTabsState()).OnScroll(a.tabsWheel).Children(func() {
 			if collapsed {
-				a.collapsedTabs(c, labels, tab)
+				a.collapsedTabs(labels, tab)
 			} else {
-				ui.Tabs(c, tab, labels...)
+				a.tabsLine(tab, labels)
 			}
 		})
 		if underTerminal {
-			a.bottomPanelButton(c)
+			a.bottomPanelButton()
 		}
-		a.panelCornerButton(c, *tab)
+		a.panelCornerButton(*tab)
 	})
 }
 
@@ -126,32 +128,56 @@ func (a *App) panelTabRow(c *ui.Context, tabs []bottomTab, tab *int, collapsed b
 // look with none chosen, as no page shows, and a click on one, the tab
 // of *tab's included, which ui.Tabs would not report, opens the panel on
 // it.
-func (a *App) collapsedTabs(c *ui.Context, labels []string, tab *int) {
+func (a *App) collapsedTabs(labels []string, tab *int) {
+	c := ui.Current()
 	t := c.Theme()
-	chosen := *tab
-	tabs := ui.TabsBase(c, &chosen, len(labels))
-	tabs.List.Gap(t.Space(1)).Children(func() {
-		for i, label := range labels {
-			el := tabs.Tab(i).Padding(t.Space(2), t.Space(3)).FocusRing(false).TextColor(t.TextMuted)
-			if el.Hovered() {
-				el.TextColor(t.Text)
-			}
-			el.Children(func() { ui.Text(c, label).SingleLine() })
-			if el.Clicked() {
-				chosen = i
-			}
+	sig := ui.NewSignal(*tab)
+	ui.Watch(sig.Get, func(n int, _ int) {
+		if n != *tab {
+			*tab = n
+			a.setBottomPanelHidden(false)
+			touch()
 		}
 	})
-	if chosen != *tab || tabs.List.Changed() {
-		*tab = chosen
-		a.setBottomPanelHidden(false)
+	tabs := ui.TabsBase(sig)
+	tabs.List.Style(style.Gap(t.Space(1))).Children(func() {
+		for _, label := range labels {
+			el := tabs.Tab().Style(style.Padding(t.Space(2), t.Space(3)), style.TextColor(style.Palette.TextMuted), style.Hover(style.TextColor(style.Palette.Text))).FocusRing(false)
+			el.Children(func() { ui.Text(label).Style(style.SingleLine(true)) })
+		}
+	})
+}
+
+// tabsLine is the row of tabs over the panel's page, on the tab *tab.
+func (a *App) tabsLine(tab *int, labels []string) {
+	sig := ui.NewSignal(*tab)
+	ui.Watch(sig.Get, func(n int, _ int) {
+		if n != *tab {
+			*tab = n
+			touch()
+		}
+	})
+	ui.Tabs(sig, labels...)
+}
+
+// panelTabsStates keeps the scroll state of each window's panel tabs in
+// MyGo 1.0's ScrollState.
+var panelTabsStates = map[*App]*ui.ScrollState{}
+
+// panelTabsState is the scroll state of the bottom panel's tabs.
+func (a *App) panelTabsState() *ui.ScrollState {
+	st := panelTabsStates[a]
+	if st == nil {
+		st = ui.NewScrollState()
+		panelTabsStates[a] = st
 	}
+	return st
 }
 
 // bottomPanelButton is the button that collapses the bottom panel, a
 // chevron down, or opens it, a chevron up; alone on the right, where it
 // hides beside the terminal, the chevrons point right and left.
-func (a *App) bottomPanelButton(c *ui.Context) {
+func (a *App) bottomPanelButton() {
 	hide, show := "chevron-down", "chevron-up"
 	if a.panelOnRight() && !a.monitorOnRight() {
 		hide, show = "chevron-right", "chevron-left"
@@ -160,9 +186,11 @@ func (a *App) bottomPanelButton(c *ui.Context) {
 	if a.bottomHidden {
 		icon, label = show, locales.ShowPanel()
 	}
-	if widgets.IconButton(c, icon, label).Clicked() {
+	widgets.IconButton(icon, label).OnClick(func() {
+		defer touch()
+
 		a.toggleBottomPanel()
-	}
+	})
 }
 
 // bottomPanelMenu is the context menu of the bottom panel's row of tabs
@@ -172,24 +200,28 @@ func (a *App) bottomPanelMenu(m *ui.Menu) {
 	if a.bottomHidden {
 		label = locales.ShowPanel()
 	}
-	if m.Item(label).Chosen() {
+	m.Item(label).OnClick(func() {
+		defer touch()
+
 		a.toggleBottomPanel()
-	}
+	})
 	m.Separator()
-	if m.Item(a.movePanelLabel()).Chosen() {
+	m.Item(a.movePanelLabel()).OnClick(func() {
+		defer touch()
+
 		a.setPanelOnRight(!a.panelOnRight())
-	}
+	})
 }
 
 // tabsWheel has the vertical wheel, or a vertical swipe of a touchpad,
 // over the panel's tabs scroll them sideways while they do not fit: down
 // toward the last tab. Sideways scrolling, and any while they fit, goes on
 // to the container as it would without it.
-func (a *App) tabsWheel(ev ui.InputEvent) bool {
-	s := &a.panelTabsScroll
-	if ev.Kind != ui.InputScroll || ev.DX != 0 || ev.DY == 0 || s.MaxX <= 0 || ev.Mods&ui.Ctrl != 0 {
+func (a *App) tabsWheel(ev ui.ScrollEvent) bool {
+	s := a.panelTabsState()
+	if ev.DX != 0 || ev.DY == 0 || s.MaxX() <= 0 || ev.Mods&ui.Ctrl != 0 {
 		return false
 	}
-	s.X = min(max(s.X+ev.DY, 0), s.MaxX)
+	s.ScrollTo(min(max(s.X()+ev.DY, 0), s.MaxX()), 0)
 	return true
 }

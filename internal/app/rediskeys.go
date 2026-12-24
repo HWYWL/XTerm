@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -37,111 +38,147 @@ func (a *App) openRedisKeys(s *Session) {
 }
 
 // redisKeysDialogs draws the browser while it is open.
-func (a *App) redisKeysDialogs(c *ui.Context) {
+func (a *App) redisKeysDialogs() {
 	d := a.redisKeysDlg
 	if d == nil {
 		return
 	}
-	open := true
-	ui.Modal(c, &open, func() { a.redisKeysView(c, d, &open) })
-	if !open || d.s.status != statusConnected {
+	if d.s.status != statusConnected {
 		if a.redisKeysDlg == d {
 			a.redisKeysDlg = nil
 		}
+		return
 	}
+	sig := ui.NewSignal(true)
+	ui.Watch(sig.Get, func(on bool, _ bool) {
+		if on {
+			return
+		}
+		if a.redisKeysDlg == d {
+			a.redisKeysDlg = nil
+		}
+		touch()
+	})
+	ui.Dialog(sig, func(_ ui.Element) { a.redisKeysView(d) })
 }
 
-func (a *App) redisKeysView(c *ui.Context, d *redisKeysDialog, open *bool) {
-	ui.Column(c).Width(820).MaxWidth(940).Children(func() {
-		ui.Row(c).Padding(12, 16).Gap(10).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Box(c).Size(3, 18).Radius(2).Background(theme.Accent).Shrink(0)
-			ui.Text(c, locales.RedisKeysTitle()).FontSize(15).Bold().Shrink(0)
-			widgets.Muted(c, d.s.Host.Target()).SingleLine().Shrink(1).MinWidth(0)
-			ui.Spacer(c)
-			if ui.Button(c, locales.Close()).Clicked() {
-				*open = false
-			}
+func (a *App) redisKeysView(d *redisKeysDialog) {
+	ui.Column().Style(style.Width(820), style.MaxWidth(940)).Children(func() {
+		ui.Row().Style(style.Padding(12, 16), style.Gap(10), style.Align(style.Center), style.BorderColor(colors.line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Box().Style(style.Width(3), style.Height(18), style.Radius(2), style.Background(theme.Accent), style.NoShrink(true))
+			ui.Text(locales.RedisKeysTitle()).Style(style.FontSize(15), style.FontWeight(style.Bold), style.NoShrink(true))
+			widgets.Muted(d.s.Host.Target()).Style(style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			ui.Button(locales.Close()).OnClick(func() {
+				defer touch()
+
+				if a.redisKeysDlg == d {
+					a.redisKeysDlg = nil
+				}
+			})
 		})
-		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.TextInput(c, &d.pattern).Label(locales.RedisKeyPattern()).Width(240)
-			if ui.Button(c, locales.RedisScan()).Disabled(d.loading).Clicked() {
+		ui.Row().Style(style.Padding(12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.pattern in a *ui.Signal and pass it
+			textInput(&d.pattern).Label(locales.RedisKeyPattern()).Style(style.Width(240))
+			// TODO(mygo 1.0): this handler changes d.cursor, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(locales.RedisScan()).Disabled(d.loading).OnClick(func() {
+				defer touch()
+
 				d.cursor = "0"
 				a.redisKeysScan(d)
-			}
-			if ui.Button(c, locales.RedisScanMore()).Disabled(d.loading || d.cursor == "0").Clicked() {
+			})
+			ui.Button(locales.RedisScanMore()).Disabled(d.loading || d.cursor == "0").OnClick(func() {
+				defer touch()
+
 				a.redisKeysScan(d)
-			}
+			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.loading {
-				ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
+				ui.Spinner().Style(style.FontSize(14), style.TextColor(theme.TextMuted))
 			}
-			ui.Spacer(c)
+			ui.Spacer()
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.err != "" {
-				ui.Text(c, d.err).FontSize(11).TextColor(theme.Danger).SingleLine().Ellipsis("…")
+				ui.Text(d.err).Style(style.FontSize(11), style.TextColor(theme.Danger), style.SingleLine(true), style.Ellipsis("…"))
 			}
 		})
-		ui.Row(c).Grow(1).MinHeight(360).Children(func() {
-			ui.Column(c).Width(280).FillHeight().BorderWidth(0, 1, 0, 0).BorderColor(colors.line).Children(func() {
-				ui.Scroll(c).Fill().Children(func() {
-					ui.Column(c).Padding(8).Gap(2).Children(func() {
+		ui.Row().Style(style.Grow(1), style.MinHeight(360)).Children(func() {
+			ui.Column().Style(style.Width(280), style.Height(style.Fill), style.BorderColor(colors.line), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+				scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+					ui.Column().Style(style.Padding(8), style.Gap(2)).Children(func() {
 						for _, key := range d.keys {
-							row := ui.Row(c).Height(26).Padding(0, 8).Radius(5).AlignItems(ui.Center).
-								Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(key)
+							attrs := []style.Attr{style.Height(26), style.Padding(0, 8), style.Radius(5), style.Align(style.Center), style.Cursor(style.CursorPointer)}
 							if key == d.selected {
-								row.Background(theme.Accent)
-							} else if row.Hovered() {
-								row.Background(theme.SurfaceHover)
+								attrs = append(attrs, style.Background(theme.Accent))
+							} else {
+								attrs = append(attrs, style.Hover(style.Background(theme.SurfaceHover)))
 							}
+							row := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(key)
 							row.Children(func() {
-								t := ui.Text(c, key).FontSize(11.5).SingleLine().Ellipsis("…")
+								textAttrs := []style.Attr{style.FontSize(11.5), style.SingleLine(true), style.Ellipsis("…")}
 								if key == d.selected {
-									t.TextColor(theme.AccentText)
+									textAttrs = append(textAttrs, style.TextColor(theme.AccentText))
 								}
+								ui.Text(key).Style(textAttrs...)
 							})
-							if row.Clicked() {
+							row.OnClick(func() {
+								defer touch()
+
 								d.selected, d.confirm = key, false
 								a.redisKeysLoad(d, key)
-							}
+							})
 						}
 						if len(d.keys) == 0 && !d.loading {
-							widgets.Muted(c, locales.RedisNoKeys()).FontSize(11.5).Padding(8)
+							widgets.Muted(locales.RedisNoKeys()).Style(style.FontSize(11.5), style.Padding(8))
 						}
 					})
 				})
 			})
-			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Padding(12, 14).Gap(8).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(12, 14), style.Gap(8)).Children(func() {
 				if d.selected == "" {
-					widgets.Muted(c, locales.RedisPickKey())
+					widgets.Muted(locales.RedisPickKey())
 					return
 				}
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, d.selected).FontSize(12).Bold().SingleLine().Ellipsis("…")
-					ui.Spacer(c)
-					widgets.Muted(c, d.kind).FontSize(11)
-					if d.kind == "string" && ui.Button(c, locales.RedisEditKey()).Clicked() {
-						d.editing, d.editMode = d.value, true
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Text(d.selected).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true), style.Ellipsis("…"))
+					ui.Spacer()
+					widgets.Muted(d.kind).Style(style.FontSize(11))
+					if d.kind == "string" {
+						ui.Button(locales.RedisEditKey()).OnClick(func() {
+							defer touch()
+
+							d.editing, d.editMode = d.value, true
+						})
 					}
-					if ui.Button(c, locales.Delete()).Clicked() {
+					ui.Button(locales.Delete()).OnClick(func() {
+						defer touch()
+
 						if d.confirm {
 							a.redisKeysDelete(d)
 						} else {
 							d.confirm = true
 						}
-					}
+					})
 				})
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.confirm {
-					ui.Text(c, locales.RedisDeleteConfirm()).FontSize(11.5).TextColor(theme.Warning).Wrap()
+					ui.Text(locales.RedisDeleteConfirm()).Style(style.FontSize(11.5), style.TextColor(theme.Warning))
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.kind == "string" && d.editMode {
-					ui.TextArea(c, &d.editing).Lines(8, 16).FillWidth()
-					if ui.Button(c, locales.Save()).Clicked() {
+					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.editing in a *ui.Signal and pass it
+					textArea(&d.editing).Lines(8, 16).Style(style.Width(style.Fill))
+					ui.Button(locales.Save()).OnClick(func() {
+						defer touch()
+
 						a.redisKeysSave(d)
-					}
+					})
 				} else if d.kind == "string" {
-					ui.TextArea(c, &d.editing).Lines(8, 16).FillWidth().Disabled(true)
+					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.editing in a *ui.Signal and pass it
+					textArea(&d.editing).Lines(8, 16).Style(style.Width(style.Fill)).Disabled(true)
 				} else {
-					ui.Scroll(c).Fill().Children(func() {
-						ui.Text(c, d.value).FontSize(11.5).Selectable().Wrap()
+					scrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+						ui.Text(d.value).Style(style.FontSize(11.5)).Selectable()
 					})
 				}
 			})

@@ -21,7 +21,7 @@ func TestDangerRules(t *testing.T) {
 
 	a.openPlugin(pluginDanger)
 	w := p.show(t, WindowDangerRules)
-	w.Frame()
+	frame(w)
 	all := len(config.DefaultDangerRules())
 	if all != 14 {
 		t.Errorf("the app has %d rules", all)
@@ -36,6 +36,7 @@ func TestDangerRules(t *testing.T) {
 
 	// A rule of the user's applies from then on, and is kept.
 	a.danger.draft = `(?i)terraform\s+destroy`
+	frame(w)
 	if err := w.Click(locales.DangerAdd()); err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +50,7 @@ func TestDangerRules(t *testing.T) {
 	// What is not a regular expression is refused, and nothing changes.
 	before := len(a.danger.rules)
 	a.danger.draft = "("
+	frame(w)
 	if err := w.Click(locales.DangerAdd()); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +60,7 @@ func TestDangerRules(t *testing.T) {
 
 	// The tag flips the level of the rule it is on, here the first, and the
 	// file keeps it as the user's.
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.DangerHigh()); err != nil {
 		t.Fatal(err)
 	}
@@ -74,21 +76,21 @@ func TestDangerRules(t *testing.T) {
 	if !a.danger.rules[0].Off {
 		t.Error("the first rule stayed on")
 	}
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.DangerOn(all, all+1)) {
 		t.Errorf("the count did not follow; texts %q", w.Texts())
 	}
 	a.setDangerOff(0, false)
 
 	// Every rule off leaves nothing risky, and the button turns them back on.
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.DangerAllOff()); err != nil {
 		t.Fatal(err)
 	}
 	if a.risky("rm -rf /") || a.risky("terraform destroy") || a.risky("shutdown -h now") {
 		t.Error("a rule stayed on after turning them all off")
 	}
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.DangerOn(0, all+1)) || !w.HasText(locales.DangerAllOn()) {
 		t.Errorf("all off: texts %q", w.Texts())
 	}
@@ -101,14 +103,14 @@ func TestDangerRules(t *testing.T) {
 
 	// Removing a rule takes it out of the count, and restoring the defaults
 	// takes the user's rules away.
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.Delete()); err != nil {
 		t.Fatal(err)
 	}
 	if a.danger.rules[0].ID != "rm-home" {
 		t.Errorf("the first rule is %q", a.danger.rules[0].ID)
 	}
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.DangerRestore()); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +140,7 @@ func TestDangerGuard(t *testing.T) {
 		t.Errorf("the line is still %q", s.cmdLine)
 	}
 	w := p.show(t, WindowDangerGuard)
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.DangerRuleShutdown()) || !w.HasText(locales.DangerGuardRunAnyway()) {
 		t.Errorf("the guard's window: %q", w.Texts())
 	}
@@ -155,7 +157,7 @@ func TestDangerGuard(t *testing.T) {
 		t.Fatal("the Enter of a high command went through")
 	}
 	w = p.show(t, WindowDangerGuard)
-	w.Frame()
+	frame(w)
 	if !w.HasText(locales.DangerGuardType(locales.DangerRuleRmRoot())) {
 		t.Errorf("no ask for the name; texts %q", w.Texts())
 	}
@@ -164,7 +166,7 @@ func TestDangerGuard(t *testing.T) {
 		t.Errorf("a command ran without its name typed")
 	}
 	a.guard.typed = locales.DangerRuleRmRoot()
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.DangerGuardRun()); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +179,7 @@ func TestDangerGuard(t *testing.T) {
 	if !a.dangerKey(s, nil, 0, ui.KeyEnter) {
 		t.Fatal("the Enter went through before the cancel")
 	}
-	w.Frame()
+	frame(w)
 	if err := w.Click(locales.DangerGuardCancel()); err != nil {
 		t.Fatal(err)
 	}

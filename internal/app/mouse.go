@@ -8,6 +8,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -98,18 +99,20 @@ func (a *App) changeTerminalSettings(fn func()) {
 
 // mousePage is the Mouse page of the terminal's options: selecting, the
 // right click, links and the wheel.
-func (a *App) mousePage(c *ui.Context) {
-	ui.Column(c).Gap(8).Children(func() {
-		ui.Text(c, locales.MouseSelection()).Bold()
+func (a *App) mousePage() {
+	ui.Column().Style(style.Gap(8)).Children(func() {
+		ui.Text(locales.MouseSelection()).Style(style.FontWeight(style.Bold))
 		on := a.settings.CopyOnSelect
-		if ui.Checkbox(c, &on, locales.OptionCopyOnSelect()).Changed() {
+		cb := checkbox(&on, locales.OptionCopyOnSelect())
+		cb.OnChange(func() {
+			defer touch()
 			a.changeTerminalSettings(func() { a.settings.CopyOnSelect = on })
-		}
-		widgets.Muted(c, locales.OptionCopyOnSelectNote()).FontSize(12).PaddingStart(18)
+		})
+		widgets.Muted(locales.OptionCopyOnSelectNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.MouseRightClick()).Bold()
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.MouseRightClick()).Style(style.FontWeight(style.Bold))
 		labels := make([]string, len(rightClicks))
 		chosen := rightClicks[0].label()
 		for i, rc := range rightClicks {
@@ -118,45 +121,52 @@ func (a *App) mousePage(c *ui.Context) {
 				chosen = labels[i]
 			}
 		}
-		if ui.Select(c, &chosen, labels).Width(320).Label(locales.MouseRightClick()).Changed() {
+		sel := selectInput(&chosen, labels).Style(style.Width(320)).Label(locales.MouseRightClick())
+		sel.OnChange(func() {
+			defer touch()
 			for i, rc := range rightClicks {
 				if labels[i] == chosen {
+					rc := rc
 					a.changeTerminalSettings(func() { a.settings.RightClick = rc.value })
 				}
 			}
-		}
-		widgets.Muted(c, locales.MouseNextConnect()).FontSize(12)
+		})
+		widgets.Muted(locales.MouseNextConnect()).Style(style.FontSize(12))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.MouseLinks()).Bold()
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.MouseLinks()).Style(style.FontWeight(style.Bold))
 		key := "Ctrl"
 		if mouseGOOS == "darwin" {
 			key = "Cmd"
 		}
 		on := !a.settings.NoLinkClick
-		if ui.Checkbox(c, &on, locales.OptionOpenLinks(key)).Changed() {
+		cb := checkbox(&on, locales.OptionOpenLinks(key))
+		cb.OnChange(func() {
+			defer touch()
 			a.changeTerminalSettings(func() { a.settings.NoLinkClick = !on })
-		}
-		widgets.Muted(c, locales.OptionOpenLinksNote()).FontSize(12).PaddingStart(18)
+		})
+		widgets.Muted(locales.OptionOpenLinksNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 
-	ui.Column(c).Gap(8).Padding(8, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.MouseScrolling()).Bold()
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.OptionWheelLines())
+	ui.Column().Style(style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {
+		ui.Text(locales.MouseScrolling()).Style(style.FontWeight(style.Bold))
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.OptionWheelLines())
 			lines := float64(wheelLines(a.settings))
-			if ui.NumberInput(c, &lines, 1, maxWheelLines, 1).Width(90).Label(locales.OptionWheelLines()).Changed() {
+			ni := numberInput(&lines, 1, maxWheelLines, 1).Style(style.Width(90)).Label(locales.OptionWheelLines())
+			ni.OnChange(func() {
+				defer touch()
 				a.changeTerminalSettings(func() {
 					a.settings.WheelLines = int(lines)
 					if a.settings.WheelLines == defaultWheelLines {
 						a.settings.WheelLines = 0 // the default, written as nothing
 					}
 				})
-			}
+			})
 		})
 		if mouseGOOS == "windows" {
-			widgets.Muted(c, locales.OptionWheelLinesWindows()).FontSize(12)
+			widgets.Muted(locales.OptionWheelLinesWindows()).Style(style.FontSize(12))
 		}
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 )
@@ -50,7 +51,7 @@ var (
 	terminalFX     *shader.Shader
 )
 
-func terminalEffect(crt, glow bool, intensity float32) ui.Effect {
+func terminalEffect(crt, glow bool, intensity float32) ui.ElementEffect {
 	if (!crt && !glow) || intensity <= 0 {
 		return nil
 	}
@@ -70,9 +71,9 @@ func terminalEffect(crt, glow bool, intensity float32) ui.Effect {
 }
 
 // terminalEffectsOption is the Terminal page's switches for the effects.
-func (a *App) terminalEffectsOption(c *ui.Context) {
-	ui.Column(c).Gap(8).Padding(16, 0, 0, 0).Children(func() {
-		ui.Text(c, locales.OptionsTerminalEffects()).Bold()
+func (a *App) terminalEffectsOption() {
+	ui.Column().Style(style.Gap(8), style.Padding(16, 0, 0, 0)).Children(func() {
+		ui.Text(locales.OptionsTerminalEffects()).Style(style.FontWeight(style.Bold))
 		preset := "off"
 		switch {
 		case a.settings.TermCRT && a.settings.TermGlow:
@@ -82,26 +83,30 @@ func (a *App) terminalEffectsOption(c *ui.Context) {
 		case a.settings.TermGlow:
 			preset = "glow"
 		}
-		ui.RadioGroup(c, func() {
-			ui.Radio(c, &preset, "off", locales.TermEffectOff())
-			ui.Radio(c, &preset, "crt", locales.TermEffectCRT())
-			ui.Radio(c, &preset, "glow", locales.TermEffectGlow())
-			ui.Radio(c, &preset, "both", locales.TermEffectBoth())
-		}).Row().Gap(16).Label(locales.OptionsTerminalEffects())
-		if preset != effectPreset(a.settings) {
-			a.changeSettings(func() {
-				a.settings.TermCRT = preset == "crt" || preset == "both"
-				a.settings.TermGlow = preset == "glow" || preset == "both"
-			})
+		changed := func() {
+			defer touch()
+			if preset != effectPreset(a.settings) {
+				a.changeSettings(func() {
+					a.settings.TermCRT = preset == "crt" || preset == "both"
+					a.settings.TermGlow = preset == "glow" || preset == "both"
+				})
+			}
 		}
+		ui.RadioGroup(func() {
+			radio(&preset, "off", locales.TermEffectOff()).OnChange(changed)
+			radio(&preset, "crt", locales.TermEffectCRT()).OnChange(changed)
+			radio(&preset, "glow", locales.TermEffectGlow()).OnChange(changed)
+			radio(&preset, "both", locales.TermEffectBoth()).OnChange(changed)
+		}).Style(style.Direction(style.Horizontal), style.Gap(16)).Label(locales.OptionsTerminalEffects())
 		intensity := float64(a.settings.TermEffectIntensity)
 		if intensity <= 0 {
 			intensity = 50
 		}
-		if ui.Slider(c, &intensity, 10, 100).Width(220).Label(locales.TermEffectIntensity()).Changed() {
+		slider(&intensity, 10, 100).Style(style.Width(220)).Label(locales.TermEffectIntensity()).OnChange(func() {
+			defer touch()
 			a.changeSettings(func() { a.settings.TermEffectIntensity = int(intensity) })
-		}
-		widgets.Muted(c, locales.OptionTermEffectsNote()).FontSize(12).PaddingStart(18)
+		})
+		widgets.Muted(locales.OptionTermEffectsNote()).Style(style.FontSize(12), style.PaddingStart(18))
 	})
 }
 

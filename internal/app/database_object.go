@@ -10,6 +10,7 @@ import (
 	"finallyshell/internal/config"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,12 +43,14 @@ func (o *dbObject) word() string {
 // dbPrompt asks for an object's new name.
 type dbPrompt struct {
 	title, label, value string
+	open                bool
 	ok                  func(string)
 }
 
 // dbQuestion asks before dropping or replacing an object.
 type dbQuestion struct {
 	title, body string
+	open        bool
 	yes         func()
 }
 
@@ -421,6 +424,7 @@ func (a *App) dbAskRename(s *Session, obj dbObject) {
 		title: locales.Rename(),
 		label: locales.DatabaseObjectName(),
 		value: obj.name,
+		open:  true,
 		ok:    func(name string) { a.dbRenameObject(s, obj, name) },
 	}
 }
@@ -430,95 +434,128 @@ func (a *App) dbAskDrop(s *Session, obj dbObject) {
 	a.dbQuestion = &dbQuestion{
 		title: locales.Delete(),
 		body:  fmt.Sprintf(locales.DatabaseDeleteBody(), obj.name),
+		open:  true,
 		yes:   func() { a.dbDropObject(s, obj) },
 	}
 }
 
 // dbViewMenu is a view's context menu.
-func (a *App) dbViewMenu(c *ui.Context, m *ui.Menu, s *Session, name string) {
-	if m.Item(locales.DatabaseEditDefinition()).Chosen() {
+func (a *App) dbViewMenu(m *ui.Menu, s *Session, name string) {
+	c := ui.Current()
+	m.Item(locales.DatabaseEditDefinition()).OnClick(func() {
+		defer touch()
+
 		a.dbOpenView(s, name)
-	}
-	if m.Item(locales.DatabaseQueryData()).Chosen() {
+	})
+	m.Item(locales.DatabaseQueryData()).OnClick(func() {
+		defer touch()
+
 		a.dbOpenTable(s, name)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.DatabaseCopyName()).Chosen() {
+	m.Item(locales.DatabaseCopyName()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(name)
-	}
-	if m.Item(locales.Rename()).Chosen() {
+	})
+	m.Item(locales.Rename()).OnClick(func() {
+		defer touch()
+
 		a.dbAskRename(s, dbObject{kind: dbObjectView, name: name})
-	}
-	if m.Item(locales.Delete()).Chosen() {
+	})
+	m.Item(locales.Delete()).OnClick(func() {
+		defer touch()
+
 		a.dbAskDrop(s, dbObject{kind: dbObjectView, name: name})
-	}
+	})
 }
 
 // dbRoutineMenu is a procedure's or function's context menu.
-func (a *App) dbRoutineMenu(c *ui.Context, m *ui.Menu, s *Session, name string) {
-	if m.Item(locales.DatabaseEditDefinition()).Chosen() {
+func (a *App) dbRoutineMenu(m *ui.Menu, s *Session, name string) {
+	c := ui.Current()
+	m.Item(locales.DatabaseEditDefinition()).OnClick(func() {
+		defer touch()
+
 		a.dbOpenRoutine(s, name)
-	}
+	})
 	m.Separator()
-	if m.Item(locales.DatabaseCopyName()).Chosen() {
+	m.Item(locales.DatabaseCopyName()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(name)
-	}
+	})
 	obj := dbObject{kind: routineKindOf(&s.dbState, name), name: name}
-	if m.Item(locales.Rename()).Chosen() {
+	m.Item(locales.Rename()).OnClick(func() {
+		defer touch()
+
 		a.dbAskRename(s, obj)
-	}
-	if m.Item(locales.Delete()).Chosen() {
+	})
+	m.Item(locales.Delete()).OnClick(func() {
+		defer touch()
+
 		a.dbAskDrop(s, obj)
-	}
+	})
 }
 
 // databaseDialogs draws the object prompts over the window.
-func (a *App) databaseDialogs(c *ui.Context) {
-	if p := a.dbPrompt; p != nil {
-		open := true
-		ui.Modal(c, &open, func() {
-			ui.Column(c).Width(360).Gap(12).Children(func() {
-				ui.Text(c, p.title).FontSize(15).Bold()
+func (a *App) databaseDialogs() {
+	if p := a.dbPrompt; p != nil && p.open {
+		modal(&p.open, func() {
+			ui.Column().Style(style.Width(360), style.Gap(12)).Children(func() {
+				ui.Text(p.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 				name := strings.TrimSpace(p.value)
-				submit := ui.TextInput(c, &p.value).Label(p.label).AutoFocus().Submitted()
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					if ui.Button(c, locales.Cancel()).Clicked() {
-						open = false
+				submit := func() {
+					if n := strings.TrimSpace(p.value); n != "" {
+						p.open = false
+						p.ok(n)
 					}
-					if ui.PrimaryButton(c, locales.Ok()).Disabled(name == "").Clicked() {
-						submit = true
-					}
-				})
-				if submit && name != "" {
-					open = false
-					p.ok(name)
 				}
-			})
-		})
-		if !open && a.dbPrompt == p {
-			a.dbPrompt = nil
-		}
-	}
-	if q := a.dbQuestion; q != nil {
-		open := true
-		ui.Modal(c, &open, func() {
-			ui.Column(c).Width(400).Gap(12).Children(func() {
-				ui.Text(c, q.title).FontSize(15).Bold()
-				ui.Text(c, q.body).Wrap()
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					if ui.Button(c, locales.Cancel()).Clicked() {
-						open = false
-					}
-					if ui.PrimaryButton(c, locales.Ok()).Clicked() {
-						open = false
-						q.yes()
-					}
+				autoFocusOnce(textInput(&p.value)).OnSubmit(func() {
+					defer touch()
+
+					submit()
+				}).Label(p.label)
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
+						p.open = false
+					})
+					ui.PrimaryButton(locales.Ok()).Disabled(name == "").OnClick(func() {
+						defer touch()
+
+						submit()
+					})
 				})
 			})
 		})
-		if !open && a.dbQuestion == q {
-			a.dbQuestion = nil
-		}
+	}
+	if p := a.dbPrompt; p != nil && !p.open {
+		a.dbPrompt = nil
+	}
+	if q := a.dbQuestion; q != nil && q.open {
+		modal(&q.open, func() {
+			ui.Column().Style(style.Width(400), style.Gap(12)).Children(func() {
+				ui.Text(q.title).Style(style.FontSize(15), style.FontWeight(style.Bold))
+				ui.Text(q.body)
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					ui.Button(locales.Cancel()).OnClick(func() {
+						defer touch()
+
+						q.open = false
+					})
+					ui.PrimaryButton(locales.Ok()).OnClick(func() {
+						defer touch()
+
+						q.open = false
+						q.yes()
+					})
+				})
+			})
+		})
+	}
+	if q := a.dbQuestion; q != nil && !q.open {
+		a.dbQuestion = nil
 	}
 }
 

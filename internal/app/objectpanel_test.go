@@ -36,7 +36,7 @@ func TestObjectPanel(t *testing.T) {
 		Object: &config.ObjectSettings{Provider: "local", LocalPath: dir},
 	}
 	a.hosts.Add(h)
-	tt := ui.NewTester(func(c *ui.Context) { a.View(c) }, 1280, 820)
+	tt := ui.NewTester(func() { a.View() }, float32(1280), float32(820))
 	tt.SetLocale("en")
 	p.tt = tt
 	a.setLeftPage(leftConnections)
@@ -51,7 +51,7 @@ func TestObjectPanel(t *testing.T) {
 	p.until(t, "the probe", func() bool {
 		return a.current().objectMeter.snapshot().probeState != ""
 	})
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{
 		"files", "notes.txt", "backups/",
 		locales.ObjectOnline(), locales.ObjectSuccess(), locales.ObjectTraffic(),
@@ -80,7 +80,7 @@ func TestObjectPanel(t *testing.T) {
 	if r := tr.rate(); r <= 0 {
 		t.Fatalf("rate %v, since %v", r, time.Since(tr.startAt))
 	}
-	tt.Frame()
+	frame(tt)
 	for _, want := range []string{
 		fmt.Sprintf(locales.ObjectTransfersRunning(), 1), "backup.zip",
 	} {
@@ -95,7 +95,7 @@ func TestObjectPanel(t *testing.T) {
 	}
 	saveShot(t, tt, "object-transfers-en.png")
 	tr.finish(s, nil)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.ObjectClearFinished()) {
 		t.Errorf("no button to clear the finished; texts %q", tt.Texts())
 	}
@@ -103,7 +103,7 @@ func TestObjectPanel(t *testing.T) {
 	// A folder opens, and shows what it holds.
 	a.objectOpen(s, "backups")
 	p.until(t, "the folder", func() bool { return s.objects.cwd == "backups" })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("a.tar.gz") || tt.HasText("notes.txt") {
 		t.Errorf("the folder's entries; texts %q", tt.Texts())
 	}
@@ -128,7 +128,7 @@ func TestEditorSavesObjectHost(t *testing.T) {
 	if err := tt.Click(locales.EditorPageObject()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if a.editor.protocol != editorObject {
 		t.Fatalf("the protocol %q; texts %q", a.editor.protocol, tt.Texts())
 	}
@@ -136,18 +136,18 @@ func TestEditorSavesObjectHost(t *testing.T) {
 		t.Fatalf("the page %q; texts %q", a.editor.nav.Page, tt.Texts())
 	}
 	choose(t, tt, locales.FieldObjectProvider(), locales.ObjectProviderLocal())
-	tt.Frame()
+	frame(tt)
 	if a.editor.objectProvider != config.ObjectLocal {
 		t.Fatalf("the provider %q; texts %q", a.editor.objectProvider, tt.Texts())
 	}
 	dir := t.TempDir()
 	typeInto(t, tt, locales.FieldLocalPath(), dir)
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "editor-object-en.png")
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -169,12 +169,12 @@ func TestEditorObjectRegion(t *testing.T) {
 	if err := tt.Click(locales.ProtocolObject()); err != nil {
 		t.Fatalf("%v; texts %q", err, tt.Texts())
 	}
-	tt.Frame()
+	frame(tt)
 	if a.editor.region != "cn-hangzhou" || a.editor.endpoint != "oss-cn-hangzhou.aliyuncs.com" {
 		t.Fatalf("Aliyun's default: region %q, endpoint %q", a.editor.region, a.editor.endpoint)
 	}
 	choose(t, tt, locales.FieldRegion(), "cn-shanghai")
-	tt.Frame()
+	frame(tt)
 	if a.editor.region != "cn-shanghai" || a.editor.endpoint != "oss-cn-shanghai.aliyuncs.com" {
 		t.Errorf("another region: region %q, endpoint %q", a.editor.region, a.editor.endpoint)
 	}
@@ -182,30 +182,30 @@ func TestEditorObjectRegion(t *testing.T) {
 
 	// AWS's default endpoint is the one for every region.
 	choose(t, tt, locales.FieldObjectProvider(), "AWS S3")
-	tt.Frame()
+	frame(tt)
 	if a.editor.region != "us-east-1" || a.editor.endpoint != "s3.amazonaws.com" {
 		t.Errorf("AWS's default: region %q, endpoint %q", a.editor.region, a.editor.endpoint)
 	}
 	choose(t, tt, locales.FieldRegion(), "eu-west-1")
-	tt.Frame()
+	frame(tt)
 	if a.editor.endpoint != "s3.eu-west-1.amazonaws.com" {
 		t.Errorf("AWS's region: endpoint %q", a.editor.endpoint)
 	}
 
 	// A region the list does not have is typed: MinIO's list is short.
 	choose(t, tt, locales.FieldObjectProvider(), "MinIO")
-	tt.Frame()
+	frame(tt)
 	// A server of one's own says what its region is: what it signs with.
 	if !tt.HasText(locales.ObjectRegionSelfHosted()) {
 		t.Errorf("no note on a self hosted region; texts %q", tt.Texts())
 	}
 	choose(t, tt, locales.FieldRegion(), locales.ObjectRegionCustom())
-	tt.Frame()
+	frame(tt)
 	if !a.editor.regionCustom {
 		t.Fatalf("the region is not typed")
 	}
 	typeInto(t, tt, locales.FieldRegion(), "cn-qingdao")
-	tt.Frame()
+	frame(tt)
 	if a.editor.region != "cn-qingdao" {
 		t.Errorf("the typed region %q", a.editor.region)
 	}

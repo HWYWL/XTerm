@@ -13,6 +13,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -290,96 +291,125 @@ func fileDialogWidth(win int) float32 {
 }
 
 // fileDialogView draws the file dialog, as a modal of the main window.
-func (a *App) fileDialogView(c *ui.Context, d *fileDialog) {
+func (a *App) fileDialogView(d *fileDialog) {
 	win, _ := a.plat.WindowSize(WindowMain)
-	ui.Column(c).Width(fileDialogWidth(win)).Gap(12).Children(func() {
-		ui.Text(c, d.title()).FontSize(16).Bold()
-		submit := false
-		empty := false
+	submit := func() {
+		if d.busy || d.motion.goingOut() || a.fileDlg != d {
+			return
+		}
+		if d.op != opDelete && strings.TrimSpace(d.name) == "" {
+			return
+		}
+		a.runFileDialog(d)
+	}
+	ui.Column().Style(style.Width(fileDialogWidth(win)), style.Gap(12)).Children(func() {
+		ui.Text(d.title()).Style(style.Width(style.Fill), style.FontSize(16), style.FontWeight(style.Bold))
 		if d.op == opDelete {
 			body := locales.DeleteFilesBody(len(d.names))
 			if d.dirs {
 				body = locales.DeleteFoldersBody(len(d.names))
 			}
-			ui.Text(c, body)
+			ui.Text(body)
 		} else {
-			before := d.name
-			in := ui.TextInput(c, &d.name).Label(locales.FolderName()).AutoFocus()
+			in := textInput(&d.name)
 			if d.selectStem {
+				setTextSelection(in, 0, stemLength(d.name, d.isDir))
+			}
+			in.OnChange(func() {
+				defer touch()
 				d.selectStem = false
-				in.SetTextSelection(0, stemLength(d.name, d.isDir))
-			}
-			submit = in.Submitted()
-			if d.name != before {
 				d.err = nil
-			}
-			empty = strings.TrimSpace(d.name) == ""
+			})
+			in.OnSubmit(func() {
+				defer touch()
+				submit()
+			})
+			autoFocusOnce(in.Label(locales.FolderName()))
 		}
 		if d.err != nil {
-			ui.Text(c, fileOpErrorText(d.err)).TextColor(theme.Danger).MaxLines(3)
+			ui.Text(fileOpErrorText(d.err)).Style(style.TextColor(theme.Danger), style.MaxLines(3))
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			if d.busy {
-				ui.Spinner(c)
+				ui.Spinner()
 				if d.op == opDelete {
-					widgets.Muted(c, locales.DeletingFiles())
+					widgets.Muted(locales.DeletingFiles())
 				}
 			}
-			ui.Spacer(c)
-			if ui.Button(c, locales.Cancel()).Clicked() {
+			ui.Spacer()
+			ui.Button(locales.Cancel()).OnClick(func() {
+				defer touch()
+
 				a.closeFileDialog(d)
-			}
+			})
 			ok := locales.Ok()
 			if d.op == opDelete {
 				ok = locales.Delete()
 			}
-			if ui.PrimaryButton(c, ok).Disabled(d.busy || empty).Clicked() {
-				submit = true
-			}
+			empty := d.op != opDelete && strings.TrimSpace(d.name) == ""
+			ui.PrimaryButton(ok).Disabled(d.busy || empty).OnClick(func() {
+				defer touch()
+				submit()
+			})
 		})
-		if submit && !empty && !d.motion.goingOut() && a.fileDlg == d {
-			a.runFileDialog(d)
-		}
 	})
 }
 
 // treeMenu is the context menu of the folder dir in the folder tree: it
 // acts on dir, not on the current folder, and doesn't open it.
-func (a *App) treeMenu(c *ui.Context, m *ui.Menu, s *Session, dir string) {
+func (a *App) treeMenu(m *ui.Menu, s *Session, dir string) {
+	c := ui.Current()
 	f := &s.files
-	if m.Item(locales.OpenFolder()).Chosen() {
+	m.Item(locales.OpenFolder()).OnClick(func() {
+		defer touch()
+
 		a.openDir(s, dir)
-	}
+	})
 	m.Separator()
 	a.uploadMenuItems(m, s, dir)
-	if dir != "/" && m.Item(locales.DownloadAsArchive()).Chosen() {
-		a.downloadDirArchive(s, dir)
+	if dir != "/" {
+		m.Item(locales.DownloadAsArchive()).OnClick(func() {
+			defer touch()
+			a.downloadDirArchive(s, dir)
+		})
 	}
 	m.Separator()
-	if m.Item(locales.NewFolder()).Chosen() {
+	m.Item(locales.NewFolder()).OnClick(func() {
+		defer touch()
+
 		a.askNew(s, dir, opMkdir)
-	}
-	if m.Item(locales.NewFile()).Chosen() {
+	})
+	m.Item(locales.NewFile()).OnClick(func() {
+		defer touch()
+
 		a.askNew(s, dir, opCreate)
-	}
+	})
 	if dir != "/" {
 		m.Separator()
-		if m.Item(locales.Rename()).Chosen() {
+		m.Item(locales.Rename()).OnClick(func() {
+			defer touch()
+
 			a.askRename(s, dir, true)
-		}
-		if m.Item(locales.Delete()).Chosen() {
+		})
+		m.Item(locales.Delete()).OnClick(func() {
+			defer touch()
+
 			a.askDelete(s, path.Dir(dir), []string{path.Base(dir)}, true)
-		}
+		})
 	}
 	m.Separator()
-	if m.Item(locales.Refresh()).Chosen() {
+	m.Item(locales.Refresh()).OnClick(func() {
+		defer touch()
+
 		if dir == f.cwd {
 			a.openDir(s, dir)
 		} else {
 			a.loadSubdirs(s, dir)
 		}
-	}
-	if m.Item(locales.CopyPath()).Chosen() {
+	})
+	m.Item(locales.CopyPath()).OnClick(func() {
+		defer touch()
+
 		c.WriteClipboard(dir)
-	}
+	})
 }

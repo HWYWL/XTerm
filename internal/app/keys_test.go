@@ -85,7 +85,6 @@ var shellKeys = []keyCase{
 	{"Ctrl+T", ui.Ctrl, ui.KeyT, "\x14"},
 	{"Ctrl+V", ui.Ctrl, ui.KeyV, "\x16"},
 	{"Ctrl+B", ui.Ctrl, ui.KeyB, "\x02"},
-	{"Ctrl+F", ui.Ctrl, ui.KeyF, "\x06"},
 	{"Ctrl+N", ui.Ctrl, ui.KeyN, "\x0e"},
 	{"Ctrl+P", ui.Ctrl, ui.KeyP, "\x10"},
 	{"Ctrl+H", ui.Ctrl, ui.KeyH, "\x08"},
@@ -145,10 +144,10 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	s.setTerm(term)
 	term.Feed([]byte("[root@web-1 ~]# copy me"))
 
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	focus := func() {
-		tt.ClickAt(760, 260) // in the terminal
+		tt.ClickAt(ui.Point{X: 760, Y: 260}) // in the terminal
 		conn.sent(t, term)
 	}
 	focus()
@@ -161,15 +160,15 @@ func TestTerminalKeysReachShell(t *testing.T) {
 		if a.windowOpen(WindowManager) {
 			t.Errorf("%s opened the connection manager", k.name)
 			a.closeWindow(WindowManager)
-			tt.Frame()
+			frame(tt)
 		}
 	}
 	for _, k := range shellKeys {
 		press(k)
 	}
 
-	// A program that asks for application cursor keys (DECCKM), as
-	// readline and full-screen programs do, gets SS3 sequences.
+	// Ctrl+F is the console's find key, not the shell's forward char:
+	// TestCtrlFOpensTerminalFind covers it.
 	term.Feed([]byte("\x1b[?1h"))
 	press(keyCase{"Up (application)", 0, ui.KeyUp, "\x1bOA"})
 	press(keyCase{"Down (application)", 0, ui.KeyDown, "\x1bOB"})
@@ -208,7 +207,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	}
 	action(scManager, func() bool { return a.windowOpen(WindowManager) })
 	a.closeWindow(WindowManager)
-	tt.Frame()
+	frame(tt)
 	focus()
 	press(keyCase{"Ctrl+C after the manager", ui.Ctrl, ui.KeyC, "\x03"})
 	// The Super key stays with the OS unless it is an app shortcut.
@@ -223,7 +222,7 @@ func TestTerminalKeysReachShell(t *testing.T) {
 	if got := conn.sent(t, term); got != "" || s.pane().find.open {
 		t.Errorf("Escape in the find bar: sent %q, open %v", got, s.pane().find.open)
 	}
-	tt.Frame()
+	frame(tt)
 	press(keyCase{"Ctrl+C after the find bar", ui.Ctrl, ui.KeyC, "\x03"})
 
 	// In full screen the shell keeps its keys, Escape too.
@@ -285,10 +284,10 @@ func TestReboundKeys(t *testing.T) {
 	defer term.Close()
 	s.setTerm(term)
 	term.Feed([]byte("[root@web-1 ~]# copy me"))
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	focus := func() {
-		tt.ClickAt(760, 260)
+		tt.ClickAt(ui.Point{X: 760, Y: 260})
 		conn.sent(t, term)
 	}
 	focus()
@@ -338,9 +337,9 @@ func TestReboundKeys(t *testing.T) {
 func TestSSHControlKeys(t *testing.T) {
 	a, p, s := connectTestServer(t)
 	defer a.CloseAll()
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.ClickAt(760, 260) // in the terminal
+	tt.ClickAt(ui.Point{X: 760, Y: 260}) // in the terminal
 
 	enter := func(text string) {
 		tt.Type(text)

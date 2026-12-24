@@ -30,13 +30,13 @@ func TestTerminalEffects(t *testing.T) {
 	s.setTerm(term)
 	term.Feed([]byte("INFO service started\n\x1b[31mERROR request failed\x1b[0m\nWARN retrying\n"))
 	a.active = len(a.sessions) - 1
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "terminal-effects-off-en.png")
 
 	a.settings.TermCRT, a.settings.TermGlow = true, true
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "terminal-effects-on-en.png")
 	if terminalEffect(false, false, 0.5) != nil {
 		t.Error("an effect with both switches off")
@@ -53,7 +53,7 @@ func TestHighlightPageUnavailable(t *testing.T) {
 	a.optionsNav.Page = pageHighlight
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.HighlightUnavailable()) {
 		t.Errorf("no reason; texts %q", tt.Texts())
 	}

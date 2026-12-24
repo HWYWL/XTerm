@@ -8,6 +8,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -15,187 +16,191 @@ import (
 // what the port carried and how fast, the errors the line and the app saw,
 // the buffers, the frames' timing, and the lines the device printed
 // (serialmeter.go samples them once a second).
-func (a *App) serialPanel(c *ui.Context, s *Session) {
+func (a *App) serialPanel(s *Session) {
 	m := a.serialMeter(s)
 	v := m.view()
 	h := s.Host
-	ui.Column(c).FillWidth().Padding(10, 10, 8, 10).Gap(6).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			a.hostIcon(c, h, 16, theme.Text)
-			ui.Text(c, h.Title()).FontSize(12).SingleLine().Shrink(1).MinWidth(0)
-			ui.Spacer(c)
-			widgets.StatusDot(c, serialStatusColor(s))
-			ui.Text(c, s.statusText()).FontSize(11).TextColor(serialStatusColor(s)).Shrink(0)
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 8, 10), style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			a.hostIcon(h, 16, theme.Text)
+			ui.Text(h.Title()).Style(style.FontSize(12), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			widgets.StatusDot(serialStatusColor(s))
+			// TODO(mygo 1.0): .TextColor(serialStatusColor(s)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(s.statusText()).Style(style.FontSize(11), style.TextColor(serialStatusColor(s)), style.NoShrink(true))
 		})
 		st := h.SerialPort()
-		widgets.Muted(c, fmt.Sprintf("%s · %d %d %s %s", h.Target(), st.Baud, st.DataBits, st.Parity, st.StopBits)).
-			FontSize(11).SingleLine()
+		widgets.Muted(fmt.Sprintf("%s · %d %d %s %s", h.Target(), st.Baud, st.DataBits, st.Parity, st.StopBits)).
+			Style(style.FontSize(11), style.SingleLine(true))
 
 		// The link: the state, the line's settings, the output pins the
 		// app raises, and the input pins the device does.
-		section(c, locales.SerialLink(), nil)
-		serialRow(c, locales.SerialStatus(), s.statusText(), serialStatusColor(s))
-		serialRow(c, locales.SerialLineState(), serialLineState(v), serialLineStateColor(v))
-		serialRow(c, locales.SerialLine(), fmt.Sprintf("%d %d %s %s",
+		section(locales.SerialLink(), nil)
+		serialRow(locales.SerialStatus(), s.statusText(), serialStatusColor(s))
+		serialRow(locales.SerialLineState(), serialLineState(v), serialLineStateColor(v))
+		serialRow(locales.SerialLine(), fmt.Sprintf("%d %d %s %s",
 			st.Baud, st.DataBits, st.Parity, st.StopBits), theme.TextMuted)
-		ui.Row(c).Gap(6).Children(func() {
-			a.serialPinToggle(c, m, locales.SerialDTR(), v.DTR, m.setDTR)
-			a.serialPinToggle(c, m, locales.SerialRTS(), v.RTS, m.setRTS)
+		ui.Row().Style(style.Gap(6)).Children(func() {
+			a.serialPinToggle(m, locales.SerialDTR(), v.DTR, m.setDTR)
+			a.serialPinToggle(m, locales.SerialRTS(), v.RTS, m.setRTS)
 		})
-		serialPair(c,
+		serialPair(
 			func() {
-				serialModemPin(c, locales.SerialDSR(), v.Bits.DSR, v.BitsOK)
-				serialModemPin(c, locales.SerialDCD(), v.Bits.DCD, v.BitsOK)
+				serialModemPin(locales.SerialDSR(), v.Bits.DSR, v.BitsOK)
+				serialModemPin(locales.SerialDCD(), v.Bits.DCD, v.BitsOK)
 			},
 			func() {
-				serialModemPin(c, locales.SerialCTS(), v.Bits.CTS, v.BitsOK)
-				serialModemPin(c, locales.SerialRI(), v.Bits.RI, v.BitsOK)
+				serialModemPin(locales.SerialCTS(), v.Bits.CTS, v.BitsOK)
+				serialModemPin(locales.SerialRI(), v.Bits.RI, v.BitsOK)
 			})
 
 		// The traffic: the rates of the last second, the curves, and the
 		// totals the port and the day have carried.
-		section(c, locales.SerialTraffic(), func() {
-			widgets.Muted(c, graphWindow()).FontSize(11)
+		section(locales.SerialTraffic(), func() {
+			widgets.Muted(graphWindow()).Style(style.FontSize(11))
 		})
-		ui.Row(c).Gap(10).Margin(2, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "↓ "+formatRate(v.RXRate)).TextColor(colors.rx).FontSize(12).Shrink(0)
-			ui.Text(c, "↑ "+formatRate(v.TXRate)).TextColor(colors.tx).FontSize(12).Shrink(0)
-			ui.Spacer(c)
+		ui.Row().Style(style.Gap(10), style.Margin(2, 0, 0, 0), style.Align(style.Center)).Children(func() {
+			ui.Text("↓ "+formatRate(v.RXRate)).Style(style.TextColor(colors.rx), style.FontSize(12), style.NoShrink(true))
+			ui.Text("↑ "+formatRate(v.TXRate)).Style(style.TextColor(colors.tx), style.FontSize(12), style.NoShrink(true))
+			ui.Spacer()
 			if peak := max(v.PeakRX, v.PeakTX); peak > 0 {
-				widgets.Muted(c, fmt.Sprintf(locales.NetPeak(), formatRate(peak))).FontSize(11)
+				widgets.Muted(fmt.Sprintf(locales.NetPeak(), formatRate(peak))).Style(style.FontSize(11))
 			}
 		})
-		widgets.Curve(c, monitor.HistoryLen, [][]float64{v.RXHist, v.TXHist},
-			[]ui.Color{rxChart, txChart}, 46)
-		serialPair(c,
+		widgets.Curve(monitor.HistoryLen, [][]float64{v.RXHist, v.TXHist},
+			[]style.Color{rxChart, txChart}, 46)
+		serialPair(
 			func() {
-				serialRow(c, "↓ "+locales.SerialTotal(), formatBytes(float64(v.RX)), colors.rx)
-				serialRow(c, "↓ "+locales.SerialToday(), formatBytes(float64(v.DayRX)), theme.Text)
+				serialRow("↓ "+locales.SerialTotal(), formatBytes(float64(v.RX)), colors.rx)
+				serialRow("↓ "+locales.SerialToday(), formatBytes(float64(v.DayRX)), theme.Text)
 			},
 			func() {
-				serialRow(c, "↑ "+locales.SerialTotal(), formatBytes(float64(v.TX)), colors.tx)
-				serialRow(c, "↑ "+locales.SerialToday(), formatBytes(float64(v.DayTX)), theme.Text)
+				serialRow("↑ "+locales.SerialTotal(), formatBytes(float64(v.TX)), colors.tx)
+				serialRow("↑ "+locales.SerialToday(), formatBytes(float64(v.DayTX)), theme.Text)
 			})
 
 		// The errors: the line's, which the driver counts, and the app's.
-		section(c, locales.SerialErrors(), func() {
+		section(locales.SerialErrors(), func() {
 			if !v.ErrsOK {
-				widgets.Muted(c, locales.SerialNoCounts()).FontSize(11)
+				widgets.Muted(locales.SerialNoCounts()).Style(style.FontSize(11))
 			}
 		})
-		serialPair(c,
+		serialPair(
 			func() {
-				serialCount(c, locales.SerialFrameErr(), v.FrameErr, v.ErrsOK)
-				serialCount(c, locales.SerialOverrunErr(), v.OverrunErr, v.ErrsOK)
-				serialCount(c, locales.SerialReadErr(), v.ReadErrs, true)
+				serialCount(locales.SerialFrameErr(), v.FrameErr, v.ErrsOK)
+				serialCount(locales.SerialOverrunErr(), v.OverrunErr, v.ErrsOK)
+				serialCount(locales.SerialReadErr(), v.ReadErrs, true)
 			},
 			func() {
-				serialCount(c, locales.SerialParityErr(), v.ParityErr, v.ErrsOK)
-				serialCount(c, locales.SerialBreakErr(), v.BreakErr, v.ErrsOK)
-				serialCount(c, locales.SerialDrops(), v.Drops, true)
+				serialCount(locales.SerialParityErr(), v.ParityErr, v.ErrsOK)
+				serialCount(locales.SerialBreakErr(), v.BreakErr, v.ErrsOK)
+				serialCount(locales.SerialDrops(), v.Drops, true)
 			})
 
 		// The buffers: the driver's two, and the queue the app writes
 		// through.
-		section(c, locales.SerialBuffers(), nil)
-		serialPair(c,
+		section(locales.SerialBuffers(), nil)
+		serialPair(
 			func() {
-				serialRow(c, locales.SerialInQueue(), serialQueue(v.InQueue, v.QueuesOK), theme.Text)
+				serialRow(locales.SerialInQueue(), serialQueue(v.InQueue, v.QueuesOK), theme.Text)
 			},
 			func() {
-				serialRow(c, locales.SerialOutQueue(), serialQueue(v.OutQueue, v.QueuesOK), theme.Text)
+				serialRow(locales.SerialOutQueue(), serialQueue(v.OutQueue, v.QueuesOK), theme.Text)
 			})
-		serialRow(c, locales.SerialPending(), fmt.Sprintf("%d · %s",
+		serialRow(locales.SerialPending(), fmt.Sprintf("%d · %s",
 			v.PendingChunks, formatBytes(float64(v.PendingBytes))), theme.Text)
-		serialRow(c, locales.SerialQueueAlert(), serialAlert(v), serialAlertColor(v))
+		serialRow(locales.SerialQueueAlert(), serialAlert(v), serialAlertColor(v))
 
 		// The timing: how the frames came, and how long the device has been
 		// quiet.
-		section(c, locales.SerialTiming(), nil)
-		serialPair(c,
+		section(locales.SerialTiming(), nil)
+		serialPair(
 			func() {
-				serialRow(c, locales.SerialLastGap(), serialGap(v.LastGap), theme.Text)
-				serialRow(c, locales.SerialMaxGap(), serialGap(v.MaxGap), theme.Text)
-				serialRow(c, locales.SerialMaxFrame(), serialBytes(v.MaxFrame), theme.Text)
+				serialRow(locales.SerialLastGap(), serialGap(v.LastGap), theme.Text)
+				serialRow(locales.SerialMaxGap(), serialGap(v.MaxGap), theme.Text)
+				serialRow(locales.SerialMaxFrame(), serialBytes(v.MaxFrame), theme.Text)
 			},
 			func() {
-				serialRow(c, locales.SerialAvgGap(), serialGap(v.AvgGap), theme.Text)
-				serialRow(c, locales.SerialAvgFrame(), serialBytes(v.AvgFrame), theme.Text)
+				serialRow(locales.SerialAvgGap(), serialGap(v.AvgGap), theme.Text)
+				serialRow(locales.SerialAvgFrame(), serialBytes(v.AvgFrame), theme.Text)
 			})
-		serialRow(c, locales.SerialLastFrame(), serialIdle(v), serialIdleColor(v))
+		serialRow(locales.SerialLastFrame(), serialIdle(v), serialIdleColor(v))
 
 		// The lines: how many the device printed, the one it is still
 		// printing, and the words of a crash in them.
-		section(c, locales.SerialParse(), nil)
-		serialPair(c,
+		section(locales.SerialParse(), nil)
+		serialPair(
 			func() {
-				serialRow(c, locales.SerialFrames(), formatCount(float64(v.Frames)), theme.Text)
-				serialRow(c, locales.SerialTail(), serialBytes(v.Tail), theme.Text)
+				serialRow(locales.SerialFrames(), formatCount(float64(v.Frames)), theme.Text)
+				serialRow(locales.SerialTail(), serialBytes(v.Tail), theme.Text)
 			},
 			func() {
-				serialRow(c, locales.SerialLines(), formatCount(float64(v.Lines)), theme.Text)
+				serialRow(locales.SerialLines(), formatCount(float64(v.Lines)), theme.Text)
 				on := v.Scan
-				if ui.Checkbox(c, &on, locales.SerialScan()).FontSize(11).Changed() {
+				checkbox(&on, locales.SerialScan()).Style(style.FontSize(11)).OnChange(func() {
+					defer touch()
+
 					m.scan.Store(on)
-				}
+				})
 			})
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			for i, kw := range []string{"panic", "crash", "error"} {
 				color := theme.TextMuted
 				if v.Keywords[i] > 0 {
 					color = assetRed
 				}
-				ui.Text(c, fmt.Sprintf("%s %d", kw, v.Keywords[i])).FontSize(11).
-					TextColor(color).Shrink(0)
+				ui.Textf("%s %d", kw, v.Keywords[i]).Style(style.FontSize(11), style.TextColor(color), style.NoShrink(true))
 			}
 		})
 	})
 }
 
 // serialRow is a label and its value, the value at the end of the line.
-func serialRow(c *ui.Context, label, value string, color ui.Color) {
-	ui.Row(c).Gap(6).Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(theme.TextMuted).Shrink(0).SingleLine()
-		ui.Spacer(c)
-		ui.Text(c, value).FontSize(11.5).TextColor(color).SingleLine().MinWidth(0)
+func serialRow(label, value string, color style.Color) {
+	ui.Row().Style(style.Gap(6)).Children(func() {
+		ui.Text(label).Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.NoShrink(true), style.SingleLine(true))
+		ui.Spacer()
+		ui.Text(value).Style(style.FontSize(11.5), style.TextColor(color), style.SingleLine(true), style.MinWidth(0))
 	})
 }
 
 // serialPair is two columns of rows side by side, so that the narrow panel
 // holds more of them.
-func serialPair(c *ui.Context, left, right func()) {
-	ui.Row(c).Gap(12).Children(func() {
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(left)
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(right)
+func serialPair(left, right func()) {
+	ui.Row().Style(style.Gap(12)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(left)
+		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(2)).Children(right)
 	})
 }
 
 // serialPinToggle is an output pin the app raises and lowers: DTR resets
 // many boards, RTS holds the line of others.
-func (a *App) serialPinToggle(c *ui.Context, m *serialMeter, label string, on bool, set func(bool) error) {
-	if ui.Button(c, label+" "+serialOnOff(on)).FontSize(10).Shrink(0).
-		Tooltip(locales.SerialPinHint()).Clicked() {
+func (a *App) serialPinToggle(m *serialMeter, label string, on bool, set func(bool) error) {
+	ui.Button(label+" "+serialOnOff(on)).Style(style.FontSize(10), style.NoShrink(true)).
+		Tooltip(locales.SerialPinHint()).OnClick(func() {
+		defer touch()
+
 		if err := set(!on); err != nil {
 			a.notify(describeError(err))
 		}
 		a.redraw()
-	}
+	})
 }
 
 // serialModemPin is an input pin of the line: the ones a device or a modem
 // raises.
-func serialModemPin(c *ui.Context, label string, on, known bool) {
-	ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+func serialModemPin(label string, on, known bool) {
+	ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 		if !known {
-			ui.Text(c, label+" —").FontSize(11).TextColor(theme.TextMuted).SingleLine()
+			ui.Text(label+" —").Style(style.FontSize(11), style.TextColor(theme.TextMuted), style.SingleLine(true))
 			return
 		}
 		color := theme.TextMuted
 		if on {
 			color = assetGreen
 		}
-		widgets.StatusDot(c, color)
-		ui.Text(c, label+" "+serialOnOff(on)).FontSize(11).TextColor(color).SingleLine()
+		widgets.StatusDot(color)
+		ui.Text(label+" "+serialOnOff(on)).Style(style.FontSize(11), style.TextColor(color), style.SingleLine(true))
 	})
 }
 
@@ -213,7 +218,7 @@ func serialLineState(v serialView) string {
 }
 
 // serialLineStateColor is red once the line has seen an error.
-func serialLineStateColor(v serialView) ui.Color {
+func serialLineStateColor(v serialView) style.Color {
 	if v.ErrsOK && v.FrameErr+v.ParityErr+v.OverrunErr+v.BreakErr > 0 {
 		return assetRed
 	}
@@ -221,20 +226,20 @@ func serialLineStateColor(v serialView) ui.Color {
 }
 
 // serialCount is an error counter: red once it has counted anything.
-func serialCount(c *ui.Context, label string, n uint64, known bool) {
+func serialCount(label string, n uint64, known bool) {
 	if !known {
-		serialRow(c, label, "—", theme.TextMuted)
+		serialRow(label, "—", theme.TextMuted)
 		return
 	}
 	color := theme.Text
 	if n > 0 {
 		color = assetRed
 	}
-	serialRow(c, label, formatCount(float64(n)), color)
+	serialRow(label, formatCount(float64(n)), color)
 }
 
 // serialStatusColor is the state's colour, as the session row shows it.
-func serialStatusColor(s *Session) ui.Color {
+func serialStatusColor(s *Session) style.Color {
 	switch s.status {
 	case statusConnected:
 		return assetGreen
@@ -292,7 +297,7 @@ func serialAlert(v serialView) string {
 }
 
 // serialAlertColor is the alert's colour: red while it holds.
-func serialAlertColor(v serialView) ui.Color {
+func serialAlertColor(v serialView) style.Color {
 	if v.InQueue >= serialInQueueWarn || v.PendingBytes >= serialPendingWarn || v.Drops > 0 {
 		return assetRed
 	}
@@ -313,7 +318,7 @@ func serialIdle(v serialView) string {
 }
 
 // serialIdleColor is red once the device has stopped sending.
-func serialIdleColor(v serialView) ui.Color {
+func serialIdleColor(v serialView) style.Color {
 	if !v.LastFrame.IsZero() && time.Since(v.LastFrame) > serialIdleWarn {
 		return assetRed
 	}

@@ -9,18 +9,19 @@ import (
 	"finallyshell/internal/wsl"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // wslPage is the editor's page of a WSL host: the distribution on this
 // computer, its account and folder, and a command before its shell.
-func (a *App) wslPage(c *ui.Context, ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
-	ui.Form(c, func() {
-		ui.Fieldset(c, locales.SectionGeneral(), func() {
-			ui.Field(c, locales.FieldName(), func() {
-				input(ui.TextInput(c, &ed.name).Placeholder(locales.FieldWSLNamePlaceholder()))
+func (a *App) wslPage(ed *connEditor, errs map[editorField]string, input func(ui.Element) ui.Element) {
+	ui.Form(func() {
+		ui.Fieldset(locales.SectionGeneral(), func() {
+			ui.Field(locales.FieldName(), func() {
+				input(textInput(&ed.name).Placeholder(locales.FieldWSLNamePlaceholder()).Element)
 			})
-			ui.Field(c, locales.FieldWSLDistro(), func() {
+			ui.Field(locales.FieldWSLDistro(), func() {
 				options := []string{locales.WslDefaultDistro()}
 				found := ed.wslDistro == ""
 				for _, d := range ed.wslDistros {
@@ -36,40 +37,46 @@ func (a *App) wslPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 				if choice == "" {
 					choice = options[0]
 				}
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					if ui.Select(c, &choice, options).Width(220).Changed() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					selectInput(&choice, options).Style(s.Width(220)).OnChange(func() {
+						defer touch()
+
 						if choice == locales.WslDefaultDistro() {
 							ed.wslDistro = ""
 						} else {
 							ed.wslDistro = choice
 						}
-					}
+					})
 					if ed.wslLoading {
-						ui.Row(c).Gap(6).Height(28).Children(func() {
-							ui.Spinner(c).FontSize(14).TextColor(theme.TextMuted)
-							ui.Text(c, locales.WslScanning()).FontSize(12).TextColor(theme.TextMuted)
+						ui.Row().Style(s.Gap(6), s.Height(28)).Children(func() {
+							ui.Spinner().Style(s.FontSize(14), s.TextColor(theme.TextMuted))
+							ui.Text(locales.WslScanning()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 						})
-					} else if ui.Button(c, locales.WslRefresh()).Clicked() {
-						a.loadWSLDistros(ed)
+					} else {
+						ui.Button(locales.WslRefresh()).OnClick(func() {
+							defer touch()
+
+							a.loadWSLDistros(ed)
+						})
 					}
 				})
 				if !wsl.Supported() {
-					ui.Text(c, locales.WslNotInstalled()).FontSize(12).TextColor(theme.TextMuted)
+					ui.Text(locales.WslNotInstalled()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 				} else if len(ed.wslDistros) == 0 {
-					ui.Text(c, locales.WslNoneFound()).FontSize(12).TextColor(theme.TextMuted)
+					ui.Text(locales.WslNoneFound()).Style(s.FontSize(12), s.TextColor(theme.TextMuted))
 				}
 			}).Description(locales.WslHint())
-			ui.Field(c, locales.FieldUser(), func() {
-				input(ui.TextInput(c, &ed.wslUser).Placeholder(locales.FieldWSLUserPlaceholder()))
+			ui.Field(locales.FieldUser(), func() {
+				input(textInput(&ed.wslUser).Placeholder(locales.FieldWSLUserPlaceholder()).Element)
 			}).Description(locales.WslUserHint()).Error(errs[fieldWSLUser])
-			ui.Field(c, locales.FieldWSLDirectory(), func() {
-				input(ui.TextInput(c, &ed.wslDir).Placeholder("/home/me"))
+			ui.Field(locales.FieldWSLDirectory(), func() {
+				input(textInput(&ed.wslDir).Placeholder("/home/me").Element)
 			}).Description(locales.WslDirectoryHint()).Error(errs[fieldWSLDir])
-			ui.Field(c, locales.FieldWSLCommand(), func() {
-				input(ui.TextInput(c, &ed.wslCommand).Placeholder(locales.FieldWSLCommandPlaceholder()))
+			ui.Field(locales.FieldWSLCommand(), func() {
+				input(textInput(&ed.wslCommand).Placeholder(locales.FieldWSLCommandPlaceholder()).Element)
 			}).Description(locales.WslCommandHint())
-			ui.Field(c, locales.FieldNotes(), func() {
-				ui.TextArea(c, &ed.notes).Lines(2, 4)
+			ui.Field(locales.FieldNotes(), func() {
+				textArea(&ed.notes).Lines(2, 4)
 			})
 		})
 	})

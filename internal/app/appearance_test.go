@@ -17,6 +17,7 @@ import (
 	"finallyshell/locales"
 
 	"github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -93,11 +94,11 @@ func (c *lookConn) ResizePixels(cols, rows, cellW, cellH int) error {
 }
 
 // told is the background and the height of a cell the view told.
-func (c *lookConn) told() (ui.Color, int) {
+func (c *lookConn) told() (style.Color, int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.theme == nil {
-		return ui.Color{}, c.cellH
+		return style.Color{}, c.cellH
 	}
 	return c.theme.Background, c.cellH
 }
@@ -209,7 +210,7 @@ func TestLookAppliesToOpenTerminals(t *testing.T) {
 	connecting := demoSession(a, "db-1", "10.0.0.12")
 	made := a.terminalOptions(connecting.Host) // as connecting began
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	light := mustTheme(t, config.DefaultTermTheme).Background
 	until(t, tt, "the first look", func() bool {
@@ -253,7 +254,7 @@ func TestFontPage(t *testing.T) {
 	a.optionsNav.Page = pageFont
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{locales.FontFamily(), locales.FontSize(), locales.FontLineHeight(), locales.FontWeight(), locales.FontLigatures(), locales.LookPreview(), "tester@web-1"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q; texts %q", s, tt.Texts())
@@ -265,7 +266,7 @@ func TestFontPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("Mono")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "options-font-suggestions-en.png")
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("Fira Code")
@@ -287,14 +288,14 @@ func TestFontPage(t *testing.T) {
 	if err := tt.Click(locales.FontWeightRegular()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.FontWeightMedium()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click(locales.FontLigatures()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	want := config.Settings{TermFontFamily: "Fira Code", TermFontSize: 14.5, TermLineHeight: 1.2, TermFontWeight: 500, TermNoLigatures: true, AI: config.DefaultAISettings()}
 	if got := a.settings; !reflect.DeepEqual(got, want) {
 		t.Fatalf("settings %+v, want %+v", got, want)
@@ -332,7 +333,7 @@ func TestColorsPage(t *testing.T) {
 	a.optionsNav.Page = pageColors
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{config.DefaultTermTheme, locales.ThemeDefault(), locales.ThemesSource(), "tester@web-1"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q; texts %q", s, tt.Texts())
@@ -341,7 +342,7 @@ func TestColorsPage(t *testing.T) {
 	saveShot(t, tt, "options-colors-en.png")
 
 	a.look.themeQuery = "dracula"
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Dracula") || tt.HasText(config.DefaultTermTheme) {
 		t.Fatalf("the search shows %q", tt.Texts())
 	}
@@ -351,7 +352,7 @@ func TestColorsPage(t *testing.T) {
 	if err := tt.Click("Dracula"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.settings.TermTheme != "Dracula" || config.LoadSettings().TermTheme != "Dracula" ||
 		a.termTheme.Background != mustTheme(t, config.DefaultTermTheme).Background ||
 		a.termThemeDark.Background != mustTheme(t, "Dracula").Background {
@@ -360,12 +361,12 @@ func TestColorsPage(t *testing.T) {
 	saveShot(t, tt, "options-colors-search-en.png")
 
 	a.look.themeQuery = "no theme is called this"
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.NoMatchingThemes()) || a.settings.TermTheme != "Dracula" {
 		t.Errorf("no match: %q, theme %q", tt.Texts(), a.settings.TermTheme)
 	}
 	a.look.themeQuery = ""
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.LookRestoreDefaults()); err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +400,7 @@ func TestLookPagesInChinese(t *testing.T) {
 		if err := tt.Click(pg.title); err != nil {
 			t.Fatal(err)
 		}
-		tt.Frame()
+		frame(tt)
 		for _, s := range pg.texts {
 			if !tt.HasText(s) {
 				t.Errorf("%s: no %q; texts %q", pg.title, s, tt.Texts())
@@ -411,10 +412,10 @@ func TestLookPagesInChinese(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	main := ui.NewTester(a.View, 1280, 820)
+	main := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = main
 	main.SetLocale("zh-Hans")
-	main.Frame()
+	frame(main)
 	saveShot(t, main, "terminal-background-zh.png")
 }
 
@@ -452,7 +453,7 @@ func chooseImage(t *testing.T, a *App, p *fakePlatform, tt *ui.Tester, path stri
 		t.Fatal("no dialog")
 	}
 	p.until(t, "the image", func() bool { return !a.look.choosing })
-	tt.Frame()
+	frame(tt)
 }
 
 func TestBackgroundImage(t *testing.T) {
@@ -462,7 +463,7 @@ func TestBackgroundImage(t *testing.T) {
 	a.optionsNav.Page = pageBackground
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.BackgroundNone()) {
 		t.Errorf("no image: %q", tt.Texts())
 	}
@@ -490,7 +491,7 @@ func TestBackgroundImage(t *testing.T) {
 		t.Fatalf("image %v, error %v", a.look.image, a.look.imageErr)
 	}
 	a.changeTerminalSettings(func() { a.settings.TermBackgroundOpacity = 45 })
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("45%") {
 		t.Errorf("opacity: %q", tt.Texts())
 	}
@@ -508,9 +509,9 @@ func TestBackgroundImage(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	main := ui.NewTester(a.View, 1280, 820)
+	main := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = main
-	main.Frame()
+	frame(main)
 	saveShot(t, main, "terminal-background-en.png")
 	plain := a.termColors().Background
 	x := int(a.sideWidth) + 500
@@ -519,10 +520,10 @@ func TestBackgroundImage(t *testing.T) {
 		t.Errorf("at %d,%d the plain background %v shows", x, y, px)
 	}
 	a.changeTerminalSettings(func() { a.settings.TermBackgroundFit, a.settings.TermBackgroundOpacity = config.BackgroundTile, 60 })
-	main.Frame()
+	frame(main)
 	saveShot(t, main, "terminal-background-tile-en.png")
 	a.changeTerminalSettings(func() { a.settings.TermBackgroundFit = config.BackgroundContain })
-	main.Frame()
+	frame(main)
 	saveShot(t, main, "terminal-background-contain-en.png")
 
 	// Another image replaces the copy.
@@ -536,14 +537,14 @@ func TestBackgroundImage(t *testing.T) {
 	if err := tt.Click(locales.RemoveImage()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.settings.TermBackground != "" || config.LoadSettings().TermBackground != "" || a.look.image != nil || len(copies(t)) != 0 {
 		t.Fatalf("removed: %q, image %v, copies %v", a.settings.TermBackground, a.look.image, copies(t))
 	}
 	if !tt.HasText(locales.BackgroundNone()) {
 		t.Errorf("after removing: %q", tt.Texts())
 	}
-	main.Frame()
+	frame(main)
 	if px := main.Image().RGBAAt(x, y); px.R != plain.R || px.G != plain.G || px.B != plain.B {
 		t.Errorf("at %d,%d %v, not the plain background %v", x, y, px, plain)
 	}
@@ -557,7 +558,7 @@ func TestBackgroundImageErrors(t *testing.T) {
 	a.optionsNav.Page = pageBackground
 	a.openOptions()
 	tt := p.show(t, WindowOptions)
-	tt.Frame()
+	frame(tt)
 
 	good := filepath.Join(dir, "good.png")
 	writeImage(t, good, 40, 30)
@@ -628,7 +629,7 @@ func TestDefaultTerminalThemesFollowAppearance(t *testing.T) {
 
 func TestTerminalBackgroundFollowsAppearance(t *testing.T) {
 	a, p := testApp(t)
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	s := demoSession(a, "web", "web.example")
 	done := make(chan struct{})
@@ -639,20 +640,20 @@ func TestTerminalBackgroundFollowsAppearance(t *testing.T) {
 	t.Cleanup(func() { term.Close(); close(done) })
 	s.setTerm(term)
 	a.active = len(a.sessions) - 1
-	tt.Frame()
+	frame(tt)
 	tt.SetDark(false)
-	tt.Frame()
+	frame(tt)
 	light := terminalDominantColor(tt)
 	tt.SetDark(true)
-	tt.Frame()
+	frame(tt)
 	dark := terminalDominantColor(tt)
 	if light == dark {
 		t.Fatalf("terminal background %v in both appearances", light)
 	}
-	if want := mustTheme(t, "Sequoia Retro Light").Background; ui.RGBA(light.R, light.G, light.B, 255) != want {
+	if want := mustTheme(t, "Sequoia Retro Light").Background; style.RGBA(light.R, light.G, light.B, 255) != want {
 		t.Errorf("light terminal background %v, want %v", light, want)
 	}
-	if want := mustTheme(t, "Sequoia Retro Dark").Background; ui.RGBA(dark.R, dark.G, dark.B, 255) != want {
+	if want := mustTheme(t, "Sequoia Retro Dark").Background; style.RGBA(dark.R, dark.G, dark.B, 255) != want {
 		t.Errorf("dark terminal background %v, want %v", dark, want)
 	}
 }
@@ -661,11 +662,12 @@ func TestTerminalBackgroundFollowsAppearance(t *testing.T) {
 // has, which is its background whatever the prompt wrote in it.
 func terminalDominantColor(tt *ui.Tester) color.RGBA {
 	counts := map[color.RGBA]int{}
-	b := tt.Image().Bounds()
+	img := tt.Image()
+	b := img.Bounds()
 	for y := 100; y < 500; y += 10 {
 		for x := 300; x < 950; x += 10 {
 			if x < b.Max.X && y < b.Max.Y {
-				counts[tt.Image().RGBAAt(x, y)]++
+				counts[img.RGBAAt(x, y)]++
 			}
 		}
 	}

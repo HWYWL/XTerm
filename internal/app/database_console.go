@@ -11,6 +11,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -18,43 +19,48 @@ import (
 // databaseArea is a database tab: the schema browser, the query tabs, the
 // SQL editor and the result grid, with the assistant under them when it
 // is open.
-func (a *App) databaseArea(c *ui.Context, s *Session) {
+func (a *App) databaseArea(s *Session) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if s.status != statusConnected || (s.db == nil && s.dbState.mongo == nil) {
-		ui.Column(c).Fill().Padding(16).Gap(8).Children(func() {
-			widgets.Muted(c, s.statusText())
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Padding(16), mygostyle.Gap(8)).Children(func() {
+			widgets.Muted(s.statusText())
 			if s.err != nil {
-				ui.Text(c, s.err.Error()).TextColor(theme.Danger).Selectable().Wrap()
+				ui.Text(s.err.Error()).Style(mygostyle.TextColor(theme.Danger)).Selectable()
 			}
 		})
 		return
 	}
-	a.databaseConsole(c, s)
+	a.databaseConsole(s)
 }
 
 // databaseConsole is the schema browser beside the query tabs, the editor
 // and the result grid, with the assistant's panel under them.
-func (a *App) databaseConsole(c *ui.Context, s *Session) {
+func (a *App) databaseConsole(s *Session) {
 	st := &s.dbState
 	s.databaseStateInit()
-	a.saveDBQueriesAtRest(c, s)
+	a.saveDBQueriesAtRest(s)
 	workspace := func() {
-		ui.Row(c).Fill().MinHeight(0).Gap(cardGap).Children(func() {
-			a.databaseSidebar(c, s)
-			ui.Column(c).Grow(1).MinWidth(0).Fill().MinHeight(0).Clip().Children(func() {
-				a.dbQueryTabs(c, s)
-				ui.SplitVerticalPercent(c, &st.pct, func() {
-					a.dbEditor(c, s)
+		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0), mygostyle.Gap(cardGap)).Children(func() {
+			a.databaseSidebar(s)
+			ui.Column().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+				a.dbQueryTabs(s)
+				// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep st.pct in a *ui.Signal and pass it
+				splitPanes(&st.pct, true, true, func() {
+					a.dbEditor(s)
 				}, func() {
-					a.dbResult(c, s)
-				}).Fill().MinHeight(0)
+					a.dbResult(s)
+				}).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0))
 			})
 		})
 	}
-	ui.Column(c).Fill().Padding(cardGap).Children(func() {
+	ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Padding(cardGap)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.aiOpen {
-			ui.SplitVerticalPercent(c, &st.aiPct, workspace, func() {
-				a.dbAIDock(c, s)
-			}).SplitReset(68).Fill()
+			// TODO(mygo 1.0): ui.SplitVerticalPercent takes a signal in 1.0, not a pointer: keep st.aiPct in a *ui.Signal and pass it
+			// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+			splitPanes(&st.aiPct, true, true, workspace, func() {
+				a.dbAIDock(s)
+			}).Reset(68).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill))
 			return
 		}
 		workspace()
@@ -62,58 +68,64 @@ func (a *App) databaseConsole(c *ui.Context, s *Session) {
 }
 
 // dbAIDock is the assistant under the console, as SSH's bottom panel.
-func (a *App) dbAIDock(c *ui.Context, s *Session) {
-	cardInset(c, 4, ui.Color{}, func() {
-		ui.Column(c).Fill().MinHeight(0).Children(func() {
-			ui.Row(c).Height(33).PaddingX(8).Gap(6).AlignItems(ui.Center).Shrink(0).
-				BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-				tab := ui.Row(c).Height(23).Padding(0, 9).Gap(5).Radius(4).AlignItems(ui.Center).
-					Background(theme.SurfaceHover)
+func (a *App) dbAIDock(s *Session) {
+	cardInset(4, mygostyle.Color{}, func() {
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0)).Children(func() {
+			ui.Row().Style(mygostyle.Height(33), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
+				tab := ui.Row().Style(mygostyle.Height(23), mygostyle.Padding(0, 9), mygostyle.Gap(5), mygostyle.Radius(4), mygostyle.Align(mygostyle.Center), mygostyle.Background(theme.SurfaceHover))
 				tab.Children(func() {
-					ui.Icon(c, icons.Get("sparkles")).FontSize(12).TextColor(theme.Accent)
-					ui.Text(c, locales.Ai()).FontSize(11.5).Bold().TextColor(theme.Text)
+					ui.Icon(icons.Get("sparkles")).Style(mygostyle.FontSize(12), mygostyle.TextColor(theme.Accent))
+					ui.Text(locales.Ai()).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(mygostyle.Bold), mygostyle.TextColor(theme.Text))
 				})
-				ui.Spacer(c)
-				if widgets.IconButton(c, "x", locales.Close()).Clicked() {
+				ui.Spacer()
+				// TODO(mygo 1.0): this handler changes s.dbState.aiOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				widgets.IconButton("x", locales.Close()).OnClick(func() {
+					defer touch()
+
 					s.dbState.aiOpen = false
-				}
+				})
 			})
-			a.aiPanel(c)
+			a.aiPanel()
 		})
 	})
 }
 
 // databaseSidebar is the 数据源 pane: the connection's schema, searchable,
 // with a table's columns under it.
-func (a *App) databaseSidebar(c *ui.Context, s *Session) {
-	ui.Column(c).Width(268).MinWidth(220).FillHeight().Children(func() {
-		cardInset(c, 0, ui.Color{}, func() { a.databaseSidebarBody(c, s) })
+func (a *App) databaseSidebar(s *Session) {
+	ui.Column().Style(mygostyle.Width(268), mygostyle.MinWidth(220), mygostyle.Height(mygostyle.Fill)).Children(func() {
+		cardInset(0, mygostyle.Color{}, func() { a.databaseSidebarBody(s) })
 	})
 }
 
 // databaseSidebarBody is the sidebar's content in its card.
-func (a *App) databaseSidebarBody(c *ui.Context, s *Session) {
+func (a *App) databaseSidebarBody(s *Session) {
 	st := &s.dbState
-	ui.Column(c).Fill().Background(colors.sidebar).Children(func() {
-		ui.Row(c).Height(34).Padding(0, 8, 0, 12).AlignItems(ui.Center).Grow(0).
-			BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-			ui.Text(c, locales.DatabaseSources()).FontSize(11).Bold().TextColor(theme.TextMuted).Grow(1)
-			if widgets.IconButton(c, "plus", locales.DatabaseNewConnection()).Clicked() {
+	ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Background(colors.sidebar)).Children(func() {
+		ui.Row().Style(mygostyle.Height(34), mygostyle.Padding(0, 8, 0, 12), mygostyle.Align(mygostyle.Center), mygostyle.Grow(0), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(locales.DatabaseSources()).Style(mygostyle.FontSize(11), mygostyle.FontWeight(mygostyle.Bold), mygostyle.TextColor(theme.TextMuted), mygostyle.Grow(1))
+			widgets.IconButton("plus", locales.DatabaseNewConnection()).OnClick(func() {
+				defer touch()
+
 				a.newDatabaseConnection()
-			}
-			if widgets.IconButton(c, "refresh-cw", locales.DatabaseReload()).Clicked() {
+			})
+			widgets.IconButton("refresh-cw", locales.DatabaseReload()).OnClick(func() {
+				defer touch()
+
 				a.dbReload(s)
-			}
+			})
 		})
-		ui.Box(c).Padding(6, 8, 7, 8).Children(func() {
-			ui.SearchField(c, &st.search).Placeholder(locales.DatabaseSearch()).FillWidth()
+		ui.Box().Style(mygostyle.Padding(6, 8, 7, 8)).Children(func() {
+			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep st.search in a *ui.Signal and pass it
+			searchField(&st.search).Placeholder(locales.DatabaseSearch()).Style(mygostyle.Width(mygostyle.Fill))
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if st.selectErr != "" {
-			ui.Text(c, st.selectErr).FontSize(10).TextColor(theme.Danger).Padding(0, 10).Wrap()
+			ui.Text(st.selectErr).Style(mygostyle.FontSize(10), mygostyle.TextColor(theme.Danger), mygostyle.Padding(0, 10))
 		}
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Gap(1).Padding(0, 0, 14, 0).Children(func() {
-				a.dbTree(c, s)
+		scrollView().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).Children(func() {
+			ui.Column().Style(mygostyle.Gap(1), mygostyle.Padding(0, 0, 14, 0)).Children(func() {
+				a.dbTree(s)
 			})
 		})
 	})
@@ -121,72 +133,72 @@ func (a *App) databaseSidebarBody(c *ui.Context, s *Session) {
 
 // dbTree is the schema tree: the connection, its database, the groups of
 // objects and the objects themselves.
-func (a *App) dbTree(c *ui.Context, s *Session) {
+func (a *App) dbTree(s *Session) {
 	st := &s.dbState
 	if !st.loaded {
-		widgets.Muted(c, locales.DatabaseLoading()).FontSize(11).Padding(6, 12)
+		widgets.Muted(locales.DatabaseLoading()).Style(mygostyle.FontSize(11), mygostyle.Padding(6, 12))
 		return
 	}
 	root := s.dbCurrentDatabase()
 	if root == "" {
 		root = locales.DatabaseDefault()
 	}
-	a.dbConnectionRow(c, s)
+	a.dbConnectionRow(s)
 	if !st.rootOpen {
 		return
 	}
-	dbTreeGroup(c, &st.dbOpen, 1, "database", ui.Hex("#8fbcbb"), root, -1, true, false)
+	dbTreeGroup(st.dbOpen, func(v bool) { st.dbOpen = v }, 1, "database", mygostyle.Hex("#8fbcbb"), root, -1, true, false)
 	if !st.dbOpen {
 		return
 	}
 	// Presto's catalog holds schemas, each with its own tables and views.
 	if len(st.schemas) > 0 {
-		a.dbSchemaTree(c, s)
+		a.dbSchemaTree(s)
 		return
 	}
 
 	tables := dbFiltered(st.tables, st.search)
-	dbTreeGroup(c, &st.tablesOpen, 2, "folder", folderColor, locales.DatabaseTables(), len(tables), true, false)
+	dbTreeGroup(st.tablesOpen, func(v bool) { st.tablesOpen = v }, 2, "folder", folderColor, locales.DatabaseTables(), len(tables), true, false)
 	if st.tablesOpen {
 		for _, table := range tables {
-			a.dbTableNode(c, s, table, 3)
+			a.dbTableNode(s, table, 3)
 		}
 		if len(tables) == 0 {
-			dbTreeMuted(c, 3, locales.DatabaseNoTables())
+			dbTreeMuted(3, locales.DatabaseNoTables())
 		}
 	}
 
 	views := dbFiltered(st.views, st.search)
-	dbTreeGroup(c, &st.viewsOpen, 2, "eye", ui.Hex("#b48ead"), locales.DatabaseViews(), len(views), true, false)
+	dbTreeGroup(st.viewsOpen, func(v bool) { st.viewsOpen = v }, 2, "eye", mygostyle.Hex("#b48ead"), locales.DatabaseViews(), len(views), true, false)
 	if st.viewsOpen {
 		for _, view := range views {
-			dbTreeItem(c, 3, "eye", ui.Hex("#b48ead"), view, func() { a.dbOpenView(s, view) },
-				func(m *ui.Menu) { a.dbViewMenu(c, m, s, view) })
+			dbTreeItem(3, "eye", mygostyle.Hex("#b48ead"), view, func() { a.dbOpenView(s, view) },
+				func(m *ui.Menu) { a.dbViewMenu(m, s, view) })
 		}
 	}
 
 	routines := dbFiltered(st.procedures, st.search)
-	dbTreeGroup(c, &st.routinesOpen, 2, "braces", ui.Hex("#c9a86a"), locales.DatabaseStoredProcedures(), len(routines), true, false)
+	dbTreeGroup(st.routinesOpen, func(v bool) { st.routinesOpen = v }, 2, "braces", mygostyle.Hex("#c9a86a"), locales.DatabaseStoredProcedures(), len(routines), true, false)
 	if st.routinesOpen {
 		for _, routine := range routines {
-			dbTreeItem(c, 3, "braces", ui.Hex("#c9a86a"), routine, func() {
+			dbTreeItem(3, "braces", mygostyle.Hex("#c9a86a"), routine, func() {
 				a.dbOpenRoutine(s, routine)
-			}, func(m *ui.Menu) { a.dbRoutineMenu(c, m, s, routine) })
+			}, func(m *ui.Menu) { a.dbRoutineMenu(m, s, routine) })
 		}
 	}
 
 	users := dbFiltered(st.users, st.search)
-	dbTreeGroup(c, &st.usersOpen, 2, "key-round", ui.Hex("#c9a86a"), locales.DatabaseUsers(), len(users), true, false)
+	dbTreeGroup(st.usersOpen, func(v bool) { st.usersOpen = v }, 2, "key-round", mygostyle.Hex("#c9a86a"), locales.DatabaseUsers(), len(users), true, false)
 	if st.usersOpen {
 		for _, user := range users {
-			dbTreeItem(c, 3, "key-round", ui.Hex("#c9a86a"), user, nil, nil)
+			dbTreeItem(3, "key-round", mygostyle.Hex("#c9a86a"), user, nil, nil)
 		}
 	}
 }
 
 // dbSchemaTree is the tree under a Presto catalog: its schemas, and each
 // schema's tables and views.
-func (a *App) dbSchemaTree(c *ui.Context, s *Session) {
+func (a *App) dbSchemaTree(s *Session) {
 	st := &s.dbState
 	query := strings.ToLower(strings.TrimSpace(st.search))
 	for _, schema := range st.schemas {
@@ -199,8 +211,7 @@ func (a *App) dbSchemaTree(c *ui.Context, s *Session) {
 			continue
 		}
 		open := st.schemaOpen[schema]
-		dbTreeGroup(c, &open, 2, "database", ui.Hex("#8fbcbb"), schema, len(tables)+len(views), true, false)
-		st.schemaOpen[schema] = open
+		dbTreeGroup(open, func(v bool) { st.schemaOpen[schema] = v }, 2, "database", mygostyle.Hex("#8fbcbb"), schema, len(tables)+len(views), true, false)
 		if !open {
 			continue
 		}
@@ -209,14 +220,13 @@ func (a *App) dbSchemaTree(c *ui.Context, s *Session) {
 		if !ok {
 			tablesOpen = true
 		}
-		dbTreeGroup(c, &tablesOpen, 3, "folder", folderColor, locales.DatabaseTables(), len(tables), true, false)
-		st.schemaTablesOpen[schema] = tablesOpen
+		dbTreeGroup(tablesOpen, func(v bool) { st.schemaTablesOpen[schema] = v }, 3, "folder", folderColor, locales.DatabaseTables(), len(tables), true, false)
 		if tablesOpen {
 			for _, table := range tables {
-				a.dbTableNode(c, s, schema+"."+table, 4)
+				a.dbTableNode(s, schema+"."+table, 4)
 			}
 			if len(tables) == 0 {
-				dbTreeMuted(c, 4, locales.DatabaseNoTables())
+				dbTreeMuted(4, locales.DatabaseNoTables())
 			}
 		}
 
@@ -227,13 +237,12 @@ func (a *App) dbSchemaTree(c *ui.Context, s *Session) {
 		if !ok {
 			viewsOpen = true
 		}
-		dbTreeGroup(c, &viewsOpen, 3, "eye", ui.Hex("#b48ead"), locales.DatabaseViews(), len(views), true, false)
-		st.schemaViewsOpen[schema] = viewsOpen
+		dbTreeGroup(viewsOpen, func(v bool) { st.schemaViewsOpen[schema] = v }, 3, "eye", mygostyle.Hex("#b48ead"), locales.DatabaseViews(), len(views), true, false)
 		if viewsOpen {
 			for _, view := range views {
 				name := schema + "." + view
-				dbTreeItem(c, 4, "eye", ui.Hex("#b48ead"), name, func() { a.dbOpenView(s, name) },
-					func(m *ui.Menu) { a.dbViewMenu(c, m, s, name) })
+				dbTreeItem(4, "eye", mygostyle.Hex("#b48ead"), name, func() { a.dbOpenView(s, name) },
+					func(m *ui.Menu) { a.dbViewMenu(m, s, name) })
 			}
 		}
 	}
@@ -241,156 +250,159 @@ func (a *App) dbSchemaTree(c *ui.Context, s *Session) {
 
 // dbTableNode is a table in the tree: its chevron opens its columns, and
 // its name runs a SELECT of it.
-func (a *App) dbTableNode(c *ui.Context, s *Session, table string, indent int) {
+func (a *App) dbTableNode(s *Session, table string, indent int) {
 	st := &s.dbState
 	info := st.tableColumns[table]
 	open := st.expanded[table]
 	if st.search != "" && info != nil && info.loaded {
 		open = open || len(dbFilterColumns(info.cols, st.search)) > 0
 	}
-	row := ui.Row(c).Height(24).Padding(0, 10, 0, 6).Radius(4).Gap(5).AlignItems(ui.Center).
-		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(table)
-	selected := st.activeTable == table
-	hovered := row.Hovered()
-	switch {
-	case selected:
-		row.Background(theme.Accent.Alpha(0.26))
-	case hovered:
-		row.Background(theme.Accent.Alpha(0.14))
+	rowStyle := []mygostyle.Attr{
+		mygostyle.Height(24), mygostyle.Padding(0, 10, 0, 6), mygostyle.Radius(4),
+		mygostyle.Gap(5), mygostyle.Align(mygostyle.Center), mygostyle.Cursor(mygostyle.CursorPointer),
 	}
-	toggled := false
+	selected := st.activeTable == table
+	if selected {
+		rowStyle = append(rowStyle, mygostyle.Background(theme.Accent.Alpha(0.26)))
+	} else {
+		rowStyle = append(rowStyle, mygostyle.Hover(mygostyle.Background(theme.Accent.Alpha(0.14))))
+	}
+	row := ui.Row().Style(rowStyle...).Role(ui.RoleButton).Label(table)
 	row.Children(func() {
 		if selected {
-			ui.Box(c).Absolute().Top(0).Bottom(0).Left(0).Width(2).Background(theme.Accent)
-		} else if hovered {
-			ui.Box(c).Absolute().Top(0).Bottom(0).Left(0).Width(2).Background(theme.Accent.Alpha(0.55))
+			ui.Box().Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Bottom(0), mygostyle.Left(0), mygostyle.Width(2), mygostyle.Background(theme.Accent))
 		}
-		dbTreeIndent(c, indent)
-		ch := ui.Box(c).Size(14, 14).Center().Radius(3).Shrink(0).Cursor(ui.CursorPointer)
-		if ch.Hovered() {
-			ch.Background(theme.Text.Alpha(0.08))
-		}
+		dbTreeIndent(indent)
+		ch := ui.Box().Style(
+			mygostyle.Width(14), mygostyle.Height(14), mygostyle.Align(mygostyle.Center),
+			mygostyle.Justify(mygostyle.Center), mygostyle.Radius(3), mygostyle.NoShrink(true),
+			mygostyle.Cursor(mygostyle.CursorPointer),
+			mygostyle.Hover(mygostyle.Background(theme.Text.Alpha(0.08))),
+		)
 		ch.Children(func() {
 			name := "chevron-right"
 			if open {
 				name = "chevron-down"
 			}
-			ui.Icon(c, icons.Get(name)).FontSize(9).TextColor(theme.TextMuted)
+			ui.Icon(icons.Get(name)).Style(mygostyle.FontSize(9), mygostyle.TextColor(theme.TextMuted))
 		})
-		if ch.Clicked() {
-			toggled = true
+		ch.OnClick(func() {
+			defer touch()
 			st.expanded[table] = !open
 			if !open {
 				a.dbLoadColumns(s, table)
 			}
-		}
-		ui.Icon(c, icons.Get("table")).FontSize(11).TextColor(theme.Accent).Shrink(0)
-		ui.Text(c, table).Font("monospace").FontSize(11).SingleLine().Ellipsis("…").
-			Grow(1).MinWidth(0).TextColor(theme.Text)
+		})
+		ui.Icon(icons.Get("table")).Style(mygostyle.FontSize(11), mygostyle.TextColor(theme.Accent), mygostyle.NoShrink(true))
+		ui.Text(table).Style(mygostyle.Font("monospace"), mygostyle.FontSize(11), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.TextColor(theme.Text))
 	})
-	if row.Clicked() && !toggled {
+	row.OnClick(func() {
+		defer touch()
 		a.dbOpenTable(s, table)
-	}
+	})
 	if !open {
 		return
 	}
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case info == nil || info.loading:
-		dbTreeMuted(c, indent+1, locales.DatabaseLoading())
+		dbTreeMuted(indent+1, locales.DatabaseLoading())
 	case info.err != "":
-		ui.Text(c, info.err).FontSize(10).TextColor(theme.Danger).Padding(0, 12).Wrap()
+		ui.Text(info.err).Style(mygostyle.FontSize(10), mygostyle.TextColor(theme.Danger), mygostyle.Padding(0, 12))
 	default:
 		cols := info.cols
 		if st.search != "" {
 			cols = dbFilterColumns(cols, st.search)
 		}
 		for _, col := range cols {
-			dbColumnNode(c, indent+1, col)
+			dbColumnNode(indent+1, col)
 		}
 	}
 }
 
 // dbColumnNode is a column under its table: its name, its type, and its
 // primary key badge.
-func dbColumnNode(c *ui.Context, indent int, col dbColumn) {
-	ui.Row(c).Height(22).Padding(0, 10, 0, 6).Gap(5).AlignItems(ui.Center).Children(func() {
-		dbTreeIndent(c, indent)
-		ui.Box(c).Width(14).Shrink(0)
+func dbColumnNode(indent int, col dbColumn) {
+	ui.Row().Style(mygostyle.Height(22), mygostyle.Padding(0, 10, 0, 6), mygostyle.Gap(5), mygostyle.Align(mygostyle.Center)).Children(func() {
+		dbTreeIndent(indent)
+		ui.Box().Style(mygostyle.Width(14), mygostyle.NoShrink(true))
 		if col.pk {
-			ui.Icon(c, icons.Get("key-round")).FontSize(10).TextColor(dbPKColor).Shrink(0)
+			ui.Icon(icons.Get("key-round")).Style(mygostyle.FontSize(10), mygostyle.TextColor(dbPKColor), mygostyle.NoShrink(true))
 		} else {
-			ui.Icon(c, icons.Get("hash")).FontSize(10).TextColor(theme.TextMuted).Shrink(0)
+			ui.Icon(icons.Get("hash")).Style(mygostyle.FontSize(10), mygostyle.TextColor(theme.TextMuted), mygostyle.NoShrink(true))
 		}
-		ui.Text(c, col.name).Font("monospace").FontSize(10.5).SingleLine().Ellipsis("…").
-			Grow(1).MinWidth(0).TextColor(theme.TextMuted)
+		ui.Text(col.name).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10.5), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.TextColor(theme.TextMuted))
 		if col.pk {
-			ui.Text(c, "PK").FontSize(8.5).Bold().TextColor(dbPKColor).
-				Border(1, dbPKColor.Alpha(0.6)).Radius(2).Padding(0, 2).Shrink(0)
+			ui.Text("PK").Style(mygostyle.FontSize(8.5), mygostyle.FontWeight(mygostyle.Bold), mygostyle.TextColor(dbPKColor), mygostyle.BorderWidth(1), mygostyle.BorderColor(dbPKColor.Alpha(0.6)), mygostyle.Radius(2), mygostyle.Padding(0, 2), mygostyle.NoShrink(true))
 		}
 		if col.typ != "" {
-			ui.Text(c, col.typ).Font("monospace").FontSize(9.5).TextColor(theme.TextMuted).Shrink(0)
+			ui.Text(col.typ).Style(mygostyle.Font("monospace"), mygostyle.FontSize(9.5), mygostyle.TextColor(theme.TextMuted), mygostyle.NoShrink(true))
 		}
 	})
 }
 
 // dbConnectionRow is the tree's root: the connection, the database
 // picker of the databases the server offers, and its live dot.
-func (a *App) dbConnectionRow(c *ui.Context, s *Session) {
+func (a *App) dbConnectionRow(s *Session) {
 	st := &s.dbState
-	row := ui.Row(c).Height(24).Padding(0, 10, 0, 6).Radius(4).Gap(5).AlignItems(ui.Center).
-		Role(ui.RoleButton).Label(s.Host.Title())
-	if row.Hovered() {
-		row.Background(theme.Accent.Alpha(0.10))
-	}
+	row := ui.Row().Style(
+		mygostyle.Height(24), mygostyle.Padding(0, 10, 0, 6), mygostyle.Radius(4),
+		mygostyle.Gap(5), mygostyle.Align(mygostyle.Center),
+		mygostyle.Hover(mygostyle.Background(theme.Accent.Alpha(0.10))),
+	).Role(ui.RoleButton).Label(s.Host.Title())
 	row.Children(func() {
-		caret := ui.Box(c).Size(14, 14).Center().Radius(3).Shrink(0).Cursor(ui.CursorPointer)
-		if caret.Hovered() {
-			caret.Background(theme.Text.Alpha(0.08))
-		}
+		caret := ui.Box().Style(
+			mygostyle.Width(14), mygostyle.Height(14), mygostyle.Align(mygostyle.Center),
+			mygostyle.Justify(mygostyle.Center), mygostyle.Radius(3), mygostyle.NoShrink(true),
+			mygostyle.Cursor(mygostyle.CursorPointer),
+			mygostyle.Hover(mygostyle.Background(theme.Text.Alpha(0.08))),
+		)
 		caret.Children(func() {
 			name := "chevron-right"
 			if st.rootOpen {
 				name = "chevron-down"
 			}
-			ui.Icon(c, icons.Get(name)).FontSize(9).TextColor(theme.TextMuted)
+			ui.Icon(icons.Get(name)).Style(mygostyle.FontSize(9), mygostyle.TextColor(theme.TextMuted))
 		})
-		if caret.Clicked() {
+		caret.OnClick(func() {
+			defer touch()
 			st.rootOpen = !st.rootOpen
-		}
-		a.hostIcon(c, s.Host, 12, theme.Text)
-		ui.Text(c, s.Host.Title()).FontSize(11.5).SingleLine().Ellipsis("…").
-			Grow(1).MinWidth(0)
+		})
+		a.hostIcon(s.Host, 12, theme.Text)
+		ui.Text(s.Host.Title()).Style(mygostyle.FontSize(11.5), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.Grow(1), mygostyle.MinWidth(0))
 		if st.loaded || st.switching {
-			a.dbDatabasePicker(c, s)
+			a.dbDatabasePicker(s)
 		}
-		ui.Box(c).Size(5, 5).Radius(3).Background(theme.Success).Shrink(0)
+		ui.Box().Style(mygostyle.Width(5), mygostyle.Height(5), mygostyle.Radius(3), mygostyle.Background(theme.Success), mygostyle.NoShrink(true))
 	})
 }
 
 // dbDatabasePicker selects one of the server's databases, checking the
 // one the console shows.
-func (a *App) dbDatabasePicker(c *ui.Context, s *Session) {
+func (a *App) dbDatabasePicker(s *Session) {
 	st := &s.dbState
 	label := s.dbCurrentDatabase()
 	if label == "" {
 		label = locales.DatabaseDefault()
 	}
-	p := ui.Row(c).Height(20).Padding(0, 6).Gap(4).Radius(4).AlignItems(ui.Center).Shrink(0).
-		Background(theme.Text.Alpha(0.05)).Border(1, colors.line).
-		Role(ui.RoleButton).Label(locales.DatabaseSelect()).Tooltip(locales.DatabaseSelect()).
-		Cursor(ui.CursorPointer)
-	if st.switching {
-		p.Opacity(0.6)
-	} else if p.Hovered() {
-		p.Background(theme.SurfaceHover)
+	pStyle := []mygostyle.Attr{
+		mygostyle.Height(20), mygostyle.Padding(0, 6), mygostyle.Gap(4), mygostyle.Radius(4),
+		mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true),
+		mygostyle.Background(theme.Text.Alpha(0.05)), mygostyle.BorderWidth(1),
+		mygostyle.BorderColor(colors.line), mygostyle.Cursor(mygostyle.CursorPointer),
 	}
+	if st.switching {
+		pStyle = append(pStyle, ui.LiveOpacity(0.6))
+	} else {
+		pStyle = append(pStyle, mygostyle.Hover(mygostyle.Background(theme.SurfaceHover)))
+	}
+	p := ui.Row().Style(pStyle...).Role(ui.RoleButton).Label(locales.DatabaseSelect()).Tooltip(locales.DatabaseSelect())
 	p.Children(func() {
-		ui.Text(c, label).Font("monospace").FontSize(10).SingleLine().Ellipsis("…").
-			MaxWidth(110).TextColor(theme.TextMuted)
+		ui.Text(label).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.MaxWidth(110), mygostyle.TextColor(theme.TextMuted))
 		if st.switching {
-			ui.Spinner(c).FontSize(9).TextColor(theme.TextMuted)
+			ui.Spinner().Style(mygostyle.FontSize(9), mygostyle.TextColor(theme.TextMuted))
 		} else {
-			ui.Icon(c, icons.Get("chevron-down")).FontSize(9).TextColor(theme.TextMuted)
+			ui.Icon(icons.Get("chevron-down")).Style(mygostyle.FontSize(9), mygostyle.TextColor(theme.TextMuted))
 		}
 	})
 	if st.switching {
@@ -403,89 +415,94 @@ func (a *App) dbDatabasePicker(c *ui.Context, s *Session) {
 		}
 		current := s.dbCurrentDatabase()
 		for _, name := range st.databases {
-			if m.Item(name).Checked(name == current).Chosen() {
+			m.Item(name).Checked(name == current).OnClick(func() {
+				defer touch()
+
 				a.dbUseDatabase(s, name)
-			}
+			})
 		}
 	})
 }
 
 // dbTreeGroup is a collapsible row of the schema tree with an icon, a
 // label and a count.
-func dbTreeGroup(c *ui.Context, open *bool, indent int, icon string, color ui.Color, label string, count int, expandable, live bool) {
-	row := ui.Row(c).Height(24).Padding(0, 10, 0, 6).Radius(4).Gap(5).AlignItems(ui.Center).
-		Role(ui.RoleButton).Label(label)
+func dbTreeGroup(open bool, setOpen func(bool), indent int, icon string, color mygostyle.Color, label string, count int, expandable, live bool) {
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(24), mygostyle.Padding(0, 10, 0, 6), mygostyle.Radius(4),
+		mygostyle.Gap(5), mygostyle.Align(mygostyle.Center),
+		mygostyle.Hover(mygostyle.Background(theme.Accent.Alpha(0.10))),
+	}
 	if expandable {
-		row.Cursor(ui.CursorPointer)
+		attrs = append(attrs, mygostyle.Cursor(mygostyle.CursorPointer))
 	}
-	if row.Hovered() {
-		row.Background(theme.Accent.Alpha(0.10))
-	}
+	row := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(label)
 	row.Children(func() {
-		dbTreeIndent(c, indent)
+		dbTreeIndent(indent)
 		if expandable {
 			name := "chevron-right"
-			if *open {
+			if open {
 				name = "chevron-down"
 			}
-			ui.Icon(c, icons.Get(name)).FontSize(9).TextColor(theme.TextMuted).Shrink(0)
+			ui.Icon(icons.Get(name)).Style(mygostyle.FontSize(9), mygostyle.TextColor(theme.TextMuted), mygostyle.NoShrink(true))
 		} else {
-			ui.Box(c).Width(9).Shrink(0)
+			ui.Box().Style(mygostyle.Width(9), mygostyle.NoShrink(true))
 		}
-		ui.Icon(c, icons.Get(icon)).FontSize(12).TextColor(color).Shrink(0)
-		ui.Text(c, label).FontSize(11.5).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+		ui.Icon(icons.Get(icon)).Style(mygostyle.FontSize(12), mygostyle.TextColor(color), mygostyle.NoShrink(true))
+		ui.Text(label).Style(mygostyle.FontSize(11.5), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.Grow(1), mygostyle.MinWidth(0))
 		if count >= 0 {
-			ui.Text(c, strconv.Itoa(count)).FontSize(9.5).TextColor(theme.TextMuted).
-				Background(theme.Text.Alpha(0.06)).Radius(3).Padding(0, 4).Shrink(0)
+			ui.Text(strconv.Itoa(count)).Style(mygostyle.FontSize(9.5), mygostyle.TextColor(theme.TextMuted), mygostyle.Background(theme.Text.Alpha(0.06)), mygostyle.Radius(3), mygostyle.Padding(0, 4), mygostyle.NoShrink(true))
 		}
 		if live {
-			ui.Box(c).Size(5, 5).Radius(3).Background(theme.Success).Shrink(0)
+			ui.Box().Style(mygostyle.Width(5), mygostyle.Height(5), mygostyle.Radius(3), mygostyle.Background(theme.Success), mygostyle.NoShrink(true))
 		}
 	})
-	if expandable && row.Clicked() {
-		*open = !*open
+	if expandable {
+		row.OnClick(func() {
+			defer touch()
+			setOpen(!open)
+		})
 	}
 }
 
 // dbTreeItem is a leaf of the tree, as a view or a routine.
-func dbTreeItem(c *ui.Context, indent int, icon string, color ui.Color, label string, open func(), menu func(*ui.Menu)) {
-	row := ui.Row(c).Height(24).Padding(0, 10, 0, 6).Radius(4).Gap(5).AlignItems(ui.Center).
-		Role(ui.RoleButton).Label(label)
+func dbTreeItem(indent int, icon string, color mygostyle.Color, label string, open func(), menu func(*ui.Menu)) {
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(24), mygostyle.Padding(0, 10, 0, 6), mygostyle.Radius(4),
+		mygostyle.Gap(5), mygostyle.Align(mygostyle.Center),
+		mygostyle.Hover(mygostyle.Background(theme.Accent.Alpha(0.14))),
+	}
 	if open != nil {
-		row.Cursor(ui.CursorPointer)
+		attrs = append(attrs, mygostyle.Cursor(mygostyle.CursorPointer))
 	}
-	if row.Hovered() {
-		row.Background(theme.Accent.Alpha(0.14))
-	}
+	row := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(label)
 	if menu != nil {
 		row.ContextMenu(menu)
 	}
 	row.Children(func() {
-		if row.Hovered() {
-			ui.Box(c).Absolute().Top(0).Bottom(0).Left(0).Width(2).Background(theme.Accent.Alpha(0.55))
-		}
-		dbTreeIndent(c, indent)
-		ui.Box(c).Width(9).Shrink(0)
-		ui.Icon(c, icons.Get(icon)).FontSize(11).TextColor(color).Shrink(0)
-		ui.Text(c, label).Font("monospace").FontSize(10.5).SingleLine().Ellipsis("…").
-			Grow(1).MinWidth(0)
+		dbTreeIndent(indent)
+		ui.Box().Style(mygostyle.Width(9), mygostyle.NoShrink(true))
+		ui.Icon(icons.Get(icon)).Style(mygostyle.FontSize(11), mygostyle.TextColor(color), mygostyle.NoShrink(true))
+		ui.Text(label).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10.5), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.Grow(1), mygostyle.MinWidth(0))
 	})
-	if open != nil && row.Clicked() {
-		open()
+	if open != nil {
+		row.OnClick(func() {
+			defer touch()
+			open()
+		})
 	}
 }
 
 // dbTreeMuted is a tree's note, as that a table's columns load.
-func dbTreeMuted(c *ui.Context, indent int, text string) {
-	ui.Row(c).Height(22).Padding(0, 10, 0, 6).Children(func() {
-		dbTreeIndent(c, indent)
-		ui.Box(c).Width(9).Shrink(0)
-		ui.Text(c, text).FontSize(10.5).TextColor(theme.TextMuted).SingleLine()
+func dbTreeMuted(indent int, text string) {
+	ui.Row().Style(mygostyle.Height(22), mygostyle.Padding(0, 10, 0, 6)).Children(func() {
+		dbTreeIndent(indent)
+		ui.Box().Style(mygostyle.Width(9), mygostyle.NoShrink(true))
+		ui.Text(text).Style(mygostyle.FontSize(10.5), mygostyle.TextColor(theme.TextMuted), mygostyle.SingleLine(true))
 	})
 }
 
-func dbTreeIndent(c *ui.Context, indent int) {
-	ui.Box(c).Width(float32(indent * 12)).Shrink(0)
+func dbTreeIndent(indent int) {
+	ui.Box().Style(mygostyle.Width(float32(indent*12)), mygostyle.NoShrink(true))
 }
 
 // dbFiltered keeps the names containing query, case-insensitively.
@@ -518,112 +535,125 @@ func dbFilterColumns(cols []dbColumn, query string) []dbColumn {
 }
 
 // dbQueryTabs is the row of query tabs over the editor.
-func (a *App) dbQueryTabs(c *ui.Context, s *Session) {
+func (a *App) dbQueryTabs(s *Session) {
 	st := &s.dbState
-	ui.Column(c).Grow(0).Shrink(0).Padding(0, 4, 4, 4).Children(func() {
-		ui.Row(c).Height(34).Radius(10).Clip().Background(colors.sidebar).
-			Border(1, colors.line).PaddingX(6).Children(func() {
+	ui.Column().Style(mygostyle.Grow(0), mygostyle.NoShrink(true), mygostyle.Padding(0, 4, 4, 4)).Children(func() {
+		ui.Row().Style(mygostyle.Height(34), mygostyle.Radius(10), mygostyle.Overflow(mygostyle.Clip), mygostyle.Background(colors.sidebar), mygostyle.BorderWidth(1), mygostyle.BorderColor(colors.line), mygostyle.Padding(0, 6, 0, 6)).Children(func() {
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, q := range st.queries {
 				active := i == st.active
-				tab := ui.Row(c).Height(27).Padding(0, 6).Gap(5).Radius(5).AlignItems(ui.Center).
-					MaxWidth(220).MinWidth(0).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(q.name)
-				closed := false
-				switch {
-				case active:
-					tab.Background(theme.Background).BorderWidth(1, 1, 0, 1).BorderColor(colors.line)
-				case tab.Hovered():
-					tab.Background(theme.SurfaceHover)
+				tabStyle := []mygostyle.Attr{
+					mygostyle.Height(27), mygostyle.Padding(0, 6), mygostyle.Gap(5), mygostyle.Radius(5),
+					mygostyle.Align(mygostyle.Center), mygostyle.MaxWidth(220), mygostyle.MinWidth(0),
+					mygostyle.Cursor(mygostyle.CursorPointer),
 				}
+				if active {
+					tabStyle = append(tabStyle, mygostyle.Background(theme.Background), mygostyle.BorderWidth(1, 1, 0, 1), mygostyle.BorderColor(colors.line))
+				} else {
+					tabStyle = append(tabStyle, mygostyle.Hover(mygostyle.Background(theme.SurfaceHover)))
+				}
+				tab := ui.Row().Style(tabStyle...).Role(ui.RoleButton).Label(q.name)
 				tab.Children(func() {
-					ui.Icon(c, icons.Get("square-terminal")).FontSize(12).Shrink(0).
-						TextColor(theme.Accent)
-					ui.Text(c, q.name).FontSize(11.5).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
-					closeBox := ui.Box(c).Size(16, 16).Center().Radius(3).Shrink(0).
-						Role(ui.RoleButton).Label(locales.DatabaseCloseQuery()).Tooltip(locales.DatabaseCloseQuery())
-					closeBox.Cursor(ui.CursorPointer)
-					if closeBox.Hovered() {
-						closeBox.Background(theme.Text.Alpha(0.10))
-					}
+					ui.Icon(icons.Get("square-terminal")).Style(mygostyle.FontSize(12), mygostyle.NoShrink(true), mygostyle.TextColor(theme.Accent))
+					ui.Text(q.name).Style(mygostyle.FontSize(11.5), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.Shrink(1), mygostyle.MinWidth(0))
+					closeBox := ui.Box().Style(
+						mygostyle.Width(16), mygostyle.Height(16), mygostyle.Align(mygostyle.Center),
+						mygostyle.Justify(mygostyle.Center), mygostyle.Radius(3), mygostyle.NoShrink(true),
+						mygostyle.Cursor(mygostyle.CursorPointer),
+						mygostyle.Hover(mygostyle.Background(theme.Text.Alpha(0.10))),
+					).Role(ui.RoleButton).Label(locales.DatabaseCloseQuery()).Tooltip(locales.DatabaseCloseQuery())
 					closeBox.Children(func() {
-						ui.Icon(c, icons.Get("x")).FontSize(10).TextColor(theme.TextMuted)
+						ui.Icon(icons.Get("x")).Style(mygostyle.FontSize(10), mygostyle.TextColor(theme.TextMuted))
 					})
-					if closeBox.Clicked() {
-						closed = true
+					closeBox.OnClick(func() {
+						defer touch()
 						a.dbCloseQuery(s, i)
-					}
+					})
 				})
 				tab.ContextMenu(func(m *ui.Menu) {
-					if m.Item(locales.DatabaseRun()).Disabled(q.busy || s.db == nil).Chosen() {
+					m.Item(locales.DatabaseRun()).Disabled(q.busy || s.db == nil).OnClick(func() {
+						defer touch()
+
 						st.active = i
 						a.dbRun(s)
-					}
+					})
 					m.Separator()
-					if m.Item(locales.DatabaseCloseQuery()).Chosen() {
+					m.Item(locales.DatabaseCloseQuery()).OnClick(func() {
+						defer touch()
+
 						a.dbCloseQuery(s, i)
-					}
-					if m.Item(locales.CloseOtherTabs()).Disabled(len(st.queries) == 1).Chosen() {
+					})
+					m.Item(locales.CloseOtherTabs()).Disabled(len(st.queries) == 1).OnClick(func() {
+						defer touch()
+
 						a.dbCloseOtherQueries(s, i)
-					}
-					if m.Item(locales.CloseAllTabs()).Chosen() {
+					})
+					m.Item(locales.CloseAllTabs()).OnClick(func() {
+						defer touch()
+
 						a.dbCloseAllQueries(s)
-					}
+					})
 				})
-				if !closed && tab.Clicked() {
+				tab.OnClick(func() {
+					defer touch()
 					st.active = i
 					st.resultTab = 0
 					st.resetGridSelection(st.queries[i].row)
-				}
+				})
 			}
-			plus := ui.Box(c).Size(26, 26).Center().Radius(4).Shrink(0).Margin(2, 0, 0, 2).
-				Role(ui.RoleButton).Label(locales.DatabaseNewQuery()).Tooltip(locales.DatabaseNewQuery()).
-				Cursor(ui.CursorPointer)
-			if plus.Hovered() {
-				plus.Background(theme.Text.Alpha(0.07))
-			}
+			plus := ui.Box().Style(
+				mygostyle.Width(26), mygostyle.Height(26), mygostyle.Align(mygostyle.Center),
+				mygostyle.Justify(mygostyle.Center), mygostyle.Radius(4), mygostyle.NoShrink(true),
+				mygostyle.Margin(2, 0, 0, 2), mygostyle.Cursor(mygostyle.CursorPointer),
+				mygostyle.Hover(mygostyle.Background(theme.Text.Alpha(0.07))),
+			).Role(ui.RoleButton).Label(locales.DatabaseNewQuery()).Tooltip(locales.DatabaseNewQuery())
 			plus.Children(func() {
-				ui.Icon(c, icons.Get("plus")).FontSize(13).TextColor(theme.TextMuted)
+				ui.Icon(icons.Get("plus")).Style(mygostyle.FontSize(13), mygostyle.TextColor(theme.TextMuted))
 			})
-			if plus.Clicked() {
+			plus.OnClick(func() {
+				defer touch()
+
 				a.dbAddQuery(s)
-			}
+			})
 		})
 	})
 }
 
 // dbEditor is the card of run controls over the SQL editor.
-func (a *App) dbEditor(c *ui.Context, s *Session) {
+func (a *App) dbEditor(s *Session) {
 	st := &s.dbState
 	q := st.currentQuery()
 	if q == nil {
 		return
 	}
-	cardInset(c, 4, ui.Color{}, func() {
-		ui.Column(c).Fill().MinHeight(0).Children(func() {
-			ui.Row(c).Height(34).PaddingX(8).Gap(6).AlignItems(ui.Center).Shrink(0).
-				BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-				if dbRunButton(c, q.busy) {
+	cardInset(4, mygostyle.Color{}, func() {
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0)).Children(func() {
+			ui.Row().Style(mygostyle.Height(34), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
+				dbRunButton(q.busy, func() {
 					a.dbRun(s)
-				}
-				if dbToolButton(c, "stop", "", locales.DatabaseStop(), q.busy) {
+				})
+				dbToolButton("stop", "", locales.DatabaseStop(), q.busy, func() {
 					if q.cancel != nil {
 						q.cancel()
 					}
-				}
+				})
 				if st.mongo == nil {
-					dbToolSeparator(c)
-					if dbToolButton(c, "wrap-text", locales.DatabaseFormat(), "", !q.busy) {
+					dbToolSeparator()
+					dbToolButton("wrap-text", locales.DatabaseFormat(), "", !q.busy, func() {
 						q.code.Buffer.Set(formatSQL(q.code.Buffer.String()))
-					}
-					if dbToolButton(c, "columns-2", locales.DatabaseExplain(), "", !q.busy) {
+					})
+					dbToolButton("columns-2", locales.DatabaseExplain(), "", !q.busy, func() {
 						a.dbExplain(s)
-					}
-					if q.object != nil && dbToolButton(c, "save", locales.Save(), "", !q.busy) {
-						a.dbSaveObject(s, q)
+					})
+					if q.object != nil {
+						dbToolButton("save", locales.Save(), "", !q.busy, func() {
+							a.dbSaveObject(s, q)
+						})
 					}
 				}
-				ui.Spacer(c)
+				ui.Spacer()
 				if st.gridWidth == 0 || st.gridWidth >= 620 {
-					dbStatementBadge(c, q)
+					dbStatementBadge(q)
 				}
 			})
 			q.code.Theme = codeTheme()
@@ -639,25 +669,34 @@ func (a *App) dbEditor(c *ui.Context, s *Session) {
 				if strings.TrimSpace(q.code.SelectedText()) != "" {
 					label = locales.DatabaseRunSelection()
 				}
-				if m.Item(label).Disabled(q.busy).Chosen() {
+				m.Item(label).Disabled(q.busy).OnClick(func() {
+					defer touch()
+
 					a.dbRun(s)
-				}
-				if m.Item(locales.DatabaseFormat()).Disabled(q.busy).Chosen() {
+				})
+				m.Item(locales.DatabaseFormat()).Disabled(q.busy).OnClick(func() {
+					defer touch()
+
 					q.code.Buffer.Set(formatSQL(q.code.Buffer.String()))
-				}
+				})
 			}
-			q.code.RenderHover = func(c *ui.Context, panel ui.Element, h *editor.HoverCard) {
-				editor.DefaultHover(c, panel, h)
-				panel.Background(theme.Background)
+			q.code.RenderHover = func(panel ui.Element, h *editor.HoverCard) {
+				editor.DefaultHover(panel, h)
+				panel.Style(mygostyle.Background(theme.Background))
 			}
-			code := editor.View(c.Key("sql"), q.code).Grow(1).MinHeight(0).FillWidth()
+			code := editor.View(q.code).Key("sql").Style(
+				mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill),
+			)
 			if st.focus {
 				st.focus = false
-				code.Focus()
+				code = code.AutoFocus()
 			}
-			if code.Shortcut(ui.Cmd, ui.KeyEnter) && !q.busy {
-				a.dbRun(s)
-			}
+			code.OnShortcut(ui.Cmd, ui.KeyEnter, func() {
+				defer touch()
+				if !q.busy {
+					a.dbRun(s)
+				}
+			})
 		})
 	})
 }
@@ -675,8 +714,8 @@ func (a *App) dbTableHover(s *Session, q *dbQuery, req editor.HoverRequest) {
 	if info := s.dbState.tableColumns[table]; info == nil || !info.loaded {
 		a.dbLoadColumns(s, table)
 	}
-	q.code.ShowHover(start, end, "", func(c *ui.Context) {
-		a.dbTableCard(c, s, table)
+	q.code.ShowHover(start, end, "", func() {
+		a.dbTableCard(s, table)
 	})
 }
 
@@ -728,7 +767,7 @@ func dbTableNamed(st *databaseState, word string) string {
 
 // dbTableCard is the hover's content: what the table is, its comment, and
 // the CREATE TABLE the console builds from its columns.
-func (a *App) dbTableCard(c *ui.Context, s *Session, table string) {
+func (a *App) dbTableCard(s *Session, table string) {
 	st := &s.dbState
 	database := s.dbCurrentDatabase()
 	if database == "" {
@@ -742,16 +781,17 @@ func (a *App) dbTableCard(c *ui.Context, s *Session, table string) {
 			schema = "public"
 		}
 	}
-	ui.Column(c).Width(430).Gap(3).Children(func() {
-		dbHoverLine(c, locales.DatabaseSources(), s.Host.Title())
-		dbHoverLine(c, locales.FieldDatabase(), database)
-		dbHoverLine(c, locales.DatabaseSchema(), schema)
-		dbHoverLine(c, locales.DatabaseTable(), table)
+	ui.Column().Style(mygostyle.Width(430), mygostyle.Gap(3)).Children(func() {
+		dbHoverLine(locales.DatabaseSources(), s.Host.Title())
+		dbHoverLine(locales.FieldDatabase(), database)
+		dbHoverLine(locales.DatabaseSchema(), schema)
+		dbHoverLine(locales.DatabaseTable(), table)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if comment := st.tableComments[table]; comment != "" {
-			ui.Text(c, "-- "+comment).FontSize(10.5).Italic().TextColor(theme.TextMuted).
-				Selectable().Wrap()
+			ui.Text("-- "+comment).Style(mygostyle.FontSize(10.5), mygostyle.Italic(true), mygostyle.TextColor(theme.TextMuted)).
+				Selectable()
 		}
-		ui.Box(c).Height(1).Background(colors.frame)
+		ui.Box().Style(mygostyle.Height(1), mygostyle.Background(colors.frame))
 		info := st.tableColumns[table]
 		ddl := dbTableDDL(s, table)
 		height := float32(80)
@@ -762,21 +802,20 @@ func (a *App) dbTableCard(c *ui.Context, s *Session, table string) {
 			}
 			height = min(330, 44+float32(lines)*17)
 		}
-		ui.Scroll(c).Height(height).ScrollbarAxes(false, true).Children(func() {
+		scrollView().Style(mygostyle.Height(height)).ScrollbarAxes(false, true).Children(func() {
 			if info == nil || !info.loaded {
-				widgets.Muted(c, locales.DatabaseLoading()).FontSize(11)
+				widgets.Muted(locales.DatabaseLoading()).Style(mygostyle.FontSize(11))
 				return
 			}
-			ui.RichText(c, dbDDLSpans(ddl, codeTheme())...).Font("monospace").FontSize(11).
-				TextColor(theme.Text).Selectable().Wrap()
+			ui.Spans(dbDDLSpans(ddl, codeTheme())).Style(mygostyle.Font("monospace"), mygostyle.FontSize(11), mygostyle.TextColor(theme.Text), mygostyle.Wrap(true)).Selectable()
 		})
 	})
 }
 
-func dbHoverLine(c *ui.Context, label, value string) {
-	ui.Row(c).Gap(6).Children(func() {
-		ui.Text(c, label).FontSize(10.5).TextColor(theme.TextMuted).Width(78).Shrink(0)
-		ui.Text(c, value).FontSize(11.5).SingleLine().MinWidth(0).Selectable()
+func dbHoverLine(label, value string) {
+	ui.Row().Style(mygostyle.Gap(6)).Children(func() {
+		ui.Text(label).Style(mygostyle.FontSize(10.5), mygostyle.TextColor(theme.TextMuted), mygostyle.Width(78), mygostyle.NoShrink(true))
+		ui.Text(value).Style(mygostyle.FontSize(11.5), mygostyle.SingleLine(true), mygostyle.MinWidth(0)).Selectable()
 	})
 }
 
@@ -903,8 +942,14 @@ var (
 // keywords, types, strings, comments, quoted names and numbers each in
 // their token's color.
 func dbDDLSpans(ddl string, th *editor.Theme) []ui.Span {
+	spans, _ := dbDDLTokens(ddl, th)
+	return spans
+}
+
+// dbDDLTokens returns the colored runs of ddl and the token kind of each.
+func dbDDLTokens(ddl string, th *editor.Theme) ([]ui.Span, []editor.TokenKind) {
 	var spans []ui.Span
-	kinds := []editor.TokenKind{}
+	var kinds []editor.TokenKind
 	add := func(kind editor.TokenKind, text string) {
 		if text == "" {
 			return
@@ -914,11 +959,11 @@ func dbDDLSpans(ddl string, th *editor.Theme) []ui.Span {
 			return
 		}
 		style := th.Tokens[kind]
-		span := ui.Span{Text: text, Color: style.Color, Italic: style.Italic}
+		attrs := []mygostyle.Attr{mygostyle.TextColor(style.Color), mygostyle.Italic(style.Italic)}
 		if style.Bold {
-			span.Weight = 600
+			attrs = append(attrs, mygostyle.FontWeight(mygostyle.Semibold))
 		}
-		spans = append(spans, span)
+		spans = append(spans, ui.Span{Text: text, Style: mygostyle.Of(attrs...)})
 		kinds = append(kinds, kind)
 	}
 	wordStart := func(b byte) bool {
@@ -998,63 +1043,81 @@ func dbDDLSpans(ddl string, th *editor.Theme) []ui.Span {
 			i++
 		}
 	}
-	return spans
+	return spans, kinds
 }
 
 // dbRunButton is the editor's primary button, with its shortcut.
-func dbRunButton(c *ui.Context, busy bool) bool {
-	b := ui.Row(c).Height(24).Padding(0, 9).Gap(6).Radius(5).AlignItems(ui.Center).Shrink(0).
-		Role(ui.RoleButton).Label(locales.DatabaseRun()).Tooltip(locales.DatabaseRun()).
-		Background(theme.Accent).Cursor(ui.CursorPointer)
-	if busy {
-		b.Opacity(0.55)
-	} else if b.Hovered() {
-		b.Background(theme.AccentHover)
+func dbRunButton(busy bool, onClick func()) {
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(24), mygostyle.Padding(0, 9), mygostyle.Gap(6), mygostyle.Radius(5),
+		mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true),
+		mygostyle.Background(theme.Accent), mygostyle.Cursor(mygostyle.CursorPointer),
 	}
+	if busy {
+		attrs = append(attrs, ui.LiveOpacity(0.55))
+	} else {
+		attrs = append(attrs, mygostyle.Hover(mygostyle.Background(theme.AccentHover)))
+	}
+	b := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(locales.DatabaseRun()).Tooltip(locales.DatabaseRun())
 	b.Children(func() {
-		ui.Icon(c, icons.Get("play")).FontSize(9).TextColor(theme.AccentText)
-		ui.Text(c, locales.DatabaseRun()).FontSize(11.5).Bold().TextColor(theme.AccentText)
-		ui.Text(c, "Ctrl ↵").FontSize(9.5).TextColor(theme.AccentText.Alpha(0.65))
+		ui.Icon(icons.Get("play")).Style(mygostyle.FontSize(9), mygostyle.TextColor(theme.AccentText))
+		ui.Text(locales.DatabaseRun()).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(mygostyle.Bold), mygostyle.TextColor(theme.AccentText))
+		ui.Text("Ctrl ↵").Style(mygostyle.FontSize(9.5), mygostyle.TextColor(theme.AccentText.Alpha(0.65)))
 	})
-	return !busy && b.Clicked()
+	b.OnClick(func() {
+		defer touch()
+		if !busy && onClick != nil {
+			onClick()
+		}
+	})
 }
 
 // dbToolButton is a flat button of the editor's toolbar.
-func dbToolButton(c *ui.Context, icon, label, tooltip string, enabled bool) bool {
+func dbToolButton(icon, label, tooltip string, enabled bool, onClick func()) {
 	if tooltip == "" {
 		tooltip = label
 	}
-	b := ui.Row(c).Height(24).Padding(0, 7).Gap(5).Radius(4).AlignItems(ui.Center).Shrink(0).
-		Role(ui.RoleButton).Label(tooltip).Tooltip(tooltip)
-	if enabled {
-		b.Cursor(ui.CursorPointer)
-		if b.Hovered() {
-			b.Background(theme.SurfaceHover)
-		}
-	} else {
-		b.Opacity(0.4)
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(24), mygostyle.Padding(0, 7), mygostyle.Gap(5), mygostyle.Radius(4),
+		mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true),
 	}
+	if enabled {
+		attrs = append(attrs,
+			mygostyle.Cursor(mygostyle.CursorPointer),
+			mygostyle.Hover(mygostyle.Background(theme.SurfaceHover)),
+		)
+	} else {
+		attrs = append(attrs, ui.LiveOpacity(0.4))
+	}
+	b := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(tooltip).Tooltip(tooltip)
 	b.Children(func() {
 		if icon == "stop" {
-			ui.Box(c).Size(8, 8).Radius(1).Background(theme.TextMuted)
+			ui.Box().Style(mygostyle.Width(8), mygostyle.Height(8), mygostyle.Radius(1), mygostyle.Background(theme.TextMuted))
 		} else {
-			ui.Icon(c, icons.Get(icon)).FontSize(12).TextColor(theme.TextMuted)
+			ui.Icon(icons.Get(icon)).Style(mygostyle.FontSize(12), mygostyle.TextColor(theme.TextMuted))
 		}
 	})
 	if label != "" {
 		b.Children(func() {
-			ui.Text(c, label).FontSize(11.5).TextColor(theme.TextMuted)
+			ui.Text(label).Style(mygostyle.FontSize(11.5), mygostyle.TextColor(theme.TextMuted))
 		})
 	}
-	return enabled && b.Clicked()
+	if enabled {
+		b.OnClick(func() {
+			defer touch()
+			if onClick != nil {
+				onClick()
+			}
+		})
+	}
 }
 
-func dbToolSeparator(c *ui.Context) {
-	ui.Box(c).Width(1).Height(14).Shrink(0).Background(colors.line).Margin(0, 2)
+func dbToolSeparator() {
+	ui.Box().Style(mygostyle.Width(1), mygostyle.Height(14), mygostyle.NoShrink(true), mygostyle.Background(colors.line), mygostyle.Margin(0, 2))
 }
 
 // dbStatementBadge says what the last run executed and how long it took.
-func dbStatementBadge(c *ui.Context, q *dbQuery) {
+func dbStatementBadge(q *dbQuery) {
 	text := ""
 	switch {
 	case q.busy:
@@ -1071,160 +1134,177 @@ func dbStatementBadge(c *ui.Context, q *dbQuery) {
 		}
 		text = fmt.Sprintf(locales.DatabaseStatements(), n)
 	}
-	ui.Row(c).Height(20).Padding(0, 7).Gap(5).Radius(4).AlignItems(ui.Center).Shrink(0).
-		Background(theme.Text.Alpha(0.05)).Border(1, colors.line).Children(func() {
+	// TODO(mygo 1.0): .Background(theme.Text.Alpha(0.05)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(mygostyle.Height(20), mygostyle.Padding(0, 7), mygostyle.Gap(5), mygostyle.Radius(4), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.Background(theme.Text.Alpha(0.05)), mygostyle.BorderWidth(1), mygostyle.BorderColor(colors.line)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if q.busy {
-			ui.Spinner(c).FontSize(10).TextColor(theme.TextMuted)
+			ui.Spinner().Style(mygostyle.FontSize(10), mygostyle.TextColor(theme.TextMuted))
 		} else if q.failed == "" {
-			ui.Box(c).Size(4, 4).Radius(2).Background(theme.Success)
+			ui.Box().Style(mygostyle.Width(4), mygostyle.Height(4), mygostyle.Radius(2), mygostyle.Background(theme.Success))
 		}
-		ui.Text(c, text).Font("monospace").FontSize(9.5).SingleLine().TextColor(theme.TextMuted)
+		ui.Text(text).Style(mygostyle.Font("monospace"), mygostyle.FontSize(9.5), mygostyle.SingleLine(true), mygostyle.TextColor(theme.TextMuted))
 	})
 }
 
 // dbResult is the result pane: the tabs over the grid.
-func (a *App) dbResult(c *ui.Context, s *Session) {
+func (a *App) dbResult(s *Session) {
 	st := &s.dbState
 	q := st.currentQuery()
 	if q == nil {
 		return
 	}
-	cardInset(c, 4, ui.Color{}, func() {
-		ui.Column(c).Fill().MinHeight(0).Children(func() {
-			ui.Row(c).Height(33).PaddingX(8).Gap(2).AlignItems(ui.Center).Shrink(0).
-				BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-				if dbResultTab(c, locales.DatabaseResults(), len(q.rows), st.resultTab == 0, false) {
+	cardInset(4, mygostyle.Color{}, func() {
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.MinHeight(0)).Children(func() {
+			ui.Row().Style(mygostyle.Height(33), mygostyle.Padding(0, 8, 0, 8), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
+				dbResultTab(locales.DatabaseResults(), len(q.rows), st.resultTab == 0, false, func() {
 					st.resultTab = 0
-				}
-				if dbResultTab(c, locales.DatabaseMessages(), -1, st.resultTab == 1, q.failed != "") {
+				})
+				dbResultTab(locales.DatabaseMessages(), -1, st.resultTab == 1, q.failed != "", func() {
 					st.resultTab = 1
-				}
-				if dbResultTab(c, locales.DatabaseExplain(), len(q.explainRows), st.resultTab == 2, q.explainFailed != "") {
+				})
+				dbResultTab(locales.DatabaseExplain(), len(q.explainRows), st.resultTab == 2, q.explainFailed != "", func() {
 					st.resultTab = 2
-				}
-				if dbAITab(c, st.aiOpen) {
+				})
+				dbAITab(st.aiOpen, func() {
 					st.aiOpen = !st.aiOpen
-				}
-				ui.Spacer(c)
-				a.dbResultMeta(c, s, q, st.gridWidth > 0 && st.gridWidth < 640)
+				})
+				ui.Spacer()
+				a.dbResultMeta(s, q, st.gridWidth > 0 && st.gridWidth < 640)
 			})
 			if q.limitEdit {
-				a.dbLimitEditor(c, s, q)
+				a.dbLimitEditor(s, q)
 			}
 			switch st.resultTab {
 			case 1:
-				a.dbMessages(c, s, q)
+				a.dbMessages(s, q)
 			case 2:
-				a.dbExplainView(c, s, q)
+				a.dbExplainView(s, q)
 			default:
-				a.dbResultsView(c, s, q)
+				a.dbResultsView(s, q)
 			}
 		})
 	})
 }
 
 // dbResultTab is one of the result pane's tabs, its count in a badge.
-func dbResultTab(c *ui.Context, label string, count int, active, danger bool) bool {
-	row := ui.Row(c).Height(23).Padding(0, 9).Gap(6).Radius(4).AlignItems(ui.Center).Shrink(0).
-		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label)
-	switch {
-	case active:
-		row.Background(theme.SurfaceHover)
-	case row.Hovered():
-		row.Background(theme.Text.Alpha(0.04))
+func dbResultTab(label string, count int, active, danger bool, onClick func()) {
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(23), mygostyle.Padding(0, 9), mygostyle.Gap(6), mygostyle.Radius(4),
+		mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true),
+		mygostyle.Cursor(mygostyle.CursorPointer),
 	}
+	if active {
+		attrs = append(attrs, mygostyle.Background(theme.SurfaceHover))
+	} else {
+		attrs = append(attrs, mygostyle.Hover(mygostyle.Background(theme.Text.Alpha(0.04))))
+	}
+	row := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(label)
 	row.Children(func() {
 		color := theme.TextMuted
+		textStyle := []mygostyle.Attr{
+			mygostyle.FontSize(11.5), mygostyle.SingleLine(true),
+		}
 		if active {
 			color = theme.Text
+			textStyle = append(textStyle, mygostyle.FontWeight(mygostyle.Bold))
 		}
-		text := ui.Text(c, label).FontSize(11.5).SingleLine().TextColor(color)
-		if active {
-			text.Bold()
-		}
+		textStyle = append(textStyle, mygostyle.TextColor(color))
+		ui.Text(label).Style(textStyle...)
 		if count >= 0 {
-			ui.Text(c, strconv.Itoa(count)).FontSize(9.5).Font("monospace").
-				TextColor(theme.Accent).Background(theme.Accent.Alpha(0.14)).
-				Radius(8).Padding(0, 5).Shrink(0)
+			ui.Text(strconv.Itoa(count)).Style(mygostyle.FontSize(9.5), mygostyle.Font("monospace"), mygostyle.TextColor(theme.Accent), mygostyle.Background(theme.Accent.Alpha(0.14)), mygostyle.Radius(8), mygostyle.Padding(0, 5), mygostyle.NoShrink(true))
 		}
 		if danger {
-			ui.Box(c).Size(5, 5).Radius(3).Background(theme.Danger).Shrink(0)
+			ui.Box().Style(mygostyle.Width(5), mygostyle.Height(5), mygostyle.Radius(3), mygostyle.Background(theme.Danger), mygostyle.NoShrink(true))
 		}
 	})
-	return row.Clicked()
+	row.OnClick(func() {
+		defer touch()
+		if onClick != nil {
+			onClick()
+		}
+	})
 }
 
 // dbAITab opens the assistant's column beside the console.
-func dbAITab(c *ui.Context, open bool) bool {
-	row := ui.Row(c).Height(23).Padding(0, 9).Gap(5).Radius(4).AlignItems(ui.Center).Shrink(0).
-		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(locales.Ai())
-	switch {
-	case open:
-		row.Background(theme.Accent.Alpha(0.14))
-	case row.Hovered():
-		row.Background(theme.Text.Alpha(0.04))
+func dbAITab(open bool, onClick func()) {
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(23), mygostyle.Padding(0, 9), mygostyle.Gap(5), mygostyle.Radius(4),
+		mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true),
+		mygostyle.Cursor(mygostyle.CursorPointer),
 	}
+	if open {
+		attrs = append(attrs, mygostyle.Background(theme.Accent.Alpha(0.14)))
+	} else {
+		attrs = append(attrs, mygostyle.Hover(mygostyle.Background(theme.Text.Alpha(0.04))))
+	}
+	row := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(locales.Ai())
 	color := theme.TextMuted
 	if open {
 		color = theme.Accent
 	}
 	row.Children(func() {
-		ui.Icon(c, icons.Get("sparkles")).FontSize(12).TextColor(color)
-		ui.Text(c, locales.Ai()).FontSize(11.5).SingleLine().TextColor(color)
+		ui.Icon(icons.Get("sparkles")).Style(mygostyle.FontSize(12), mygostyle.TextColor(color))
+		ui.Text(locales.Ai()).Style(mygostyle.FontSize(11.5), mygostyle.SingleLine(true), mygostyle.TextColor(color))
 	})
-	return row.Clicked()
+	row.OnClick(func() {
+		defer touch()
+		if onClick != nil {
+			onClick()
+		}
+	})
 }
 
 // dbResultMeta is the row's count, the run's time, and the buttons that
 // filter the grid and export it.
-func (a *App) dbResultMeta(c *ui.Context, s *Session, q *dbQuery, compact bool) {
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
+func (a *App) dbResultMeta(s *Session, q *dbQuery, compact bool) {
+	ui.Row().Style(mygostyle.Gap(10), mygostyle.Align(mygostyle.Center), mygostyle.Shrink(1), mygostyle.MinWidth(0)).Children(func() {
 		if compact {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !q.busy {
 				rows := fmt.Sprintf(locales.DatabaseRowCount(), len(q.rows))
 				if q.truncated {
 					rows += " · " + locales.DatabaseTruncated()
 				}
-				ui.Text(c, rows).Font("monospace").FontSize(10.5).SingleLine().
-					Shrink(0).TextColor(theme.TextMuted)
+				ui.Text(rows).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10.5), mygostyle.SingleLine(true), mygostyle.NoShrink(true), mygostyle.TextColor(theme.TextMuted))
 			}
-			a.dbLimitPicker(c, s, q, compact)
+			a.dbLimitPicker(s, q, compact)
 			return
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !q.busy {
 			rows := fmt.Sprintf(locales.DatabaseRowCount(), len(q.rows))
 			if q.truncated {
 				rows += " · " + locales.DatabaseTruncated()
 			}
-			ui.Text(c, rows).Font("monospace").
-				FontSize(10.5).SingleLine().Shrink(0).TextColor(theme.TextMuted)
-			ui.Box(c).Width(1).Height(12).Background(colors.line).Shrink(0)
+			ui.Text(rows).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10.5), mygostyle.SingleLine(true), mygostyle.NoShrink(true), mygostyle.TextColor(theme.TextMuted))
+			ui.Box().Style(mygostyle.Width(1), mygostyle.Height(12), mygostyle.Background(colors.line), mygostyle.NoShrink(true))
 			ms := "-"
 			if q.elapsed > 0 {
 				ms = fmt.Sprintf("%d ms", q.elapsed.Milliseconds())
 			}
-			ui.Text(c, ms).Font("monospace").FontSize(10.5).SingleLine().
-				Shrink(0).TextColor(theme.TextMuted)
-			ui.Box(c).Width(1).Height(12).Background(colors.line).Shrink(0)
+			ui.Text(ms).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10.5), mygostyle.SingleLine(true), mygostyle.NoShrink(true), mygostyle.TextColor(theme.TextMuted))
+			ui.Box().Style(mygostyle.Width(1), mygostyle.Height(12), mygostyle.Background(colors.line), mygostyle.NoShrink(true))
 		}
-		a.dbLimitPicker(c, s, q, compact)
-		if dbMiniButton(c, "filter", locales.DatabaseFilter(), q.filterOn) {
+		a.dbLimitPicker(s, q, compact)
+		dbMiniButton("filter", locales.DatabaseFilter(), q.filterOn, func() {
 			q.filterOn = !q.filterOn
 			if !q.filterOn {
 				q.filter = ""
 			}
-		}
+		})
 		if q.exporting {
-			ui.Spinner(c).FontSize(11).TextColor(theme.TextMuted)
-		} else if dbMiniButton(c, "download", locales.DatabaseExport(), false) {
-			a.dbExport(s, q)
+			ui.Spinner().Style(mygostyle.FontSize(11), mygostyle.TextColor(theme.TextMuted))
+		} else {
+			dbMiniButton("download", locales.DatabaseExport(), false, func() {
+				a.dbExport(s, q)
+			})
 		}
 	})
 }
 
 // dbLimitPicker is the page size of the result: its rows, or all, with
 // the sizes set as the default for new queries.
-func (a *App) dbLimitPicker(c *ui.Context, s *Session, q *dbQuery, compact bool) {
+func (a *App) dbLimitPicker(s *Session, q *dbQuery, compact bool) {
 	limit := a.dbRowLimit(q)
 	label := strconv.Itoa(limit)
 	if limit < 0 {
@@ -1232,15 +1312,16 @@ func (a *App) dbLimitPicker(c *ui.Context, s *Session, q *dbQuery, compact bool)
 	} else if !compact {
 		label = fmt.Sprintf(locales.DatabaseRowLimitValue(), limit)
 	}
-	b := ui.Row(c).Height(22).Padding(0, 7).Gap(4).Radius(4).AlignItems(ui.Center).Shrink(0).
-		Border(1, colors.line).Role(ui.RoleButton).Label(locales.DatabaseRowLimit()).
-		Tooltip(locales.DatabaseRowLimit()).Cursor(ui.CursorPointer)
-	if b.Hovered() {
-		b.Background(theme.SurfaceHover)
-	}
+	b := ui.Row().Style(
+		mygostyle.Height(22), mygostyle.Padding(0, 7), mygostyle.Gap(4), mygostyle.Radius(4),
+		mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.BorderWidth(1),
+		mygostyle.BorderColor(colors.line), mygostyle.Cursor(mygostyle.CursorPointer),
+		mygostyle.Hover(mygostyle.Background(theme.SurfaceHover)),
+	).Role(ui.RoleButton).Label(locales.DatabaseRowLimit()).
+		Tooltip(locales.DatabaseRowLimit())
 	b.Children(func() {
-		ui.Text(c, label).Font("monospace").FontSize(10.5).SingleLine().TextColor(theme.TextMuted)
-		ui.Icon(c, icons.Get("chevron-down")).FontSize(9).TextColor(theme.TextMuted)
+		ui.Text(label).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10.5), mygostyle.SingleLine(true), mygostyle.TextColor(theme.TextMuted))
+		ui.Icon(icons.Get("chevron-down")).Style(mygostyle.FontSize(9), mygostyle.TextColor(theme.TextMuted))
 	})
 	b.Menu(func(m *ui.Menu) {
 		if q.busy {
@@ -1255,14 +1336,21 @@ func (a *App) dbLimitPicker(c *ui.Context, s *Session, q *dbQuery, compact bool)
 			if n == def {
 				item += locales.DatabaseDefault()
 			}
-			if m.Item(item).Checked(limit == n).Chosen() {
+			m.Item(item).Checked(limit == n).OnClick(func() {
+				defer touch()
+
 				a.dbSetLimit(s, q, n)
-			}
+			})
 		}
-		if m.Item(locales.DatabaseAllRows()).Checked(limit < 0).Chosen() {
+		m.Item(locales.DatabaseAllRows()).Checked(limit < 0).OnClick(func() {
+			defer touch()
+
 			a.dbSetLimit(s, q, -1)
-		}
-		if m.Item(locales.DatabaseCustomRows()).Chosen() {
+		})
+		// TODO(mygo 1.0): this handler changes q.limitEdit, q.limitErr, q.limitDraft, s.dbState.resultTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item(locales.DatabaseCustomRows()).OnClick(func() {
+			defer touch()
+
 			q.limitEdit = true
 			q.limitErr = ""
 			if limit > 0 {
@@ -1271,12 +1359,15 @@ func (a *App) dbLimitPicker(c *ui.Context, s *Session, q *dbQuery, compact bool)
 				q.limitDraft = strconv.Itoa(defaultDatabaseRows)
 			}
 			s.dbState.resultTab = 0
-		}
+		})
 		m.Separator()
-		if m.Item(locales.DatabaseSetDefault()).Chosen() {
+		// TODO(mygo 1.0): this handler changes a.settings.DatabaseRowLimit, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item(locales.DatabaseSetDefault()).OnClick(func() {
+			defer touch()
+
 			a.settings.DatabaseRowLimit = limit
 			a.saveSettings(a.settings)
-		}
+		})
 	})
 }
 
@@ -1296,23 +1387,10 @@ func (a *App) dbSetLimit(s *Session, q *dbQuery, limit int) {
 }
 
 // dbLimitEditor is the field a custom page size is typed in.
-func (a *App) dbLimitEditor(c *ui.Context, s *Session, q *dbQuery) {
-	ui.Row(c).Padding(6, 8).Gap(8).AlignItems(ui.Center).Shrink(0).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
-		ui.Text(c, locales.DatabaseRowLimit()).FontSize(11).TextColor(theme.TextMuted)
-		input := ui.TextInput(c, &q.limitDraft).Width(90).Placeholder("500").AutoFocus()
-		apply := input.Submitted()
-		if ui.Button(c, locales.Ok()).Clicked() {
-			apply = true
-		}
-		if ui.Button(c, locales.Cancel()).Clicked() {
-			q.limitEdit, q.limitErr = false, ""
-			return
-		}
-		if q.limitErr != "" {
-			ui.Text(c, q.limitErr).FontSize(10.5).TextColor(theme.Danger)
-		}
-		if apply {
+func (a *App) dbLimitEditor(s *Session, q *dbQuery) {
+	ui.Row().Style(mygostyle.Padding(6, 8), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Text(locales.DatabaseRowLimit()).Style(mygostyle.FontSize(11), mygostyle.TextColor(theme.TextMuted))
+		apply := func() {
 			n, err := strconv.Atoi(strings.TrimSpace(q.limitDraft))
 			if err != nil || n <= 0 {
 				q.limitErr = locales.DatabaseRowLimitInvalid()
@@ -1321,41 +1399,70 @@ func (a *App) dbLimitEditor(c *ui.Context, s *Session, q *dbQuery) {
 			q.limitEdit, q.limitErr = false, ""
 			a.dbSetLimit(s, q, n)
 		}
+		autoFocusOnce(textInput(&q.limitDraft)).Placeholder("500").OnSubmit(func() {
+			defer touch()
+			apply()
+		}).Style(mygostyle.Width(90))
+		ui.Button(locales.Ok()).OnClick(func() {
+			defer touch()
+			apply()
+		})
+		ui.Button(locales.Cancel()).OnClick(func() {
+			defer touch()
+			q.limitEdit, q.limitErr = false, ""
+		})
+		if q.limitErr != "" {
+			ui.Text(q.limitErr).Style(mygostyle.FontSize(10.5), mygostyle.TextColor(theme.Danger))
+		}
 	})
 }
 
 // dbMiniButton is a bordered tiny button of the result header, or with
 // on, one tinted as chosen.
-func dbMiniButton(c *ui.Context, icon, label string, on bool) bool {
-	b := ui.Row(c).Height(22).Padding(0, 7).Gap(5).Radius(4).AlignItems(ui.Center).Shrink(0).
-		Border(1, colors.line).Role(ui.RoleButton).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
-	if on {
-		b.Background(theme.Accent.Alpha(0.14)).BorderColor(theme.Accent.Alpha(0.5))
-	} else if b.Hovered() {
-		b.Background(theme.SurfaceHover)
+func dbMiniButton(icon, label string, on bool, onClick func()) {
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(22), mygostyle.Padding(0, 7), mygostyle.Gap(5), mygostyle.Radius(4),
+		mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true), mygostyle.BorderWidth(1),
+		mygostyle.BorderColor(colors.line), mygostyle.Cursor(mygostyle.CursorPointer),
 	}
+	if on {
+		attrs = append(attrs,
+			mygostyle.Background(theme.Accent.Alpha(0.14)),
+			mygostyle.BorderColor(theme.Accent.Alpha(0.5)),
+		)
+	} else {
+		attrs = append(attrs, mygostyle.Hover(mygostyle.Background(theme.SurfaceHover)))
+	}
+	b := ui.Row().Style(attrs...).Role(ui.RoleButton).Label(label).Tooltip(label)
 	color := theme.TextMuted
 	if on {
 		color = theme.Accent
 	}
 	b.Children(func() {
-		ui.Icon(c, icons.Get(icon)).FontSize(11).TextColor(color)
-		ui.Text(c, label).FontSize(11).TextColor(color)
+		ui.Icon(icons.Get(icon)).Style(mygostyle.FontSize(11), mygostyle.TextColor(color))
+		ui.Text(label).Style(mygostyle.FontSize(11), mygostyle.TextColor(color))
 	})
-	return b.Clicked()
+	b.OnClick(func() {
+		defer touch()
+		if onClick != nil {
+			onClick()
+		}
+	})
 }
 
 // dbResultsView is the grid of the last result, filtered when the user
 // asked for it.
-func (a *App) dbResultsView(c *ui.Context, s *Session, q *dbQuery) {
+func (a *App) dbResultsView(s *Session, q *dbQuery) {
 	st := &s.dbState
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if q.filterOn {
-		ui.Row(c).Padding(6, 8).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-			ui.SearchField(c, &q.filter).Placeholder(locales.DatabaseFilter()).FillWidth()
+		ui.Row().Style(mygostyle.Padding(6, 8), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true)).Children(func() {
+			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep q.filter in a *ui.Signal and pass it
+			searchField(&q.filter).Placeholder(locales.DatabaseFilter()).Style(mygostyle.Width(mygostyle.Fill))
 		})
 	}
 	if len(q.columns) == 0 {
-		dbEmpty(c, locales.DatabaseNoResult())
+		dbEmpty(locales.DatabaseNoResult())
 		return
 	}
 	rows := q.rows
@@ -1363,7 +1470,7 @@ func (a *App) dbResultsView(c *ui.Context, s *Session, q *dbQuery) {
 		rows = dbFilterRows(q.rows, q.filter)
 	}
 	if len(rows) == 0 {
-		dbEmpty(c, locales.DatabaseNoResult())
+		dbEmpty(locales.DatabaseNoResult())
 		return
 	}
 	idx := make([]int, len(rows))
@@ -1371,7 +1478,7 @@ func (a *App) dbResultsView(c *ui.Context, s *Session, q *dbQuery) {
 		idx[i] = i
 	}
 	types, pk := a.dbGridMeta(s, q)
-	dbDataGrid(c, q.columns, types, rows, idx, &q.row, &st.selAnchor, &st.cursorRow, &st.cursorCol,
+	dbDataGrid(q.columns, types, rows, idx, &q.row, &st.selAnchor, &st.cursorRow, &st.cursorCol,
 		&st.dragActive, &st.dragRow, &st.dragDy, &st.gridWidth, &st.gridTries, &q.list, pk)
 }
 
@@ -1414,66 +1521,72 @@ func (a *App) dbGridMeta(s *Session, q *dbQuery) ([]string, int) {
 }
 
 // dbMessagesView shows the message or the error of the last run.
-func (a *App) dbMessages(c *ui.Context, s *Session, q *dbQuery) {
-	ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-		ui.Column(c).Padding(10, 12).Gap(6).Children(func() {
+func (a *App) dbMessages(s *Session, q *dbQuery) {
+	scrollView().Style(mygostyle.Grow(1), mygostyle.MinHeight(0)).Children(func() {
+		ui.Column().Style(mygostyle.Padding(10, 12), mygostyle.Gap(6)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if q.busy {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Spinner(c).FontSize(12).TextColor(theme.TextMuted)
-					widgets.Muted(c, locales.DatabaseRunning())
+				ui.Row().Style(mygostyle.Gap(8), mygostyle.Align(mygostyle.Center)).Children(func() {
+					ui.Spinner().Style(mygostyle.FontSize(12), mygostyle.TextColor(theme.TextMuted))
+					widgets.Muted(locales.DatabaseRunning())
 				})
 				return
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if q.failed != "" {
-				ui.Text(c, q.failed).FontSize(11.5).TextColor(theme.Danger).Selectable().Wrap()
+				ui.Text(q.failed).Style(mygostyle.FontSize(11.5), mygostyle.TextColor(theme.Danger)).Selectable()
 				return
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if q.message != "" {
-				ui.Text(c, q.message).FontSize(11.5).Selectable().Wrap()
+				ui.Text(q.message).Style(mygostyle.FontSize(11.5)).Selectable()
 			}
 			if q.message == "" && q.failed == "" {
-				dbEmpty(c, locales.DatabaseNoResult())
+				dbEmpty(locales.DatabaseNoResult())
 			}
 		})
 	})
 }
 
 // dbExplainView is the execution plan of the last query.
-func (a *App) dbExplainView(c *ui.Context, s *Session, q *dbQuery) {
+func (a *App) dbExplainView(s *Session, q *dbQuery) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if q.busy {
-		ui.Row(c).Grow(1).Center().Gap(8).Children(func() {
-			ui.Spinner(c).FontSize(12).TextColor(theme.TextMuted)
-			widgets.Muted(c, locales.DatabaseRunning())
+		ui.Row().Style(mygostyle.Grow(1), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center), mygostyle.Gap(8)).Children(func() {
+			ui.Spinner().Style(mygostyle.FontSize(12), mygostyle.TextColor(theme.TextMuted))
+			widgets.Muted(locales.DatabaseRunning())
 		})
 		return
 	}
 	if q.explainFailed != "" {
-		dbEmpty(c, q.explainFailed)
+		dbEmpty(q.explainFailed)
 		return
 	}
 	if len(q.explainColumns) == 0 {
-		dbEmpty(c, locales.DatabaseExplainHint())
+		dbEmpty(locales.DatabaseExplainHint())
 		return
 	}
 	idx := make([]int, len(q.explainRows))
 	for i := range idx {
 		idx[i] = i
 	}
-	dbDataGrid(c, q.explainColumns, q.explainTypes, q.explainRows, idx, nil, nil, nil, nil,
+	dbDataGrid(q.explainColumns, q.explainTypes, q.explainRows, idx, nil, nil, nil, nil,
 		nil, nil, nil, &s.dbState.gridWidth, &s.dbState.gridTries, &q.explainList, -1)
 }
 
 // dbEmpty is a pane's note, in the middle.
-func dbEmpty(c *ui.Context, text string) {
-	ui.Box(c).Grow(1).MinHeight(0).Padding(20).Center().Children(func() {
-		widgets.Muted(c, text).FontSize(11.5).Wrap().TextAlign(ui.Center)
+func dbEmpty(text string) {
+	ui.Box().Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Padding(20), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center)).Children(func() {
+		widgets.Muted(text).Style(mygostyle.FontSize(11.5), mygostyle.Wrap(true), mygostyle.TextAlign(mygostyle.Center))
 	})
 }
 
+// TODO(mygo 1.0): ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // dbDataGrid is a result grid: columns with their names and types, rows
 // that can be chosen, zebra stripes, and a header that stays while the
 // rows scroll.
-func dbDataGrid(c *ui.Context, cols, types []string, rows [][]string, idx []int, selRow, selAnchor, statusRow, statusCol *int, dragActive *bool, dragRow *int, dragDy *float32, gridWidth *float32, gridTries *int, list *ui.ListState, pk int) {
+func dbDataGrid(cols, types []string, rows [][]string, idx []int, selRow, selAnchor, statusRow, statusCol *int, dragActive *bool, dragRow *int, dragDy *float32, gridWidth *float32, gridTries *int, list *ListState, pk int) {
+	c := ui.Current()
 	widths := dbColumnWidths(cols, types, rows)
 	numbered := selRow != nil
 	numWidth := float32(0)
@@ -1494,7 +1607,7 @@ func dbDataGrid(c *ui.Context, cols, types []string, rows [][]string, idx []int,
 		}
 		total = *gridWidth
 	}
-	sc := ui.ScrollHorizontal(c).Grow(1).MinHeight(0).Clip().
+	sc := scrollView().Style(mygostyle.Direction(mygostyle.Horizontal), mygostyle.Overflow(mygostyle.Clip), mygostyle.Grow(1), mygostyle.MinHeight(0)).
 		KeepScrollbars(true).ScrollbarAxes(true, false)
 	if gridWidth != nil {
 		if r := sc.Bounds(); r.W > 0 {
@@ -1503,78 +1616,81 @@ func dbDataGrid(c *ui.Context, cols, types []string, rows [][]string, idx []int,
 				if gridTries != nil {
 					*gridTries = 0
 				}
-				c.After(time.Millisecond)
+				c.After(time.Millisecond, func() { touch() })
 			}
 		} else if gridTries == nil || *gridTries < 4 {
 			if gridTries != nil {
 				(*gridTries)++
 			}
-			c.After(time.Millisecond)
+			c.After(time.Millisecond, func() { touch() })
 		}
 	}
 	sc.Children(func() {
-		ui.Column(c).FillHeight().Width(total).MinWidth(total).Children(func() {
-			ui.Row(c).Height(44).Shrink(0).Background(theme.Background).
-				BorderWidth(0, 0, 1, 0).BorderColor(colors.line).Children(func() {
+		ui.Column().Style(mygostyle.Height(mygostyle.Fill), mygostyle.Width(total), mygostyle.MinWidth(total)).Children(func() {
+			ui.Row().Style(mygostyle.Height(44), mygostyle.NoShrink(true), mygostyle.Background(theme.Background), mygostyle.BorderColor(colors.line), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if numbered {
-					ui.Box(c).Width(numWidth).Height(44).Shrink(0).Padding(0, 8).
-						Justify(ui.Center).AlignItems(ui.End).
-						BorderWidth(0, 1, 0, 0).BorderColor(colors.rowLine)
+					ui.Box().Style(mygostyle.Width(numWidth), mygostyle.Height(44), mygostyle.NoShrink(true), mygostyle.Padding(0, 8), mygostyle.Justify(mygostyle.Center), mygostyle.Align(mygostyle.End), mygostyle.BorderColor(colors.rowLine), mygostyle.BorderWidth(0, 1, 0, 0))
 				}
 				for i, name := range cols {
 					right := dbNumericType(typeAt(types, i))
-					cell := ui.Box(c).Width(widths[i]).Height(44).Shrink(0).Padding(0, 11).
-						Justify(ui.Center).BorderWidth(0, 1, 0, 0).BorderColor(colors.rowLine)
+					cellStyle := []mygostyle.Attr{
+						mygostyle.Width(widths[i]), mygostyle.Height(44), mygostyle.NoShrink(true),
+						mygostyle.Padding(0, 11), mygostyle.Justify(mygostyle.Center),
+						mygostyle.BorderColor(colors.rowLine), mygostyle.BorderWidth(0, 1, 0, 0),
+					}
 					if right {
-						cell.AlignItems(ui.End)
+						cellStyle = append(cellStyle, mygostyle.Align(mygostyle.End))
 					} else {
-						cell.AlignItems(ui.Start)
+						cellStyle = append(cellStyle, mygostyle.Align(mygostyle.Start))
 					}
 					if i == len(cols)-1 {
-						cell.BorderWidth(0, 0, 0, 0)
+						cellStyle = append(cellStyle, mygostyle.BorderWidth(0, 0, 0, 0))
 					}
+					cell := ui.Box().Style(cellStyle...)
 					cell.Children(func() {
-						inner := ui.Column(c).Gap(1)
+						innerStyle := []mygostyle.Attr{mygostyle.Gap(1)}
 						if right {
-							inner.AlignItems(ui.End)
+							innerStyle = append(innerStyle, mygostyle.Align(mygostyle.End))
 						}
+						inner := ui.Column().Style(innerStyle...)
 						inner.Children(func() {
-							nameRow := ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-								if i == pk {
-									ui.Text(c, "PK").FontSize(8).Bold().TextColor(dbPKColor).
-										Border(1, dbPKColor.Alpha(0.6)).Radius(2).Padding(0, 2).Shrink(0)
-								}
-								ui.Text(c, name).FontSize(11.5).Bold().SingleLine().Ellipsis("…").
-									TextColor(theme.Text)
-							})
+							rowStyle := []mygostyle.Attr{mygostyle.Gap(4), mygostyle.Align(mygostyle.Center)}
 							if right {
-								nameRow.Justify(ui.End)
+								rowStyle = append(rowStyle, mygostyle.Justify(mygostyle.End))
 							}
+							nameRow := ui.Row().Style(rowStyle...)
+							nameRow.Children(func() {
+								if i == pk {
+									ui.Text("PK").Style(mygostyle.FontSize(8), mygostyle.FontWeight(mygostyle.Bold), mygostyle.TextColor(dbPKColor), mygostyle.BorderWidth(1), mygostyle.BorderColor(dbPKColor.Alpha(0.6)), mygostyle.Radius(2), mygostyle.Padding(0, 2), mygostyle.NoShrink(true))
+								}
+								ui.Text(name).Style(mygostyle.FontSize(11.5), mygostyle.FontWeight(mygostyle.Bold), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.TextColor(theme.Text))
+							})
 							if typ := typeAt(types, i); typ != "" {
-								ui.Text(c, typ).Font("monospace").FontSize(9.5).
-									TextColor(theme.TextMuted).SingleLine()
+								ui.Text(typ).Style(mygostyle.Font("monospace"), mygostyle.FontSize(9.5), mygostyle.TextColor(theme.TextMuted), mygostyle.SingleLine(true))
 							}
 						})
 					})
 				}
 			})
-			ui.List(c, list, len(idx), func(i int) {
+			listView(list, len(idx), func(i int) {
 				ri := idx[i]
 				if ri < 0 || ri >= len(rows) {
 					return
 				}
-				dbDataRow(c, i, cols, types, rows[ri], widths, pk, selRow, selAnchor, statusRow, statusCol,
+				dbDataRow(i, cols, types, rows[ri], widths, pk, selRow, selAnchor, statusRow, statusCol,
 					dragActive, dragRow, dragDy, ri, len(idx), numbered, numWidth)
-			}).Grow(1).MinHeight(0)
+			}).Style(mygostyle.Grow(1), mygostyle.MinHeight(0))
 		})
 	})
 }
 
 // dbDataRow is a row of the grid: its cells, striped, chosen with the
 // rows of the range selected, or one cell of it when a cell is chosen.
-func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32, pk int,
+func dbDataRow(n int, cols, types, row []string, widths []float32, pk int,
 	selRow, selAnchor, statusRow, statusCol *int, dragActive *bool, dragRow *int, dragDy *float32,
 	ri, count int, numbered bool, numWidth float32) {
+	c := ui.Current()
 	anchor, active := 0, 0
 	rowChosen, cellChosen := false, false
 	if selRow != nil && selAnchor != nil && count > 0 {
@@ -1587,92 +1703,92 @@ func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32
 		rowChosen = ri >= lo && ri <= hi
 		cellChosen = rowChosen && lo == hi && statusCol != nil && *statusCol >= 0
 	}
-	rowBox := ui.Row(c).Height(29).Shrink(0).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(colors.rowLine)
+	rowStyle := []mygostyle.Attr{
+		mygostyle.Height(29), mygostyle.NoShrink(true), mygostyle.Align(mygostyle.Center),
+		mygostyle.BorderColor(colors.rowLine), mygostyle.BorderWidth(0, 0, 1, 0),
+	}
 	switch {
 	case cellChosen:
 		// The cell alone is chosen.
 	case rowChosen && ri == active:
-		rowBox.Background(theme.Accent.Alpha(0.24))
+		rowStyle = append(rowStyle, mygostyle.Background(theme.Accent.Alpha(0.24)))
 	case rowChosen:
-		rowBox.Background(theme.Accent.Alpha(0.14))
+		rowStyle = append(rowStyle, mygostyle.Background(theme.Accent.Alpha(0.14)))
 	case n%2 == 1:
-		rowBox.Background(theme.Text.Alpha(0.025))
+		rowStyle = append(rowStyle, mygostyle.Background(theme.Text.Alpha(0.025)))
+	}
+	if !rowChosen {
+		rowStyle = append(rowStyle, mygostyle.Hover(mygostyle.Background(theme.SurfaceHover)))
 	}
 	if selRow != nil {
-		rowBox.Cursor(ui.CursorPointer)
+		rowStyle = append(rowStyle, mygostyle.Cursor(mygostyle.CursorPointer))
 	}
-	hovered := rowBox.Hovered()
-	if hovered && !rowChosen {
-		rowBox.Background(theme.SurfaceHover)
-	}
-	picked := false
+	rowBox := ui.Row().Style(rowStyle...)
 	rowBox.Children(func() {
 		if numbered {
-			cell := ui.Box(c).Width(numWidth).Height(29).Shrink(0).Padding(0, 8).
-				Justify(ui.Center).AlignItems(ui.End).
-				BorderWidth(0, 1, 0, 0).BorderColor(colors.rowLine).
-				Role(ui.RoleButton).Label(fmt.Sprintf(locales.DatabaseRowNumber(), n+1))
-			if selRow != nil {
-				cell.Cursor(ui.CursorPointer)
+			cellStyle := []mygostyle.Attr{
+				mygostyle.Width(numWidth), mygostyle.Height(29), mygostyle.NoShrink(true),
+				mygostyle.Padding(0, 8), mygostyle.Justify(mygostyle.Center), mygostyle.Align(mygostyle.End),
+				mygostyle.BorderColor(colors.rowLine), mygostyle.BorderWidth(0, 1, 0, 0),
 			}
+			if selRow != nil {
+				cellStyle = append(cellStyle, mygostyle.Cursor(mygostyle.CursorPointer))
+			}
+			cell := ui.Box().Style(cellStyle...).
+				Role(ui.RoleButton).Label(fmt.Sprintf(locales.DatabaseRowNumber(), n+1))
 			cell.Children(func() {
-				ui.Text(c, strconv.Itoa(n+1)).Font("monospace").FontSize(10.5).
-					TextColor(theme.TextMuted)
+				ui.Text(strconv.Itoa(n+1)).Style(mygostyle.Font("monospace"), mygostyle.FontSize(10.5), mygostyle.TextColor(theme.TextMuted))
 			})
 			cell.ContextMenu(func(m *ui.Menu) {
-				if m.Item(locales.Copy()).Chosen() {
+				m.Item(locales.Copy()).OnClick(func() {
+					defer touch()
+
 					c.WriteClipboard(strings.Join(row, "\t"))
-				}
+				})
 			})
 			if selRow != nil {
 				// A press starts a range at this row, unless Shift is held:
 				// that keeps the range's anchor and moves its end here.
-				if button, ok := cell.PressedButton(); ok && button == 0 && cell.Pressed() &&
-					(!*dragActive || *dragRow != ri) {
-					shift := c.Modifiers()&ui.Shift != 0
-					*dragActive, *dragRow, *dragDy = true, ri, 0
-					if !shift {
-						*selAnchor = ri
-					}
-					*selRow = ri
-					if statusRow != nil {
-						*statusRow = ri
-					}
-					if statusCol != nil {
-						*statusCol = -1
-					}
-				}
-				if *dragActive && *dragRow == ri {
-					if _, dy, held := cell.Dragged(); held {
-						*dragDy += dy
-						end := *selAnchor + int(math.Round(float64(*dragDy)/29))
-						end = min(max(end, 0), max(count-1, 0))
-						*selRow = end
-						if statusRow != nil {
-							*statusRow = end
+				lastY := float32(0)
+				cell.OnPointer(func(ev ui.PointerEvent) {
+					switch ev.Kind {
+					case ui.PointerPress:
+						if ev.Button == 0 && (!*dragActive || *dragRow != ri) {
+							*dragActive, *dragRow, *dragDy = true, ri, 0
+							lastY = ev.Window.Y
+							if ev.Mods&ui.Shift == 0 {
+								*selAnchor = ri
+							}
+							*selRow = ri
+							if statusRow != nil {
+								*statusRow = ri
+							}
+							if statusCol != nil {
+								*statusCol = -1
+							}
 						}
-						if statusCol != nil {
-							*statusCol = -1
+					case ui.PointerMove:
+						if *dragActive && *dragRow == ri {
+							dy := ev.Window.Y - lastY
+							lastY = ev.Window.Y
+							*dragDy += dy
+							end := *selAnchor + int(math.Round(float64(*dragDy)/29))
+							end = min(max(end, 0), max(count-1, 0))
+							*selRow = end
+							if statusRow != nil {
+								*statusRow = end
+							}
+							if statusCol != nil {
+								*statusCol = -1
+							}
 						}
+					case ui.PointerRelease, ui.PointerCancel:
+						if *dragActive && *dragRow == ri {
+							*dragActive = false
+						}
+						touch()
 					}
-					if !cell.Pressed() {
-						*dragActive = false
-					}
-				}
-				if cell.Clicked() {
-					picked = true
-					*selRow = ri
-					if cell.ClickModifiers()&ui.Shift == 0 {
-						*selAnchor = ri
-					}
-					if statusRow != nil {
-						*statusRow = ri
-					}
-					if statusCol != nil {
-						*statusCol = -1 // the whole row, not a cell
-					}
-				}
+				})
 			}
 		}
 		for i := range cols {
@@ -1681,66 +1797,81 @@ func dbDataRow(c *ui.Context, n int, cols, types, row []string, widths []float32
 				val = row[i]
 			}
 			right := i == pk || dbNumericType(typeAt(types, i)) || dbNumericValue(val)
-			cell := ui.Box(c).Width(widths[i]).Height(29).Shrink(0).Padding(0, 11).Clip().
-				Justify(ui.Center)
+			cellStyle := []mygostyle.Attr{
+				mygostyle.Width(widths[i]), mygostyle.Height(29), mygostyle.NoShrink(true),
+				mygostyle.Padding(0, 11), mygostyle.Overflow(mygostyle.Clip),
+				mygostyle.Justify(mygostyle.Center),
+			}
 			if cellChosen && *statusCol == i {
-				cell.Background(theme.Accent.Alpha(0.28))
+				cellStyle = append(cellStyle, mygostyle.Background(theme.Accent.Alpha(0.28)))
 			}
 			if right {
-				cell.AlignItems(ui.End)
+				cellStyle = append(cellStyle, mygostyle.Align(mygostyle.End))
 			} else {
-				cell.AlignItems(ui.Start)
+				cellStyle = append(cellStyle, mygostyle.Align(mygostyle.Start))
 			}
 			if selRow != nil {
-				cell.Cursor(ui.CursorPointer)
+				cellStyle = append(cellStyle, mygostyle.Cursor(mygostyle.CursorPointer))
 			}
+			cell := ui.Box().Style(cellStyle...)
 			cell.Children(func() {
-				text := ui.Text(c, val).Font("monospace").FontSize(11.5).SingleLine().Ellipsis("…")
+				textStyle := []mygostyle.Attr{
+					mygostyle.Font("monospace"), mygostyle.FontSize(11.5),
+					mygostyle.SingleLine(true), mygostyle.Ellipsis("…"),
+				}
 				switch {
 				case val == "NULL":
-					text.TextColor(theme.TextMuted).Italic()
+					textStyle = append(textStyle, mygostyle.TextColor(theme.TextMuted), mygostyle.Italic(true))
 				case i == pk:
-					text.TextColor(dbPKColor)
+					textStyle = append(textStyle, mygostyle.TextColor(dbPKColor))
 				default:
-					text.TextColor(theme.Text)
+					textStyle = append(textStyle, mygostyle.TextColor(theme.Text))
 				}
 				if right {
-					text.TextAlign(ui.End).FillWidth()
+					textStyle = append(textStyle, mygostyle.TextAlign(mygostyle.End), mygostyle.Width(mygostyle.Fill))
 				}
+				ui.Text(val).Style(textStyle...)
 			})
 			cell.ContextMenu(func(m *ui.Menu) {
-				if m.Item(locales.Copy()).Chosen() {
+				m.Item(locales.Copy()).OnClick(func() {
+					defer touch()
+
 					if rowChosen && statusCol != nil && *statusCol < 0 {
 						c.WriteClipboard(strings.Join(row, "\t"))
 					} else {
 						c.WriteClipboard(val)
 					}
-				}
+				})
 			})
-			if selRow != nil && cell.Clicked() {
-				picked = true
-				*selRow = ri
-				*selAnchor = ri
-				if statusRow != nil {
-					*statusRow = ri
-				}
-				if statusCol != nil {
-					*statusCol = i
-				}
+			if selRow != nil {
+				cell.OnClick(func() {
+					defer touch()
+					*selRow = ri
+					*selAnchor = ri
+					if statusRow != nil {
+						*statusRow = ri
+					}
+					if statusCol != nil {
+						*statusCol = i
+					}
+				})
 			}
 		}
 	})
-	if selRow != nil && rowBox.Clicked() && !picked {
-		*selRow = ri
-		if rowBox.ClickModifiers()&ui.Shift == 0 {
-			*selAnchor = ri
-		}
-		if statusRow != nil {
-			*statusRow = ri
-		}
-		if statusCol != nil {
-			*statusCol = -1
-		}
+	if selRow != nil {
+		rowBox.OnClick(func() {
+			defer touch()
+			*selRow = ri
+			if ui.Current().Modifiers()&ui.Shift == 0 {
+				*selAnchor = ri
+			}
+			if statusRow != nil {
+				*statusRow = ri
+			}
+			if statusCol != nil {
+				*statusCol = -1
+			}
+		})
 	}
 }
 

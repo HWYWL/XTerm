@@ -5,6 +5,7 @@ import (
 
 	"finallyshell/internal/config"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -98,24 +99,42 @@ func (a *App) restoreLayout() {
 // moved its divider, and saves the sizes once it rests. Only a move is
 // clamped: a window too small for the size the user chose leaves it to
 // MyGo, which gives the size back when there is room again.
-func (a *App) splitMoved(c *ui.Context, split ui.Element, size *float32, l splitLimits) {
-	if !clampSplit(split, size, l) {
-		return
-	}
-	a.layoutDirty, a.layoutAt = true, c.Now()
-	c.After(layoutSaveDelay)
+func (a *App) splitMoved(split *ui.SplitElement, size *float32, l splitLimits) {
+	split.Limits(ui.SplitLimits{FirstMin: l.first, SecondMin: l.second})
+	split.OnChange(func() {
+		c := ui.Current()
+		a.layoutDirty, a.layoutAt = true, c.Now()
+		a.layoutAfterTouch(c, layoutSaveDelay)
+	})
 }
 
-// clampSplit keeps the panes of split at least l's sizes when the user
-// moved its divider, and reports the move.
-func clampSplit(split ui.Element, size *float32, l splitLimits) bool {
-	if !split.Changed() {
-		return false
+// layoutAfterTouch asks for the frame that saves the layout after d,
+// replacing the one asked for before.
+func (a *App) layoutAfterTouch(c *ui.Context, d time.Duration) {
+	if a.layoutAfter != nil {
+		a.layoutAfter()
 	}
+	a.layoutAfter = c.After(d, func() {
+		a.layoutAfter = nil
+		touch()
+	})
+}
+
+// splitLast remembers the size each split had when its view was last
+// made, so that a drag that changed it is noticed on the next build.
+var splitLast = map[*float32]float32{}
+
+// clampSplit keeps the panes of split at least l's sizes, and reports
+// whether the user moved its divider.
+func clampSplit(split ui.Element, size *float32, l splitLimits) bool {
 	b := split.Bounds()
 	room := b.W - 1 // less the divider's line
 	if l.vertical {
 		room = b.H - 1
+	}
+	moved := false
+	if prev, ok := splitLast[size]; ok && prev != *size {
+		moved = true
 	}
 	if room > 0 {
 		v := *size
@@ -129,10 +148,14 @@ func clampSplit(split ui.Element, size *float32, l splitLimits) bool {
 			if l.percent {
 				clamped = clamped * 100 / room
 			}
-			*size = clamped
+			if clamped != *size {
+				*size = clamped
+				moved = true
+			}
 		}
 	}
-	return true
+	splitLast[size] = *size
+	return moved
 }
 
 // endSplit lays out start and end side by side, end at the end, with a
@@ -143,30 +166,40 @@ func clampSplit(split ui.Element, size *float32, l splitLimits) bool {
 // ui.Split sizes its first pane, so the split is laid out in the other
 // direction, where its first pane is the end one, and the panes are put
 // back in the window's own direction.
-func (a *App) endSplit(c *ui.Context, size *float32, reset float32, l splitLimits, start, end func()) ui.Element {
+func (a *App) endSplit(size *float32, reset float32, l splitLimits, start, end func()) ui.Element {
+	c := ui.Current()
 	dir := c.Direction()
 	flipped := ui.RightToLeft
 	if dir == ui.RightToLeft {
 		flipped = ui.LeftToRight
 	}
 	pane := func(build func()) func() {
-		return func() { ui.Column(c).Direction(dir).Fill().Children(build) }
+		return func() {
+			ui.Column().Direction(dir).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(build)
+		}
 	}
-	return ui.Row(c).Direction(flipped).Children(func() {
-		split := ui.Split(c, size, pane(end), pane(start)).SplitReset(reset).Fill()
-		a.splitMoved(c, split, size, l)
+	return ui.Row().Direction(flipped).Children(func() {
+		// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+		split := splitPanes(size, false, false, pane(end), pane(start)).Reset(reset)
+		split.Style(style.Width(style.Fill), style.Height(style.Fill))
+		a.splitMoved(split, size, l)
 	})
 }
 
 // saveLayoutAtRest saves the pane sizes once the dividers stopped moving,
 // asking for the frame that does while they wait: a frame asks only for
 // the next one it needs.
-func (a *App) saveLayoutAtRest(c *ui.Context) {
+func (a *App) saveLayoutAtRest() {
+	c := ui.Current()
 	if !a.layoutDirty {
 		return
 	}
-	if wait := layoutSaveDelay - c.Now().Sub(a.layoutAt); wait > 0 {
-		c.After(wait)
+	at := a.layoutAt
+	if a.pointerAt.After(at) {
+		at = a.pointerAt
+	}
+	if wait := layoutSaveDelay - c.Now().Sub(at); wait > 0 {
+		a.layoutAfterTouch(c, wait)
 		return
 	}
 	a.saveLayout()

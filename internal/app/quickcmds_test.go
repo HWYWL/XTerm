@@ -100,7 +100,7 @@ func TestQuickCommandsSend(t *testing.T) {
 		}
 	}
 	// The keyboard is the terminal's again, to press Enter there.
-	tt.Frame()
+	frame(tt)
 	tt.Key(0, ui.KeyEnter)
 	if got := conn.sent(t, s.term()); got != "\r" {
 		t.Errorf("Enter after the button sent %q", got)
@@ -114,7 +114,7 @@ func TestQuickCommandsSend(t *testing.T) {
 	store := a.quick()
 	cmd := store.InGroup("")[0]
 	cmd.Text, cmd.Enter = "cd /srv\ngit pull ", false
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click("Disk"); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestQuickCommandsSend(t *testing.T) {
 
 	// The Commands tab in a tab of its own sends to its session too.
 	a.openPanelTab(s, tabCommands)
-	tt.Frame()
+	frame(tt)
 	if !a.current().isPanelTab() || !tt.HasText("Memory") {
 		t.Fatalf("panel row: %q", tt.Texts())
 	}
@@ -135,7 +135,7 @@ func TestQuickCommandsSend(t *testing.T) {
 		t.Errorf("from the panel row %q", got)
 	}
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("命令") || !tt.HasText(locales.QuickLines(3)) {
 		t.Errorf("Chinese: %q", tt.Texts())
 	}
@@ -148,12 +148,12 @@ func TestQuickCommandsDisabled(t *testing.T) {
 	a, p, s, conn, tt := barTerm(t)
 	demoQuick(a, false)
 	quickTab(t, tt)
-	if info, ok := tt.Access("Disk"); !ok || info.Disabled {
+	if info, ok := tt.AccessNamed("Disk"); !ok || info.Disabled {
 		t.Errorf("connected: %+v, found %v", info, ok)
 	}
 	s.status = statusClosed
-	tt.Frame()
-	if info, ok := tt.Access("Disk"); !ok || !info.Disabled {
+	frame(tt)
+	if info, ok := tt.AccessNamed("Disk"); !ok || !info.Disabled {
 		t.Errorf("not connected: %+v, found %v", info, ok)
 	}
 	if !tt.HasText(locales.QuickOffline()) {
@@ -166,15 +166,15 @@ func TestQuickCommandsDisabled(t *testing.T) {
 	if err := tt.RightClick("Disk"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.QuickSend()); err == nil {
+	if err := chooseMenuItem(tt, locales.QuickSend()); err == nil {
 		t.Error("Send could be chosen while disconnected")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	// A new tab: the commands can be managed, not sent.
 	a.NewTab()
-	tt.Frame()
-	if info, ok := tt.Access("Disk"); !ok || !info.Disabled {
+	frame(tt)
+	if info, ok := tt.AccessNamed("Disk"); !ok || !info.Disabled {
 		t.Errorf("new tab: %+v, found %v", info, ok)
 	}
 	saveShot(t, tt, "quick-commands-disabled-en.png")
@@ -228,7 +228,7 @@ func TestQuickCommandsEditor(t *testing.T) {
 	if a.windowOpen(WindowQuickCommand) {
 		t.Fatal("the editor stayed open")
 	}
-	tt.Frame()
+	frame(tt)
 	cmds := a.quick().InGroup(logs.ID)
 	last := cmds[len(cmds)-1]
 	if last.Title() != "dmesg -T" || last.Name != "" || last.Text != "dmesg -T\ntail -n 50 /var/log/kern.log" || last.Enter {
@@ -245,8 +245,8 @@ func TestQuickCommandsEditor(t *testing.T) {
 	if err := tt.RightClick("Follow syslog"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.QuickEdit()); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, locales.QuickEdit()); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
 	ed = p.show(t, WindowQuickCommand)
 	if p.windows[WindowQuickCommand].spec.Title() != locales.QuickEditCommand() || a.quickUI.ed.text != "tail -f /var/log/syslog" {
@@ -256,30 +256,30 @@ func TestQuickCommandsEditor(t *testing.T) {
 	if err := ed.Click(locales.Save()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText("Syslog") || tt.HasText("Follow syslog") {
 		t.Errorf("not renamed: %q", tt.Texts())
 	}
 	// Escape gives up the changes.
 	tt.RightClick("Syslog")
-	tt.ChooseMenuItem(locales.QuickEdit())
+	chooseMenuItem(tt, locales.QuickEdit())
 	ed = p.show(t, WindowQuickCommand)
 	a.quickUI.ed.name = "Nope"
 	ed.Key(0, ui.KeyEscape)
 	if a.windowOpen(WindowQuickCommand) || a.quickUI.ed != nil {
 		t.Error("Escape did not close the editor")
 	}
-	tt.Frame()
+	frame(tt)
 	if tt.HasText("Nope") {
 		t.Error("Escape kept the change")
 	}
 
 	p.SetLocale("zh-Hans")
 	tt.RightClick("Syslog")
-	tt.ChooseMenuItem(locales.QuickEdit())
+	chooseMenuItem(tt, locales.QuickEdit())
 	ed = p.show(t, WindowQuickCommand)
 	ed.SetLocale("zh-Hans")
-	ed.Frame()
+	frame(ed)
 	saveShot(t, ed, "quick-command-editor-zh.png")
 	ed.Key(0, ui.KeyEscape)
 	p.SetLocale("en")
@@ -362,7 +362,7 @@ func TestQuickCommandsGroups(t *testing.T) {
 	if err := tt.RightClick("Nginx"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.Rename()); err != nil {
+	if err := chooseMenuItem(tt, locales.Rename()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Web")
@@ -376,7 +376,7 @@ func TestQuickCommandsGroups(t *testing.T) {
 	if err := tt.RightClick("Common"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.Delete()); err != nil {
+	if err := chooseMenuItem(tt, locales.Delete()); err != nil {
 		t.Fatal(err)
 	}
 	p.until(t, "the group deleted", func() bool { return store.Group(common.ID) == nil })
@@ -452,13 +452,13 @@ func TestQuickCommandsMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{locales.QuickSend(), locales.QuickPutInBar(), "", locales.QuickEdit(), locales.QuickDuplicate(), locales.QuickMoveTo(), "", locales.Delete()}
-	if got := tt.Menu(); len(got) < len(want) {
+	if got := menuLabels(tt); len(got) < len(want) {
 		t.Errorf("menu %q", got)
 	}
-	if err := tt.ChooseMenuItem(locales.QuickPutInBar()); err != nil {
+	if err := chooseMenuItem(tt, locales.QuickPutInBar()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if s.bar.text != "df -h" || !s.bar.focused {
 		t.Errorf("bar %q, focused %v", s.bar.text, s.bar.focused)
 	}
@@ -472,15 +472,15 @@ func TestQuickCommandsMenu(t *testing.T) {
 	}
 	// Not for several lines, which the bar cannot hold.
 	tt.RightClick("Update system")
-	if err := tt.ChooseMenuItem(locales.QuickPutInBar()); err == nil {
+	if err := chooseMenuItem(tt, locales.QuickPutInBar()); err == nil {
 		t.Error("a command of two lines went into the bar")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 
 	store := a.quick()
 	n := len(store.Commands)
 	tt.RightClick("Memory")
-	if err := tt.ChooseMenuItem(locales.QuickDuplicate()); err != nil {
+	if err := chooseMenuItem(tt, locales.QuickDuplicate()); err != nil {
 		t.Fatal(err)
 	}
 	copyName := locales.QuickCopyName("Memory")
@@ -489,8 +489,8 @@ func TestQuickCommandsMenu(t *testing.T) {
 	}
 
 	tt.RightClick(copyName)
-	if err := tt.ChooseMenuItem(locales.QuickMoveTo(), "Logs"); err != nil {
-		t.Fatalf("%v; menu %q", err, tt.Menu())
+	if err := chooseMenuItem(tt, locales.QuickMoveTo(), "Logs"); err != nil {
+		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
 	if c := store.Commands[2]; c.Group != logs.ID {
 		t.Errorf("moved to %q", c.Group)
@@ -499,14 +499,14 @@ func TestQuickCommandsMenu(t *testing.T) {
 	// Delete asks; No keeps it.
 	p.answer = false
 	tt.RightClick(copyName)
-	tt.ChooseMenuItem(locales.Delete())
+	chooseMenuItem(tt, locales.Delete())
 	p.until(t, "the question", func() bool { return len(p.questions()) == 1 })
 	if q := p.questions()[0]; q.Message != locales.QuickDeleteTitle(copyName) || q.OK != locales.Delete() {
 		t.Errorf("asked %+v", q)
 	}
 	p.answer = true
 	tt.RightClick(copyName)
-	tt.ChooseMenuItem(locales.Delete())
+	chooseMenuItem(tt, locales.Delete())
 	p.until(t, "the delete", func() bool { return len(store.Commands) == n })
 	if tt.HasText(copyName) || len(savedQuick(t).Commands) != n {
 		t.Errorf("still there: %q", tt.Texts())
@@ -525,13 +525,14 @@ func menuShots(t *testing.T, a *App, p *fakePlatform, s *Session) {
 	for _, lang := range []string{"en", "zh-Hans"} {
 		p.SetLocale(lang)
 		demoQuick(a, lang != "en")
-		tt := ui.NewTester(func(c *ui.Context) {
+		tt := ui.NewTester(func() {
+			c := ui.Current()
 			c.SetMenuPresentation(ui.PopoverMenus)
-			a.View(c)
-		}, 1280, 820)
+			a.View()
+		}, float32(1280), float32(820))
 		tt.SetLocale(lang)
 		p.tt = tt
-		tt.Frame()
+		frame(tt)
 		name := "Restart nginx"
 		if lang != "en" {
 			name = "重启 nginx"
@@ -539,10 +540,10 @@ func menuShots(t *testing.T, a *App, p *fakePlatform, s *Session) {
 		if err := tt.RightClick(name); err != nil {
 			t.Fatalf("%v; texts %q", err, tt.Texts())
 		}
-		tt.Frame()
+		frame(tt)
 		saveShot(t, tt, "quick-commands-menu-"+lang+".png")
-		tt.CloseMenu()
-		tt.Frame()
+		closeMenu(tt)
+		frame(tt)
 		saveShot(t, tt, "quick-commands-tab-"+lang+".png")
 	}
 	p.SetLocale("en")
@@ -625,7 +626,7 @@ func TestSSHQuickCommands(t *testing.T) {
 	q := config.NewQuickCommands()
 	q.AddCommand(&config.QuickCommand{Name: "Go and write", Text: "cd /usr/share\npwd > " + out, Enter: true}, "")
 	a.quickUI.store = q
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	quickTab(t, tt)
 	if err := tt.Click("Go and write"); err != nil {

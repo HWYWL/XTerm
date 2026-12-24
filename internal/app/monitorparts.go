@@ -7,6 +7,7 @@ import (
 	"finallyshell/internal/widgets"
 	"finallyshell/locales"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -57,9 +58,11 @@ func (a *App) monitorHidden() hiddenParts { return hiddenParts{a.settings.Monito
 // monitorMenu is the monitor panel's context menu: the side it is on,
 // then a check box per part.
 func (a *App) monitorMenu(m *ui.Menu) {
-	if m.Item(a.moveMonitorLabel()).Chosen() {
+	m.Item(a.moveMonitorLabel()).OnClick(func() {
+		defer touch()
+
 		a.setMonitorOnRight(!a.monitorOnRight())
-	}
+	})
 	m.Separator()
 	a.monitorPartItems(m)
 }
@@ -69,14 +72,16 @@ func (a *App) monitorMenu(m *ui.Menu) {
 func (a *App) monitorPartItems(m *ui.Menu) {
 	hidden := a.monitorHidden()
 	for _, p := range monitorParts {
-		if m.Item(p.label()).ID("part:" + p.key).Checked(hidden.shows(p.key)).Chosen() {
+		m.Item(p.label()).ID("part:" + p.key).Checked(hidden.shows(p.key)).OnClick(func() {
+			defer touch()
+
 			a.changeSettings(func() { a.settings.MonitorHidden = hidden.Toggle(p.key) })
-		}
+		})
 	}
 }
 
 // monitorHint is what the panel says under the IP when every part is
 // hidden, so that the menu can be found again.
-func monitorHint(c *ui.Context) {
-	widgets.Muted(c, locales.MonitorPartsHint()).Margin(4, 0, 0, 0)
+func monitorHint() {
+	widgets.Muted(locales.MonitorPartsHint()).Style(s.Margin(4, 0, 0, 0))
 }

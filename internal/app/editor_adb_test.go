@@ -24,7 +24,7 @@ func TestEditorSavesADBWireless(t *testing.T) {
 		t.Errorf("the mode starts as %q", a.editor.adbMode)
 	}
 	choose(t, tt, locales.FieldADBConnection(), locales.AdbWireless())
-	tt.Frame()
+	frame(tt)
 	if a.editor.adbMode != config.ADBTCP {
 		t.Fatalf("the mode %q", a.editor.adbMode)
 	}
@@ -37,7 +37,7 @@ func TestEditorSavesADBWireless(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if a.windowOpen(WindowEditor) {
 		t.Fatalf("the editor is open: %q", tt.Texts())
 	}
@@ -79,7 +79,7 @@ func TestEditorSavesADBWired(t *testing.T) {
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatalf("%v", err)
 	}
-	tt.Frame()
+	frame(tt)
 	if len(a.hosts.Hosts) != 1 {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
@@ -106,11 +106,11 @@ func TestEditorADBNeedsAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	choose(t, tt, locales.FieldADBConnection(), locales.AdbWireless())
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frame(tt)
 	if !a.windowOpen(WindowEditor) {
 		t.Fatal("the editor closed with no address")
 	}

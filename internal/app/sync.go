@@ -342,7 +342,8 @@ func (a *App) syncSecretKeys() []string {
 // syncTick runs automatic sync, from the main window's view: at start,
 // when the payload changed since the last sync, and every interval. It
 // asks for the frame of its next check.
-func (a *App) syncTick(c *ui.Context) {
+func (a *App) syncTick() {
+	c := ui.Current()
 	s, st := a.settings.Sync, &a.sync
 	if s.Provider == config.SyncOff || !s.Auto {
 		return
@@ -353,11 +354,11 @@ func (a *App) syncTick(c *ui.Context) {
 	}
 	now := c.Now()
 	if wait := st.nextCheck.Sub(now); wait > 0 {
-		c.After(wait)
+		c.After(wait, func() { touch() })
 		return
 	}
 	st.nextCheck = now.Add(syncCheckEvery)
-	c.After(syncCheckEvery)
+	c.After(syncCheckEvery, func() { touch() })
 	if !a.syncReady() {
 		return
 	}

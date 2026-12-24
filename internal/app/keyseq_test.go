@@ -32,7 +32,7 @@ func TestTerminalDefaultsPage(t *testing.T) {
 	saveShot(t, tt, "options-terminal-en.png")
 
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	for _, s := range []string{"字符编码", "退格键发送", "删除键发送", "ASCII 删除 (^?)", "VT220 (ESC [3~)", "恢复默认"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in Chinese; texts %q", s, tt.Texts())
@@ -40,7 +40,7 @@ func TestTerminalDefaultsPage(t *testing.T) {
 	}
 	saveShot(t, tt, "options-terminal-zh.png")
 	p.SetLocale("en")
-	tt.Frame()
+	frame(tt)
 
 	for _, k := range [][2]string{
 		{"UTF-8", "GBK"},
@@ -93,7 +93,7 @@ func TestTerminalDefaultsPage(t *testing.T) {
 		t.Fatalf("chosen back: %+v, saved %+v", a.settings, config.LoadSettings())
 	}
 	a.changeSettings(func() { a.settings = want })
-	tt.Frame()
+	frame(tt)
 	if err := tt.Click(locales.LookRestoreDefaults()); err != nil {
 		t.Fatal(err)
 	}

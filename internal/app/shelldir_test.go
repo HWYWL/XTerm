@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -18,14 +19,20 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// followHome is a home folder with folders a, b and c in it.
+// followHome is a home folder with folders a, b and c in it, as the SFTP
+// server names it: a Windows drive's path has a leading slash, as the
+// SFTP server's RealPath gives it.
 func followHome(t *testing.T) string {
 	t.Helper()
-	home := filepath.ToSlash(t.TempDir())
+	local := t.TempDir()
 	for _, d := range []string{"a", "b", "c"} {
-		if err := os.Mkdir(filepath.Join(home, d), 0o755); err != nil {
+		if err := os.Mkdir(filepath.Join(local, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	home := filepath.ToSlash(local)
+	if runtime.GOOS == "windows" {
+		home = "/" + home
 	}
 	return home
 }
@@ -45,7 +52,7 @@ func followServer(t *testing.T, home string, monitor bool) (*App, *fakePlatform,
 	h := &config.Host{ID: "follow", Name: "web-1", Addr: srv.Host, Port: srv.Port, User: "tester", Auth: config.AuthPassword, NoMonitor: !monitor}
 	a.hosts.Add(h)
 	a.passwords[h.ID] = sshtest.Password
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	a.openSession(h)
 	s := a.current()
@@ -61,7 +68,7 @@ func followServer(t *testing.T, home string, monitor bool) (*App, *fakePlatform,
 	}
 	t.Cleanup(a.CloseAll)
 	s.term().Feed([]byte("tester@web-1:~$ "))
-	tt.ClickAt(760, 200) // in the terminal
+	tt.ClickAt(ui.Point{X: 760, Y: 200}) // in the terminal
 	return a, p, s, tt
 }
 
@@ -102,7 +109,7 @@ func TestFilesFollowShell(t *testing.T) {
 	p.until(t, "the panel in a", func() bool { return f.cwd == home+"/a" && !f.loading })
 	saveShot(t, tt, "files-follow-en.png")
 	p.SetLocale("zh-Hans")
-	tt.Frame()
+	frame(tt)
 	saveShot(t, tt, "files-follow-zh-CN.png")
 	p.SetLocale("en")
 
@@ -123,7 +130,7 @@ func TestFilesFollowShell(t *testing.T) {
 		t.Fatal("the toggle did not turn following off")
 	}
 	saveShot(t, tt, "files-follow-off-en.png")
-	tt.ClickAt(760, 200) // back in the terminal
+	tt.ClickAt(ui.Point{X: 760, Y: 200}) // back in the terminal
 	reportDir(s, home+"/c")
 	tt.Key(0, ui.KeyEnter)
 	settle(p, 150*time.Millisecond)
@@ -137,7 +144,7 @@ func TestFilesFollowShell(t *testing.T) {
 	if a.settings.NoFollowTerminalDir {
 		t.Fatal("the toggle did not turn following on")
 	}
-	tt.ClickAt(760, 200)
+	tt.ClickAt(ui.Point{X: 760, Y: 200})
 
 	// A folder the panel can't open, as one on another host the shell
 	// went to with ssh.
@@ -243,7 +250,7 @@ func TestFilesFollowShellRead(t *testing.T) {
 	}
 	a.openDir(s, home+"/c")
 	p.until(t, "the panel in c", func() bool { return f.cwd == home+"/c" && !f.loading })
-	tt.ClickAt(760, 200)
+	tt.ClickAt(ui.Point{X: 760, Y: 200})
 	tt.Key(0, ui.KeyEnter) // ls, in the home folder
 	settle(p, 150*time.Millisecond)
 	if f.cwd != home+"/c" {

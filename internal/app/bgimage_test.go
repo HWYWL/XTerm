@@ -82,18 +82,18 @@ func TestBackgroundReadsOffUIThread(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
-	tt.Frame() // returns while the read is held
+	frame(tt) // returns while the read is held
 	held.startedRead(t, path)
-	tt.Frame()
+	frame(tt)
 	plain := a.termColors().Background
 	x, y := int(a.sideWidth)+500, int(820*a.terminalPct/100)-40
 	if px := tt.Image().RGBAAt(x, y); px.R != plain.R || px.G != plain.G || px.B != plain.B || a.look.image != nil {
 		t.Errorf("while reading: %v at %d,%d, image %v", px, x, y, a.look.image)
 	}
 	// Frames while it reads start no second read.
-	tt.Frame()
+	frame(tt)
 	select {
 	case got := <-held.started:
 		t.Fatalf("a second read of %s", got)
@@ -102,7 +102,7 @@ func TestBackgroundReadsOffUIThread(t *testing.T) {
 
 	close(held.release[path])
 	p.until(t, "the image", func() bool { return a.look.image != nil })
-	tt.Frame()
+	frame(tt)
 	if px := tt.Image().RGBAAt(x, y); px.R == plain.R && px.G == plain.G && px.B == plain.B {
 		t.Errorf("read, the plain background %v still shows", px)
 	}
@@ -253,20 +253,20 @@ func TestBackgroundUnderFindBarAndFullScreen(t *testing.T) {
 	s := demoSession(a, "web-1", "45.56.78.90")
 	lookTerminal(t, a, s)
 	a.active = 0
-	tt := ui.NewTester(a.View, 1280, 820)
+	tt := ui.NewTester(a.View, float32(1280), float32(820))
 	p.tt = tt
 	waitBackground(t, a, p)
 	a.openFind()
-	tt.Frame()
+	frame(tt)
 	tt.Type("deploy")
-	tt.Frame()
+	frame(tt)
 	if !s.pane().find.open || s.term().SearchStatus().Total == 0 {
 		t.Errorf("find bar open %v, matches %+v", s.pane().find.open, s.term().SearchStatus())
 	}
 	saveShot(t, tt, "terminal-background-find-en.png")
 
 	a.setFullScreen(true)
-	tt.Frame()
+	frame(tt)
 	plain := a.termColors().Background
 	if px := tt.Image().RGBAAt(600, 760); px.R == plain.R && px.G == plain.G && px.B == plain.B {
 		t.Errorf("full screen: the plain background %v shows", px)

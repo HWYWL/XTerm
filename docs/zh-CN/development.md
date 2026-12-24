@@ -175,8 +175,10 @@ internal/
   icons/             内嵌的 SVG 图标（Lucide，ISC 协议）；agents/ 是编程智能体的图标（LobeHub Icons，MIT 协议）
   fileicons/         VS Code 文件图标主题：读 VSIX 和扩展目录、按名字找图标、字体转换、安装和查找已装的主题；bundled/ 是内置的 Material 和 Seti，languages_gen.go 是 VS Code 的语言表，internal/gen 生成它们
   widgets/           可复用的小控件：图标按钮、用量条、折线图、表单行、左侧导航加页面（nav.go）
+  uikit/             界面桥接：整窗重建与数据刷新的信号、等待按下结束或菜单关闭后再重建窗口（uikit.go）
   app/               界面和状态
-    app.go           App 状态、整体布局、打开/关闭会话
+    app.go           App 状态、整体布局、打开/关闭会话、通知与数据刷新
+    compat.go        MyGo 1.0 兼容层：DynamicOn 视图、DataView、文本输入、滚动、模态框和分屏拖动的桥接
     assets.go        资产窗口：连接和会话的计数、按天保存的登录和命令、圆环和条形卡片、活跃度格子
     plugins.go       插件中心：插件注册表、每个插件的开关和固定、窗口、工具栏上的固定图标
     hostkeys.go      主机密钥窗口：known_hosts 的读取、指纹、删除（先问一次）
@@ -266,6 +268,16 @@ internal/
 
 依赖方向是单向的：`app` 用其他所有包，`widgets` 只用 `icons`，其余包既不依赖界面，也互不依赖。
 
+### 界面刷新
+
+界面用 MyGo 1.0 的保留式 UI。`app/compat.go` 把原来的就地视图包成 `ui.DynamicOn`，跟着 `uikit.Rev` 重建；`touch()` 重建整窗，`a.post()` 在 UI 线程改完状态后也会整窗重建。整窗重建会重建终端视图，终端第一帧是空的，所以**定时器和输入处理不要直接调用 `touch()`**：
+
+- 实时数据（服务器状态、进程/网络页、文件列表、资产等）放在 `dataView(...)` 里，更新时用 `a.postData(...)`、`a.dataChanged()` 或 `uikit.TouchData()`，只重建数据视图，不碰终端；
+- 文件面板打开目录、目录树补全之类的异步读取用 `postData` 和 `DataView`；
+- 命令输入框用 `textInputQuiet`，普通输入只更新绑定的字符串，不重建整窗；只有打开补全/历史或改变其他区域时才 `touch()`；
+- 菜单打开期间，`uikit.HoldUpdate`/`HoldDataUpdate` 会等按下结束、菜单关闭后再重建，避免重建把操作打断；
+- 原生系统菜单没有公开的打开状态，`uikit` 会读引擎的 `menuOpen` 字段来判断，菜单打开时同样暂缓刷新。
+
 ## 子窗口
 
 和 FinalShell 一样，设置这类对话框是独立的窗口（MyGo 的子窗口，`WindowOptions.Parent`），不是主窗口里的浮层。目前有选项窗口、连接管理器、连接编辑器、“导入连接”窗口和文件编辑器，都是主窗口的子窗口，例外是从连接管理器打开的连接编辑器和导入窗口：它们是连接管理器的模态子窗口，和 FinalShell 一样。这样做的结果：
@@ -282,7 +294,7 @@ internal/
 - 所有窗口共用一个 `App`，都在 UI 线程上。一个窗口只会在自己的输入之后重绘。改了别的窗口也显示的状态（保存的主机、设置）之后调用 `a.redraw()`，重绘所有窗口。`App.post` 投递的工作做完也会重绘所有窗口。
 - 测试里 `fakePlatform` 记下打开的窗口，`p.show(t, kind)` 用一个单独的 `ui.Tester` 画出它的内容。
 
-各平台的行为（读 MyGo v0.8.1 后端代码确认的，还没在真机上逐一试过）：
+各平台的行为（读 MyGo 的窗口后端代码确认的，还没在真机上逐一试过）：
 
 | | 普通子窗口 | 模态（`Modal`） |
 |---|---|---|
@@ -296,7 +308,7 @@ internal/
 
 页面都列在 `internal/app/options.go` 的 `optionPages` 里，按树的顺序，父页面在子页面前面。`view` 为 `nil` 的页面显示“这些选项将在以后的版本中提供。”
 
-给一页加内容：在新文件里写 `func (a *App) fontPage(c *ui.Context)`，把那一项的 `view: nil` 改成 `view: (*App).fontPage`。新页面就加一项 `{id: ..., parent: ..., title: locales.Xxx, view: ...}`。每项占几行，几个人同时改不同的页面不会改到同一行。
+给一页加内容：在新文件里写 `func (a *App) fontPage()`，把那一项的 `view: nil` 改成 `view: (*App).fontPage`。新页面就加一项 `{id: ..., parent: ..., title: locales.Xxx, view: ...}`。每项占几行，几个人同时改不同的页面不会改到同一行。
 
 页面里改设置用 `a.changeSettings(func() { ... })`，会保存并重绘所有窗口。
 
@@ -326,7 +338,7 @@ var xshellReader = &Reader{
 
 ## 会话的分屏
 
-会话的终端可以分成几个分屏（`panes.go`）。分屏是一棵二叉树 `paneTree` 的叶子：内部节点 `paneNode` 有方向（`splitRight`、`splitDown`）、第一个子节点占的百分比和两个子节点；视图（`paneview.go`）用嵌套的 `ui.SplitPercent` 和 `ui.SplitVerticalPercent` 排布它们。
+会话的终端可以分成几个分屏（`panes.go`）。分屏是一棵二叉树 `paneTree` 的叶子：内部节点 `paneNode` 有方向（`splitRight`、`splitDown`）、第一个子节点占的百分比和两个子节点；视图（`paneview.go`）用 `splitPanes`（MyGo 的 `Split`/`SplitVerticalPercent` 加信号和分隔条限制）排布它们。
 
 - 每个终端自己的东西在 `pane` 上：终端、查找栏（`findState`）、跟随 shell 目录和前台程序的读取（`shellDirState`）、本地程序的标题。每个连接的东西留在 `Session` 上：客户端、SFTP、监控、隧道、命令输入框。
 - `Session.term()` 是获得焦点的分屏的终端，`Session.pane()` 是获得焦点的分屏：会话没有别的终端需要同步。命令输入框的 `sendLine`、命令页、命令编辑器和发送目标都通过它到达会话，所以都发给获得焦点的分屏，每个会话一次。
@@ -334,7 +346,7 @@ var xshellReader = &Reader{
 - 分屏的终端结束时（`paneExited`）：还有别的分屏且客户端还活着（在连接上发一个 keepalive 请求就知道），只关闭这个分屏；否则会话断开，和只有一个终端时一样，并保留分屏树给重新连接用。
 - 跟随分屏 shell 的读取用 `monitor.ShellPick` 从 `/proc` 读它：按打开的顺序（`paneTree.order`）它在连接的 shell 里排第几，也就是它们在服务器上启动时间的顺序。
 - `paneTree.remove` 和 `paneTree.insert` 把一个分屏拿出来、放到另一个分屏的前面或后面。拖动分屏松手时调用的 `paneTree.move` 就是先拿出来再放进去，并保持 `paneTree.order` 不变：挪过的分屏仍然读自己的 shell，因为它看的是 shell 打开的顺序，不是分屏的位置。`paneTree.swap`（“交换分屏”快捷键）交换两个叶子的分屏。
-- 拖动用 MyGo 窗口内的拖放：分屏的把手是拖动源（`Element.Drag`，值是 `paneDrag`），每个分屏的框接收它（`ui.DragOver`、`ui.Drop`），用 `dropSide` 选择放到哪一边。框用不接收输入的 `PointerPosition` 读鼠标位置，在顶部的那一条区域里显示把手；那里只有把手本身接收按下。把手被按住时（`App.moving`）一直保留：元素没了按下就结束，MyGo 的拖动也随按下结束。
+- 拖动用 MyGo 窗口内的拖放：分屏的把手是拖动源（`Element.Drag`，值是 `paneDrag`），每个分屏的框接收它（`ui.DragOver`、`ui.Drop`），用 `dropSide` 选择放到哪一边。终端的 `OnPointerMove` 被 `chainPointerMove` 串上分屏的指针跟踪，在顶部中间那条区域显示把手；只有把手本身接收按下，条带的其他位置仍由终端接收。把手被按住时（`App.moving`）一直保留：元素没了按下就结束，MyGo 的拖动也随按下结束。`paneLimitsRight`/`paneLimitsDown` 通过 `SplitLimits` 在拖动时就限制最小宽度，而不是只在重建后夹紧。
 - 分屏的东西都不保存。
 
 ## 关闭和退出
@@ -346,7 +358,7 @@ var xshellReader = &Reader{
 
 “有会话打开”指已连接或正在连接。逻辑在 `closing.go`（`CloseRequested`、`QuitRequested`，用假的 Platform 测试），`main.go` 在主窗口的 `OnClose` 和 `App.OnBeforeQuit` 里调用它们。确认框是 `mygo.Dialog.Message`，在 goroutine 里等用户回答，答“退出”后再调 `mygo.App.Quit()`。
 
-各平台的行为是读 MyGo v0.8.1 代码确认的，没有在真机上试过：
+各平台的行为是读 MyGo 的窗口后端代码确认的，没有在真机上试过：
 
 - macOS：托盘图标在菜单栏，是模板图（随菜单栏变色），点击弹出菜单。Dock 图标一直在，点它（`OnActivate`）显示隐藏的窗口。确认框是主窗口的 sheet（窗口隐藏时是独立的框）。
 - Windows：左键单击图标显示窗口，右键弹出菜单，模板图在深色任务栏上画成白色。

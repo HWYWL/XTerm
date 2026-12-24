@@ -24,8 +24,8 @@ import (
 // Platform is what the app asks of the system. The program passes the
 // real one; tests pass a fake.
 type Platform interface {
-	// Post runs fn on the UI thread, then draws every open window again.
-	// It returns without waiting.
+	// Post runs fn on the UI thread. It returns without waiting; the
+	// caller redraws what fn changed, with Touch or TouchData.
 	Post(fn func())
 	// OpenFiles asks for files to upload, or one folder with folder set:
 	// nil when canceled. It blocks; the app calls it on a goroutine.

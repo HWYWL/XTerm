@@ -39,13 +39,10 @@ type childWindow struct {
 	closing bool // the app is closing it
 }
 
-// Post runs fn on the UI thread and redraws every window: the state fn
-// changes may show in any of them.
+// Post runs fn on the UI thread. Redrawing is the app's: a whole update
+// touches every window, while live data touches only its DataViews.
 func (p *platform) Post(fn func()) {
-	p.win.Update(func() {
-		fn()
-		uikit.Touch()
-	})
+	p.win.Update(fn)
 }
 
 func (p *platform) Redraw() {

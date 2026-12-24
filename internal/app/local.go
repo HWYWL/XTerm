@@ -199,10 +199,12 @@ func (a *App) connectWSL(s *Session) {
 		go monitor.RunWSL(ctx, func(ctx context.Context, script string) (string, error) {
 			return wsl.RunScript(ctx, settings, script)
 		}, monitor.Interval, func(st monitor.Stats) {
-			a.post(func() {
-				if ctx.Err() == nil {
-					s.stats = st
+			a.postData(func() bool {
+				if ctx.Err() != nil {
+					return false
 				}
+				s.stats = st
+				return true
 			})
 		})
 	}

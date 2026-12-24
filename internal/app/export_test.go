@@ -37,8 +37,8 @@ func TestConnectionsMenuImportsAndExports(t *testing.T) {
 		t.Fatalf("%v; menu %q", err, menuLabels(tt))
 	}
 	p.until(t, "the file", func() bool {
-		_, err := os.Stat(path)
-		return err == nil
+		info, err := os.Stat(path)
+		return err == nil && info.Size() > 0
 	})
 
 	// The dialog it asked, and the document written: the folders and the

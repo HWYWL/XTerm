@@ -535,7 +535,7 @@ func (a *App) shortcuts() {
 		bind(ui.Ctrl|ui.Shift, ui.KeyP, togglePalette)
 	}
 	// Ctrl+F is the console's find key here, as in editors: the configured
-	// shortcut stays Ctrl+Shift+F for shells, which use Ctrl+F themselves.
+	// shortcut stays Ctrl+Shift+F, which shells leave to the app.
 	bind(ui.Ctrl, ui.KeyF, func() {
 		defer touch()
 		if a.cmd.open {

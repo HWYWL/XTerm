@@ -215,6 +215,12 @@ type App struct {
 	// The pane sizes changed since they were saved, last at layoutAt.
 	layoutDirty bool
 	layoutAt    time.Time
+	// layoutAfter cancels the pending frame that saves the sizes once the
+	// dividers rest, so that an old timer does not save mid-drag.
+	layoutAfter func()
+	// pointerAt is when the pointer last moved over the window, so that
+	// the layout is not saved while it is still being moved.
+	pointerAt time.Time
 
 	saveHosts    func(*config.Store) error
 	saveSettings func(config.Settings) error
@@ -380,6 +386,7 @@ type App struct {
 
 // New makes the app's state, with the hosts and settings saved on disk.
 func New(plat Platform) *App {
+	resetUIBridge()
 	a := &App{
 		plat:            plat,
 		passwords:       map[string]string{},
@@ -471,6 +478,7 @@ func (a *App) viewBody() {
 	a.saveCmdTextAtRest()
 	a.syncTick()
 	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
+	root.OnPointerMove(func(float32, float32) { a.pointerAt = c.Now() })
 	root.Children(func() {
 		a.titleBar()
 		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() { a.workspace() })
@@ -521,7 +529,7 @@ func (a *App) cycle(d int) {
 // between them, as the row of session tabs and the terminal are; the page
 // keeps the row of its buttons at its top.
 func (a *App) sidebar() {
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(colors.sidebar)).Children(func() {
 		ui.Column().Style(style.Padding(cardGap, cardGap, 0, cardGap)).Children(func() { a.leftTabBar() })
 		ui.Column().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
 			card(style.Color{}, func() {

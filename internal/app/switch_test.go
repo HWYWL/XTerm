@@ -77,7 +77,9 @@ func rowCenters(t *testing.T, a *App, tt *ui.Tester) [][2]float32 {
 }
 
 // checkShows fails unless row i is selected and its terminal shows, or
-// the start page for a new tab, in this frame and the next.
+// the start page for a new tab, in this frame and the next. The selected
+// terminal's view asks for a refresh as it is made, which MyGo 1.0 lays
+// out in the next frame, so the frame is drawn before the pixels are read.
 func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RGBA, i int, how string) {
 	t.Helper()
 	want := a.sessions[i]
@@ -85,6 +87,7 @@ func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RG
 		if got := a.current(); got != want {
 			t.Fatalf("%s row %d (%s): row %d selected%s", how, i, want.label(), a.active, when)
 		}
+		frame(tt)
 		px := tt.Image().RGBAAt(termSpotX, termSpotY)
 		start := tt.HasText(locales.QuickConnect())
 		if want.isNewTab() {
@@ -104,7 +107,6 @@ func checkShows(t *testing.T, a *App, tt *ui.Tester, shows map[*Session]color.RG
 				t.Errorf("%s row %d (%s): the terminal shows %v, want %v%s", how, i, want.label(), px, shows[want], when)
 			}
 		}
-		frame(tt)
 	}
 }
 

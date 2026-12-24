@@ -32,6 +32,14 @@ var paneDim = style.RGBA(0, 0, 0, 0.22)
 // paneBorder is how wide the focused pane's border is.
 const paneBorder = 2
 
+// panePadTop and panePadLeft are the room a pane's box keeps around its
+// terminal, for its border and its rounded corners; the terminal starts
+// there in the box's coordinates.
+const (
+	panePadTop  = 4
+	panePadLeft = 6
+)
+
 // connectionProbeTimeout is how long a pane whose shell ended waits to
 // hear that the connection lives, before it takes the connection for
 // lost; tests shorten it.
@@ -390,15 +398,16 @@ func (a *App) paneNode(s *Session, n *paneNode) {
 	}
 	first := func() { a.paneNode(s, n.first) }
 	second := func() { a.paneNode(s, n.second) }
-	var split ui.Element
+	var split *ui.SplitElement
 	limits := paneLimitsRight
 	if n.dir == splitRight {
-		split = splitPanes(&n.pct, false, true, first, second).Reset(50).Style(style.Width(style.Fill), style.Height(style.Fill)).Key(n.id)
+		split = splitPanes(&n.pct, false, true, first, second).Reset(50)
 	} else {
-		split = splitPanes(&n.pct, true, true, first, second).Reset(50).Style(style.Width(style.Fill), style.Height(style.Fill)).Key(n.id)
+		split = splitPanes(&n.pct, true, true, first, second).Reset(50)
 		limits = paneLimitsDown
 	}
-	clampSplit(split, &n.pct, limits)
+	split.Limits(ui.SplitLimits{FirstMin: limits.first, SecondMin: limits.second})
+	clampSplit(split.Style(style.Width(style.Fill), style.Height(style.Fill)).Key(n.id), &n.pct, limits)
 }
 
 // paneViewState is the pointer and drag state of a pane that its view
@@ -406,12 +415,31 @@ func (a *App) paneNode(s *Session, n *paneNode) {
 type paneViewState struct {
 	x, y      float32
 	hover     bool
+	w         float32 // the box's width, as last seen
+	strip     bool    // whether the pointer was in the grip's strip
+	box       ui.Element
 	dragOver  *pane
 	dragX     float32
 	dragY     float32
 	hasDragAt bool
 	held      bool
 	dragging  bool
+}
+
+// panePointer notes the pointer at (x, y) in the pane's box, making the
+// view again only as it enters or leaves the strip that shows the grip.
+func panePointer(st *paneViewState, x, y float32) {
+	st.x, st.y, st.hover = x, y, true
+	if st.box.Valid() {
+		if w := st.box.Bounds().W; w > 0 {
+			st.w = w
+		}
+	}
+	in := st.w > 0 && y < gripStripH && abs32(x-st.w/2) < gripStripW/2
+	if in != st.strip {
+		st.strip = in
+		touch()
+	}
 }
 
 var paneViewStates = map[*pane]*paneViewState{}
@@ -442,9 +470,9 @@ func (a *App) paneBox(s *Session, p *pane) {
 		}
 	})
 	st := paneViewOf(p)
+	st.box = box
 	box.OnPointerMove(func(x, y float32) {
-		defer touch()
-		st.x, st.y, st.hover = x, y, true
+		panePointer(st, x, y)
 	})
 	box.OnHover(func(in bool) {
 		defer touch()
@@ -485,21 +513,20 @@ func (a *App) paneBox(s *Session, p *pane) {
 	// Where the pointer is over the pane, which the terminal inside takes
 	// the input of: for the grip's strip, and the side a pane dragged
 	// over it goes to.
-	bounds := box.Bounds()
 	px, py, hover := st.x, st.y, st.hover
 	if st.hasDragAt {
 		px, py = st.dragX, st.dragY
 	}
-	side := dropSide(px, py, bounds.W, bounds.H)
 	over := st.dragOver
 	if over != nil && (over == p || !s.panes.has(over)) {
 		over = nil
 		st.dragOver = nil
 	}
-	moves := over != nil && !s.panes.stays(over, p, side)
 	moving := false // p is dragged, which its grip tells below
 	accent, bg, fg := theme.Accent, a.termColors().Background, a.termColors().Foreground
 	box.DrawOver(func(pt *ui.Painter, r ui.Rect) {
+		side := dropSide(px, py, r.W, r.H)
+		moves := over != nil && !s.panes.stays(over, p, side)
 		switch {
 		case moving:
 			pt.Fill(r, paneMovingDim, cardRadius)
@@ -516,7 +543,7 @@ func (a *App) paneBox(s *Session, p *pane) {
 			drawDropZones(pt, r, side, moves, card, accent, bg, fg)
 		}
 	})
-	strip := hover && py < gripStripH && abs32(px-bounds.W/2) < gripStripW/2
+	strip := hover && st.w > 0 && py < gripStripH && abs32(px-st.w/2) < gripStripW/2
 	show := strip && over == nil && a.moving == nil && !p.find.open
 	box.Children(func() {
 		a.paneTerminal(s, p)
@@ -767,6 +794,12 @@ func (a *App) paneTerminal(s *Session, p *pane) {
 		return
 	}
 	view := terminal.View(p.term).Style(style.Width(style.Fill), style.Height(style.Fill))
+	// The pane's box learns where the pointer is over the terminal, for
+	// its grip: a terminal takes the pointer's moves itself, so the box
+	// around it would never hear them.
+	chainPointerMove(view, func(x, y float32) {
+		panePointer(paneViewOf(p), x+panePadLeft, y+panePadTop)
+	})
 	// The terminal receives keys before the window's shortcuts; its view
 	// takes them first, so the app's shortcuts still run while it has the
 	// keyboard.
@@ -779,6 +812,9 @@ func (a *App) paneTerminal(s *Session, p *pane) {
 		autoFocusOnce(view)
 		if s.panes.refocus {
 			s.panes.refocus = false
+			// Another control had the keyboard, as the menu that asked
+			// for the split: give it back to the terminal.
+			view.Focus()
 		}
 	}
 	a.findBar(p, view)

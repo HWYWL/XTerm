@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"image/png"
 	"io"
 	"io/fs"
@@ -499,12 +500,40 @@ func chooseMenuItem(tt *ui.Tester, path ...string) error {
 	if tt.SystemMenu() != nil || !menuOpen(tt) {
 		return tt.ChooseMenuItem(path...)
 	}
+	// Menus drawn in the window may have texts behind them with the same
+	// name, and a menu item's own text node may not be the one Find finds:
+	// click the item's box as the accessibility tree gives it.
+	last := path[len(path)-1]
+	if info, ok := menuItemInfo(tt, last); ok {
+		if info.Disabled {
+			return fmt.Errorf("ui: menu item %q is disabled", last)
+		}
+		tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
+		return nil
+	}
 	if len(path) > 1 {
-		if err := tt.Hover(path[0]); err != nil {
+		if info, ok := menuItemInfo(tt, path[0]); ok {
+			tt.MoveTo(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
+		} else if err := tt.Hover(path[0]); err != nil {
 			return err
 		}
 	}
-	return tt.Click(path[len(path)-1])
+	return tt.Click(last)
+}
+
+// menuItemInfo returns the box of the menu item labeled label in the
+// drawn menu showing.
+func menuItemInfo(tt *ui.Tester, label string) (ui.AccessInfo, bool) {
+	for _, info := range tt.AccessAll() {
+		if info.Name != label || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+			continue
+		}
+		switch info.Role {
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			return info, true
+		}
+	}
+	return ui.AccessInfo{}, false
 }
 
 // TestDataRefreshKeepsTerminal: live data refreshing, as the monitor's

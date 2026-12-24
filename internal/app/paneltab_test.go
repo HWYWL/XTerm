@@ -327,11 +327,14 @@ func TestPanelRowSharesConnection(t *testing.T) {
 			s.hostKeyQ.Answer <- true
 			s.hostKeyQ = nil
 		}
-		return s.status == statusFailed || s.files.cwd == home && !s.files.loading
+		return s.status == statusFailed || s.files.cwd != "" && !s.files.loading
 	})
 	if s.status != statusConnected {
 		t.Fatal(describeError(s.err))
 	}
+	// The server's own path for its home, as pkg/sftp spells it on this
+	// system (a Windows path comes back as /C:/...).
+	remote := s.files.cwd
 	t.Cleanup(a.CloseAll)
 
 	// Files: the panel row browses the session's folder, and the
@@ -344,8 +347,8 @@ func TestPanelRowSharesConnection(t *testing.T) {
 	if !panel.isPanelTab() || panel.panelTab != tabFiles || !tt.HasText("srv") {
 		t.Fatalf("panel row on %d; texts %q", panel.panelTab, tt.Texts())
 	}
-	a.openDir(s, path.Join(home, "srv/www"))
-	p.until(t, "srv/www", func() bool { return s.files.cwd == path.Join(home, "srv/www") && !s.files.loading })
+	a.openDir(s, path.Join(remote, "srv/www"))
+	p.until(t, "srv/www", func() bool { return s.files.cwd == path.Join(remote, "srv/www") && !s.files.loading })
 	frame(tt)
 	if !tt.HasText("index.html") {
 		t.Errorf("the panel row does not list srv/www; texts %q", tt.Texts())
@@ -353,7 +356,7 @@ func TestPanelRowSharesConnection(t *testing.T) {
 	if err := tt.Click(locales.ParentFolder()); err != nil {
 		t.Fatal(err)
 	}
-	p.until(t, "srv", func() bool { return s.files.cwd == path.Join(home, "srv") && !s.files.loading })
+	p.until(t, "srv", func() bool { return s.files.cwd == path.Join(remote, "srv") && !s.files.loading })
 	if err := tt.Click(locales.BackToTerminal()); err != nil {
 		t.Fatal(err)
 	}

@@ -75,11 +75,11 @@ func TestNetInterfaceMenu(t *testing.T) {
 	closeMenu(tt)
 
 	choose("wg0", "wg0")
-	if !tt.HasText("wg0") || !tt.HasText("↓303K") {
+	if !tt.HasText("wg0") || !tt.HasText("↓ 303 K/s") {
 		t.Errorf("wg0 alone; texts %q", tt.Texts())
 	}
 	choose("eth0", "wg0", "eth0")
-	if !tt.HasText("eth0 + wg0") || !tt.HasText("↓426K") {
+	if !tt.HasText("eth0 + wg0") || !tt.HasText("↓ 426 K/s") {
 		t.Errorf("summed; texts %q", tt.Texts())
 	}
 	saveShot(t, tt, "netifaces-two-en.png")

@@ -131,14 +131,9 @@ func TestDropSide(t *testing.T) {
 // on the window.
 func paneSpot(t *testing.T, a *App, tt *ui.Tester, s *Session, q *pane, fx, fy float32) (x, y float32) {
 	t.Helper()
-	bar, ok := tt.AccessNamed(locales.CmdBarLabel())
-	if !ok {
-		t.Fatal("no command bar")
-	}
-	x0, w := a.sideWidth+1, float32(1280)-a.sideWidth-1
-	h := bar.Bounds.Y - 6
+	x0, y0, w, h := paneAreaBox(t, tt)
 	r := s.panes.rects()[q]
-	return x0 + (r.x+fx*r.w)*w, (r.y + fy*r.h) * h
+	return x0 + (r.x+fx*r.w)*w, y0 + (r.y+fy*r.h)*h
 }
 
 // gripOf shows q's grip, hovering the top of q, and returns where it is.

@@ -160,16 +160,38 @@ func untilPanes(t *testing.T, p *fakePlatform, s *Session, n int) {
 
 // paneAt is the middle of pane q of s on the window: the terminal area is
 // right of the sidebar and over the command bar.
+// paneAreaBox is where the panes of the window are laid out: the
+// terminals' boxes, with the room their panes keep around them, in DIPs
+// on the window.
+func paneAreaBox(t *testing.T, tt *ui.Tester) (x, y, w, h float32) {
+	t.Helper()
+	found := false
+	minX, minY, maxX, maxY := float32(0), float32(0), float32(0), float32(0)
+	for _, ac := range tt.AccessAll() {
+		if ac.Name != "Terminal" || ac.Bounds.W < 20 || ac.Bounds.H < 20 {
+			continue
+		}
+		b := ac.Bounds
+		if !found {
+			minX, minY, maxX, maxY, found = b.X, b.Y, b.X+b.W, b.Y+b.H, true
+			continue
+		}
+		minX, minY = min(minX, b.X), min(minY, b.Y)
+		maxX, maxY = max(maxX, b.X+b.W), max(maxY, b.Y+b.H)
+	}
+	if !found {
+		t.Fatal("no terminal to place a pane from")
+	}
+	x, y = minX-panePadLeft, minY-panePadTop
+	w, h = maxX+paneBorder-x, maxY+paneBorder-y
+	return x, y, w, h
+}
+
 func paneAt(t *testing.T, a *App, tt *ui.Tester, s *Session, q *pane) (x, y float32) {
 	t.Helper()
-	bar, ok := tt.AccessNamed(locales.CmdBarLabel())
-	if !ok {
-		t.Fatal("no command bar")
-	}
-	x0, w := a.sideWidth+1, float32(1280)-a.sideWidth-1
-	h := bar.Bounds.Y - 6
+	x0, y0, w, h := paneAreaBox(t, tt)
 	r := s.panes.rects()[q]
-	return x0 + (r.x+r.w/2)*w, (r.y + r.h/2) * h
+	return x0 + (r.x+r.w/2)*w, y0 + (r.y + r.h/2) * h
 }
 
 // typeInBar sends line from the command bar.
@@ -286,16 +308,18 @@ func TestSplitPanes(t *testing.T) {
 	// double click puts it in the middle.
 	root := s.panes.root
 	_, ay := paneAt(t, a, tt, s, first)
-	divX := a.sideWidth + 1 + (1280-a.sideWidth-1)*root.pct/100
+	x0 := a.sideWidth + 1 + cardGap + 1
+	room := float32(1280) - (a.sideWidth + 1) - 2*cardGap - 2
+	divX := x0 + room*root.pct/100
 	tt.Press(ui.Point{X: divX, Y: ay}, 0)
 	tt.MoveTo(ui.Point{X: divX - 200, Y: ay})
 	tt.MoveTo(ui.Point{X: a.sideWidth + 5, Y: ay})
 	tt.Release(ui.Point{X: a.sideWidth + 5, Y: ay})
 	frame(tt)
-	if w := (1280 - a.sideWidth - 1) * root.pct / 100; root.pct >= 50 || w < paneLimitsRight.first-2 {
+	if w := room * root.pct / 100; root.pct >= 50 || w < paneLimitsRight.first-2 {
 		t.Fatalf("dragged to %.1f%% (%.0f DIPs), from the middle, at least %.0f", root.pct, w, paneLimitsRight.first)
 	}
-	divX = a.sideWidth + 1 + (1280-a.sideWidth-1)*root.pct/100
+	divX = x0 + room*root.pct/100
 	doubleClickAt(tt, ui.Point{X: divX, Y: ay})
 	frame(tt)
 	if root.pct != 50 {

@@ -29,6 +29,19 @@ func sameColor(got color.NRGBA, want style.Color) bool {
 	return got.R == want.R && got.G == want.G && got.B == want.B
 }
 
+// sidePanelColor is a translucent palette color c painted over bg, as
+// the window shows it.
+func sidePanelColor(c, bg style.Color) color.NRGBA {
+	a := float32(c.A) / 255
+	mix := func(fg, b uint8) uint8 { return uint8(float32(fg)*a + float32(b)*(1-a) + 0.5) }
+	return color.NRGBA{R: mix(c.R, bg.R), G: mix(c.G, bg.G), B: mix(c.B, bg.B), A: 255}
+}
+
+func sameRGBA(got color.NRGBA, want color.NRGBA) bool {
+	near := func(a, b uint8) bool { return a == b || a+1 == b || b+1 == a }
+	return near(got.R, want.R) && near(got.G, want.G) && near(got.B, want.B)
+}
+
 // The Appearance row of the General page sets the app's appearance at
 // once, and keeps it in the settings.
 func TestAppearanceOption(t *testing.T) {
@@ -106,7 +119,7 @@ func TestDarkAppearance(t *testing.T) {
 	frame(tt)
 	// The side panel's background, beside its text.
 	const x, y = 3, 300
-	if theme != lightTheme || colors != &lightColors || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
+	if theme != lightTheme || colors != &lightColors || !sameRGBA(pixel(tt, x, y, 1), sidePanelColor(lightColors.sidebar, lightTheme.Background)) {
 		t.Fatalf("light: theme dark %v, side panel %v", theme.Dark, pixel(tt, x, y, 1))
 	}
 	saveShot(t, tt, "light-main-en.png")
@@ -116,8 +129,8 @@ func TestDarkAppearance(t *testing.T) {
 	if theme != darkTheme || colors != &darkColors || codeTheme() != codeThemes[1] {
 		t.Fatalf("dark: theme dark %v", theme.Dark)
 	}
-	if got := pixel(tt, x, y, 1); !sameColor(got, darkColors.sidebar) {
-		t.Errorf("dark side panel %v, want %v", got, darkColors.sidebar)
+	if got := pixel(tt, x, y, 1); !sameRGBA(got, sidePanelColor(darkColors.sidebar, darkTheme.Background)) {
+		t.Errorf("dark side panel %v, want %v", got, sidePanelColor(darkColors.sidebar, darkTheme.Background))
 	}
 	if darkTheme.Spacing != lightTheme.Spacing || darkTheme.FontSize != lightTheme.FontSize || darkTheme.Font != lightTheme.Font {
 		t.Errorf("the dark theme's metrics differ: %+v", darkTheme)
@@ -142,7 +155,7 @@ func TestDarkAppearance(t *testing.T) {
 
 	tt.SetDark(false)
 	frame(tt)
-	if theme != lightTheme || !sameColor(pixel(tt, x, y, 1), lightColors.sidebar) {
+	if theme != lightTheme || !sameRGBA(pixel(tt, x, y, 1), sidePanelColor(lightColors.sidebar, lightTheme.Background)) {
 		t.Errorf("back to light: theme dark %v, side panel %v", theme.Dark, pixel(tt, x, y, 1))
 	}
 }

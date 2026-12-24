@@ -73,7 +73,8 @@ func dividers(a *App, tt *ui.Tester) []divider {
 				box, _ := tt.Find(locales.ColName())
 				return mainX() + cardGap + a.treeWidth + 0.5, box.Y + box.H/2
 			},
-			room: func() float32 { return mainW() - 2*cardGap - 1 },
+			// The pane of glass keeps a 1 DIP border on either side.
+			room: func() float32 { return mainW() - 2*cardGap - 2 - 1 },
 		},
 	}
 }

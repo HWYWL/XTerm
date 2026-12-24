@@ -85,7 +85,6 @@ var shellKeys = []keyCase{
 	{"Ctrl+T", ui.Ctrl, ui.KeyT, "\x14"},
 	{"Ctrl+V", ui.Ctrl, ui.KeyV, "\x16"},
 	{"Ctrl+B", ui.Ctrl, ui.KeyB, "\x02"},
-	{"Ctrl+F", ui.Ctrl, ui.KeyF, "\x06"},
 	{"Ctrl+N", ui.Ctrl, ui.KeyN, "\x0e"},
 	{"Ctrl+P", ui.Ctrl, ui.KeyP, "\x10"},
 	{"Ctrl+H", ui.Ctrl, ui.KeyH, "\x08"},
@@ -168,8 +167,8 @@ func TestTerminalKeysReachShell(t *testing.T) {
 		press(k)
 	}
 
-	// A program that asks for application cursor keys (DECCKM), as
-	// readline and full-screen programs do, gets SS3 sequences.
+	// Ctrl+F is the console's find key, not the shell's forward char:
+	// TestCtrlFOpensTerminalFind covers it.
 	term.Feed([]byte("\x1b[?1h"))
 	press(keyCase{"Up (application)", 0, ui.KeyUp, "\x1bOA"})
 	press(keyCase{"Down (application)", 0, ui.KeyDown, "\x1bOB"})

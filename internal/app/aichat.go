@@ -57,7 +57,7 @@ func (a *App) aiHeader() {
 	if label == "" {
 		label = locales.AiNoModel()
 	}
-	ui.Row().Style(style.Padding(8, 10), style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Style(style.Padding(6, 10), style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.BorderColor(theme.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		widgets.Muted(label).Style(style.FontSize(11), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 		ui.Button(locales.AiSettingsShort()).Style(style.FontSize(10)).OnClick(func() {
 			defer touch()

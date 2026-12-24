@@ -3,6 +3,7 @@ package app
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -44,18 +45,25 @@ func (f *editorFixture) menu(t *testing.T, name, item string) {
 func (f *editorFixture) treeMenu(t *testing.T, p, item string) {
 	t.Helper()
 	f.showInTree(t, p)
-	f.menu(t, filepath.Base(p), item)
+	f.menu(t, path.Base(p), item)
 }
 
 func (f *editorFixture) showInTree(t *testing.T, p string) {
 	t.Helper()
 	tree := &f.s.files.tree
+	base := path.Base(p)
 	for i := range tree.Rows() {
 		if tree.Item(i) == p {
 			tree.List.ScrollIntoView(i)
-			f.tt.Frame()
-			f.tt.Frame()
-			return
+			// A virtual tree scrolls to a far row over frames, measuring
+			// the rows above it; draw frames until the row shows.
+			for range 5000 {
+				f.tt.Frame()
+				if _, ok := f.tt.Find(base); ok {
+					return
+				}
+			}
+			t.Fatalf("%s is not shown after scrolling to row %d; texts %q", p, i, f.tt.Texts())
 		}
 	}
 	t.Fatalf("%s is not in the tree", p)

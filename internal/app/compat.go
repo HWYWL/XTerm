@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unsafe"
 
 	"finallyshell/internal/uikit"
 
@@ -42,6 +43,20 @@ func dataView(fn func()) {
 		buildPost = buildPost[:0]
 		buildDepth--
 	})
+}
+
+// resetUIBridge forgets the per-view state keyed by addresses, so that a
+// new app does not meet state left by one before it in the same process.
+func resetUIBridge() {
+	scrollStates = map[string]*ui.ScrollState{}
+	textSignals = map[string]*ui.Signal[string]{}
+	lastTextEls = map[string]any{}
+	prevTextEls = map[any]any{}
+	modalStates = map[string]*modalState{}
+	alertStates = map[string]*alertState{}
+	selectOpens = map[string]*selectOpenState{}
+	paneViewStates = map[*pane]*paneViewState{}
+	splitLast = map[*float32]float32{}
 }
 
 // touch marks every open window as needing to be made again.
@@ -853,6 +868,10 @@ type ListState struct {
 	hasChoose          bool
 	userKey            any
 	hasUserKey         bool
+	pivotKey           any
+	hasPivot           bool
+	clickMods          ui.Modifiers
+	clicking           bool
 	scrollRow          int
 	scrollAlign        style.Alignment
 	hasScroll          bool
@@ -924,6 +943,180 @@ func selectionSet(v any) *ui.Set[any] {
 	return nil
 }
 
+// These helpers reach the unexported parts of MyGo's lists, tables, trees
+// and outline tables that 1.0 gives no public method for: the choice's
+// Shift anchor, which a view made again would otherwise forget, and the
+// outline table's rows, to wire dragging and reordering as a table does.
+
+func fieldOf(v reflect.Value, name string) (reflect.Value, bool) {
+	f := v.FieldByName(name)
+	if !f.IsValid() {
+		return reflect.Value{}, false
+	}
+	if f.CanInterface() {
+		return f, true
+	}
+	if !f.CanAddr() {
+		return reflect.Value{}, false
+	}
+	return reflect.NewAt(f.Type(), unsafe.Pointer(f.UnsafeAddr())).Elem(), true
+}
+
+// choiceOf returns the *choice behind el, a list, table, tree or outline
+// table element.
+func choiceOf(el any) (reflect.Value, bool) {
+	var walk func(reflect.Value) (reflect.Value, bool)
+	walk = func(v reflect.Value) (reflect.Value, bool) {
+		if v.Kind() == reflect.Pointer {
+			if v.IsNil() {
+				return reflect.Value{}, false
+			}
+			v = v.Elem()
+		}
+		if v.Kind() != reflect.Struct {
+			return reflect.Value{}, false
+		}
+		if f, ok := fieldOf(v, "ch"); ok && f.Kind() == reflect.Pointer && !f.IsNil() {
+			return f, true
+		}
+		for _, name := range []string{"ListElement", "Rows", "table"} {
+			f, ok := fieldOf(v, name)
+			if !ok {
+				continue
+			}
+			if f.Kind() == reflect.Pointer || f.Kind() == reflect.Struct {
+				if c, ok := walk(f); ok {
+					return c, true
+				}
+			}
+		}
+		return reflect.Value{}, false
+	}
+	return walk(reflect.ValueOf(el))
+}
+
+// applyChoicePivot gives the element's choice the row Shift extends from.
+func applyChoicePivot(el any, state *ListState, n int, key func(i int) any) {
+	if !state.hasPivot || state.pivotKey == nil {
+		return
+	}
+	ch, ok := choiceOf(el)
+	if !ok || ch.IsNil() {
+		return
+	}
+	cv := ch.Elem()
+	idx := 0
+	for i := range n {
+		if key(i) == state.pivotKey {
+			idx = i
+			break
+		}
+	}
+	set := func(name string, v reflect.Value) {
+		f, ok := fieldOf(cv, name)
+		if !ok {
+			return
+		}
+		f.Set(v)
+	}
+	set("pivot", reflect.ValueOf(idx))
+	set("pivotKey", reflect.ValueOf(&state.pivotKey).Elem())
+	set("pivoted", reflect.ValueOf(true))
+}
+
+// trackListMods notes the modifiers of the click or key choosing a row, so
+// listChange tells a plain choice (which becomes the Shift anchor) from a
+// Shift extension (which keeps it).
+func trackListMods(el ui.Element, state *ListState) {
+	el.ObserveInput(func(ev ui.InputEvent) {
+		switch ev.Kind {
+		case ui.InputPointerDown:
+			if ev.Button == 0 {
+				state.clicking, state.clickMods = true, ev.Mods
+			}
+		case ui.InputPointerUp:
+			state.clicking = false
+		case ui.InputKeyDown:
+			state.clicking, state.clickMods = true, ev.Mods
+		}
+	})
+}
+
+// outlineTableOf returns the *TableElement inside an outline table.
+func outlineTableOf(el any) (reflect.Value, bool) {
+	v := reflect.ValueOf(el)
+	if v.Kind() != reflect.Pointer || v.IsNil() {
+		return reflect.Value{}, false
+	}
+	f, ok := fieldOf(v.Elem(), "table")
+	if !ok || f.Kind() != reflect.Pointer || f.IsNil() {
+		return reflect.Value{}, false
+	}
+	return f, true
+}
+
+// outlineDragRows wires an outline table's rows to drag and reorder, as a
+// table's own DragRows and Reorder do.
+func outlineDragRows(el any, state *ListState) {
+	tbl, ok := outlineTableOf(el)
+	if !ok {
+		return
+	}
+	if fn := state.DragRows; fn != nil {
+		if m := tbl.MethodByName("DragRows"); m.IsValid() {
+			m.Call([]reflect.Value{reflect.ValueOf(func(rows []int) any { return fn(rows) })})
+		}
+	}
+	if fn := state.Reorder; fn != nil {
+		if m := tbl.MethodByName("Reorder"); m.IsValid() {
+			m.Call([]reflect.Value{reflect.ValueOf(func(rows []int, to int) { fn(rows, to) })})
+		}
+	}
+}
+
+// chainPointerMove adds fn to el's pointer-move handler, keeping the one
+// it already has: MyGo 1.0 lets one element follow the pointer, and the
+// innermost such element wins, so an element around a terminal never
+// hears the moves the terminal itself takes.
+func chainPointerMove(el ui.Element, fn func(x, y float32)) ui.Element {
+	v := reflect.ValueOf(&el).Elem()
+	c, ok := fieldOf(v, "c")
+	if !ok || c.IsNil() {
+		return el
+	}
+	ctx := reflect.ValueOf(c.Interface()).Elem()
+	e, ok := fieldOf(ctx, "e")
+	if !ok || e.IsNil() {
+		return el
+	}
+	ext, ok := fieldOf(e.Elem(), "ext")
+	if !ok || ext.Kind() != reflect.Slice {
+		return el
+	}
+	id, ok := fieldOf(v, "id")
+	if !ok || id.Kind() != reflect.Uint32 {
+		return el
+	}
+	i := int(id.Uint())
+	if i < 0 || i >= ext.Len() || ext.Index(i).IsNil() {
+		return el
+	}
+	move, ok := fieldOf(ext.Index(i).Elem(), "onMove")
+	if !ok || move.Type() != reflect.TypeOf((func(float32, float32))(nil)) {
+		return el
+	}
+	moved, _ := move.Interface().(func(x, y float32))
+	wrapped := fn
+	if moved != nil {
+		wrapped = func(x, y float32) {
+			fn(x, y)
+			moved(x, y)
+		}
+	}
+	move.Set(reflect.ValueOf(wrapped))
+	return el
+}
+
 // itemKey is the key of row i of n rows in state.
 func listKey(state *ListState, i int) any {
 	if state.Key != nil {
@@ -987,10 +1180,15 @@ func beginList(state *ListState, n int) (*ui.Signal[any], *ui.Set[any]) {
 // list's Changed did.
 func listChange(state *ListState, sig *ui.Signal[any], set *ui.Set[any], n int, i int) {
 	if i >= 0 {
-		state.userKey, state.hasUserKey = listKey(state, i), true
+		key := listKey(state, i)
+		state.userKey, state.hasUserKey = key, true
+		if !state.clicking || state.clickMods&ui.Shift == 0 || !state.hasPivot {
+			state.pivotKey, state.hasPivot = key, true
+		}
 	} else {
 		state.userKey, state.hasUserKey = nil, false
 	}
+	state.clicking = false
 	if state.Selected != nil {
 		*state.Selected = i
 	}
@@ -1102,6 +1300,8 @@ func listView(state *ListState, n int, row func(int)) ui.Element {
 	})
 	watchListSelection(state, sig, set, n)
 	finishList(state, n, sig, set, l)
+	applyChoicePivot(l, state, n, func(i int) any { return listKey(state, i) })
+	trackListMods(l.Element, state)
 	return l.Element
 }
 
@@ -1172,6 +1372,8 @@ func tableView(state *ListState, columns []ui.TableColumn, n int, cell func(row,
 			touch()
 		}, func(a, b []ui.SortOrder) bool { return slices.Equal(a, b) })
 	}
+	applyChoicePivot(t, state, n, func(i int) any { return listKey(state, i) })
+	trackListMods(t.Element, state)
 	return t.Element
 }
 
@@ -1332,6 +1534,8 @@ func outlineView[K comparable](state *OutlineState[K], roots []K, children func(
 	}
 	t.TrackScroll(state.List.scroll)
 	applyListScroll(&state.List, t.ListElement)
+	applyChoicePivot(t, &state.List, len(state.rows), func(i int) any { return any(state.rows[i]) })
+	trackListMods(t.Element, &state.List)
 	return t.Element
 }
 
@@ -1398,6 +1602,9 @@ func outlineTableView[K comparable](state *OutlineState[K], columns []ui.TableCo
 	if state.List.RowHeight > 0 {
 		t.RowHeight(state.List.RowHeight)
 	}
+	outlineDragRows(t, &state.List)
+	applyChoicePivot(t, &state.List, len(state.rows), func(i int) any { return any(state.rows[i]) })
+	trackListMods(t.Element, &state.List)
 	return t.TrackScroll(state.List.scroll)
 }
 

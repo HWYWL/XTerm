@@ -52,37 +52,57 @@ func (a *App) shortcutsPageView() {
 			widgets.Muted(locales.OptionAsAltNote()).Style(s.FontSize(12), s.PaddingStart(18))
 		})
 	}
-	cols := []ui.TableColumn{
-		{Title: locales.ShortcutColAction(), ID: "action"},
-		{Title: locales.ShortcutColKey(), ID: "key", Width: 130},
-		{Title: locales.ShortcutColDefault(), ID: "default", Width: 130},
-	}
-	p.list.Selected = &p.row
-	p.list.Label = func(i int) string { return shortcutActions[i].title() }
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: tableView(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	tableView(&p.list, cols, len(shortcutActions), func(row, col int) {
-		act := &shortcutActions[row]
-		switch col {
-		case 0:
-			ui.Text(act.title()).Style(s.SingleLine(true))
-		case 1:
-			attrs := []s.Attr{s.SingleLine(true)}
-			if *act.field(&a.settings.Shortcuts) != "" {
-				attrs = append(attrs, s.FontWeight(s.Bold)) // the user's
-			}
-			ui.Text(a.shortcutLabel(act.id)).Style(attrs...)
-		case 2:
-			attrs := []s.Attr{s.SingleLine(true)}
-			if row != p.row {
-				attrs = append(attrs, s.TextColor(theme.TextMuted))
-			}
-			ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(attrs...)
+	head := func(title string, w float32, grow bool) {
+		attrs := []s.Attr{s.FontSize(11.5), s.TextColor(theme.TextMuted), s.SingleLine(true)}
+		if grow {
+			attrs = append(attrs, s.Grow(1))
+		} else {
+			attrs = append(attrs, s.Width(w), s.NoShrink(true))
 		}
-	}).Style(s.Height(328))
-	chosen := p.row >= 0 && p.row < len(shortcutActions)
-	if p.list.Submitted() && chosen {
-		a.startCapture(shortcutActions[p.row].id)
+		ui.Text(title).Style(attrs...)
 	}
+	ui.Column().Style(s.BorderWidth(0, 0, 1, 0), s.BorderColor(colors.line)).Children(func() {
+		ui.Row().Style(s.Padding(4, 8)).Children(func() {
+			head(locales.ShortcutColAction(), 0, true)
+			head(locales.ShortcutColKey(), 130, false)
+			head(locales.ShortcutColDefault(), 130, false)
+		})
+	})
+	ui.Column().Style(s.Height(328), s.Padding(0, 0, 0, 6)).Children(func() {
+		scrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				for row := range shortcutActions {
+					row := row
+					act := &shortcutActions[row]
+					attrs := []s.Attr{s.Padding(4, 8), s.Radius(4), s.Cursor(s.CursorPointer)}
+					if row == p.row {
+						attrs = append(attrs, s.Background(theme.Accent.Alpha(0.18)))
+					} else {
+						attrs = append(attrs, s.Hover(s.Background(theme.Text.Alpha(0.05))))
+					}
+					r := ui.Row().Key(row).Style(attrs...)
+					r.OnClick(func() {
+						defer touch()
+						p.row = row
+					})
+					r.Children(func() {
+						ui.Text(act.title()).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+						keyAttrs := []s.Attr{s.SingleLine(true), s.Width(130), s.NoShrink(true)}
+						if *act.field(&a.settings.Shortcuts) != "" {
+							keyAttrs = append(keyAttrs, s.FontWeight(s.Bold))
+						}
+						ui.Text(a.shortcutLabel(act.id)).Style(keyAttrs...)
+						defAttrs := []s.Attr{s.SingleLine(true), s.Width(130), s.NoShrink(true)}
+						if row != p.row {
+							defAttrs = append(defAttrs, s.TextColor(theme.TextMuted))
+						}
+						ui.Text(act.defaultKey(goos).label(goos, act.digits)).Style(defAttrs...)
+					})
+				}
+			})
+		})
+	})
+	chosen := p.row >= 0 && p.row < len(shortcutActions)
 	ui.Row().Style(s.Gap(8)).Children(func() {
 		ui.Button(locales.ShortcutChange()).Disabled(!chosen).OnClick(func() {
 			defer touch()
@@ -123,7 +143,7 @@ func (a *App) captureDialog() {
 	modal(&p.capturing, func() {
 		cp := &p.capture
 		act := actionOf(cp.id)
-		ui.Column().Style(s.Width(420), s.Gap(10)).Children(func() {
+		ui.Column().Style(s.Width(420), s.Gap(10)).KeepFocus().Children(func() {
 			ui.Text(locales.ShortcutCaptureTitle(act.title())).Style(s.FontSize(15), s.FontWeight(s.Bold))
 			prompt := locales.ShortcutCapturePrompt()
 			if act.digits {

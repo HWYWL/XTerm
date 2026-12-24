@@ -4,6 +4,8 @@ import (
 	"runtime"
 	"slices"
 
+	"finallyshell/internal/uikit"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -130,16 +132,20 @@ func (a *App) openWindow(spec WindowSpec, view func()) {
 			if !sheet {
 				// The bar the window's buttons sit in, as the main window's:
 				// the window has no title bar of its own.
-				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				root := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+				root.Children(func() {
 					a.chromeBar(title())
 					ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 				})
+				uikit.ObservePointer(root)
 				return
 			}
-			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			root := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+			root.Children(func() {
 				ui.Text(title()).Style(s.FontWeight(s.Bold), s.TextAlign(s.Center), s.Padding(10, 16, 2, 16), s.NoShrink(true))
 				ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() { view() })
 			})
+			uikit.ObservePointer(root)
 		}, nil)
 	}, func() {
 		delete(a.windows, kind)

@@ -104,7 +104,19 @@ func (a *App) splitMoved(split *ui.SplitElement, size *float32, l splitLimits) {
 	split.OnChange(func() {
 		c := ui.Current()
 		a.layoutDirty, a.layoutAt = true, c.Now()
-		c.After(layoutSaveDelay, func() { touch() })
+		a.layoutAfterTouch(c, layoutSaveDelay)
+	})
+}
+
+// layoutAfterTouch asks for the frame that saves the layout after d,
+// replacing the one asked for before.
+func (a *App) layoutAfterTouch(c *ui.Context, d time.Duration) {
+	if a.layoutAfter != nil {
+		a.layoutAfter()
+	}
+	a.layoutAfter = c.After(d, func() {
+		a.layoutAfter = nil
+		touch()
 	})
 }
 
@@ -182,8 +194,12 @@ func (a *App) saveLayoutAtRest() {
 	if !a.layoutDirty {
 		return
 	}
-	if wait := layoutSaveDelay - c.Now().Sub(a.layoutAt); wait > 0 {
-		c.After(wait, func() { touch() })
+	at := a.layoutAt
+	if a.pointerAt.After(at) {
+		at = a.pointerAt
+	}
+	if wait := layoutSaveDelay - c.Now().Sub(at); wait > 0 {
+		a.layoutAfterTouch(c, wait)
 		return
 	}
 	a.saveLayout()

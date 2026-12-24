@@ -546,7 +546,6 @@ func (a *App) treeTarget(m *managerState) string {
 // choice, labels and dragging. It returns the row to choose, and scroll
 // to, once the tree is built (finishTree), -1 for none.
 func (a *App) treeFrame(m *managerState, t *managerTree) (choose int) {
-	c := ui.Current()
 	choose = -1
 	if m.pick != nil {
 		it := *m.pick
@@ -584,21 +583,17 @@ func (a *App) treeFrame(m *managerState, t *managerTree) (choose int) {
 	m.items = shown
 	m.tree.List.Selected = &m.row
 	m.tree.List.Selection = &m.sel
-	// Ctrl-drag sweeps over rows as a box chooses them; a plain drag moves
-	// the chosen rows, as the list cannot do both at once.
-	m.tree.List.DragSelect = c.Modifiers()&ui.Ctrl != 0
-	if m.tree.List.DragSelect {
-		m.tree.List.DragRows = nil
-	} else {
-		m.tree.List.DragRows = func(rows []int) any {
-			var items managerDrag
-			for _, r := range rows {
-				if r >= 0 && r < len(shown) {
-					items = append(items, shown[r])
-				}
+	// A drag moves the chosen rows; MyGo 1.0's list cannot also sweep
+	// rows as a box while they drag out.
+	m.tree.List.DragSelect = false
+	m.tree.List.DragRows = func(rows []int) any {
+		var items managerDrag
+		for _, r := range rows {
+			if r >= 0 && r < len(shown) {
+				items = append(items, shown[r])
 			}
-			return items
 		}
+		return items
 	}
 	m.tree.List.Label = func(row int) string {
 		if row < 0 || row >= len(shown) {
@@ -691,8 +686,6 @@ func (a *App) managerTable(later *[]func()) {
 			attrs = append(attrs, style.Background(theme.Accent.Alpha(0.14)))
 		}
 		cell := ui.Row().Style(attrs...)
-		// MyGo 1.0's OutlineTable exposes no DragRows/Reorder: each cell
-		// drags the row (or the rows chosen) itself onto a drop zone.
 		cell.DragFrom(func() any { return m.chosenItems(it) })
 		cell.ContextMenu(func(menu *ui.Menu) {
 			if i := m.rowOfItem(it); i >= 0 {

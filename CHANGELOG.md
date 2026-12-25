@@ -11,161 +11,281 @@ here; see [发布](docs/zh-CN/development.md#发布).
 
 ## 0.7.9
 
-### English
+# XTerm 0.7.9：连接页交互修复、统一连接错误提示
 
-- Double-clicking a connection connects at once even when its row is not chosen yet, on the Connections page and in the connection manager.
-- A chosen connection row stays readable when the tree loses the focus, as it does after connecting: it keeps the accent instead of showing white text on a near-white background.
-- Choosing Delete from a row's context menu opens the confirmation dialog at once, instead of waiting for another click when the system menu takes the release of the press that opened it.
-- A refused connection says the port has no service or the service is not running, for every protocol instead of naming SSH.
-
-### 简体中文
+### 修复
 
 - 在“连接”页和连接管理器里，直接双击还没选中的连接也会马上连接，不用先点一下选中。
 - 选中的连接行在树失去焦点后（比如刚连上、焦点移到终端）仍然清晰可读：保持强调色，不再变成浅底白字。
 - 从行右键菜单选“删除”会立即弹出确认框，不再需要再点一下其他地方才出现（系统菜单会接管打开它的那次按下的松开）。
 - 连接被拒绝时提示端口没有开放服务或服务未启动，适用于所有协议，不再写成没有开放 SSH 服务。
 
+---
+
+# XTerm 0.7.9: Connection page fixes and uniform failure hints
+
+### Fixed
+
+- Double-clicking a connection connects at once even when its row is not chosen yet, on the Connections page and in the connection manager.
+- A chosen connection row stays readable when the tree loses the focus, as it does after connecting: it keeps the accent instead of showing white text on a near-white background.
+- Choosing Delete from a row's context menu opens the confirmation dialog at once, instead of waiting for another click when the system menu takes the release of the press that opened it.
+- A refused connection says the port has no service or the service is not running, for every protocol instead of naming SSH.
+
 ## 0.7.8
 
-### English
+# XTerm 0.7.8：MyGo 1.0 渲染迁移、减少整窗重绘
 
-- The interface runs on MyGo 1.0's retained UI and redraws only what changed: server stats, process/network panels, file lists and other live data refresh through their own data views instead of rebuilding the whole window, so the terminal no longer flashes every couple of seconds.
-- Running commands, typing in the command input box, or connecting no longer remakes the terminal view: the command input handles plain typing quietly, the shell's folder follower reports only actual changes, and the command bar's menu, file panel and session list update without blanking the terminal.
-- Text fields use an opaque surface while their caret blinks, and open system or drawn menus keep open while live data refreshes.
-- Interaction fixes from the UI migration are included: dragging panes by their grip, multi-selection and dragging in the connection manager, the command bar's Split menu and keyboard focus, the shortcuts page, and file-panel interactions all work as before.
-
-### 简体中文
+### 优化
 
 - 界面迁移到 MyGo 1.0 的保留式渲染，只重绘发生变化的部分：服务器状态、进程/网络页、文件列表等实时数据通过各自的数据视图刷新，不再重建整个窗口，终端不会每隔几秒闪一下。
 - 执行命令、在命令输入框里输入或刚连接时不再重建终端视图：命令输入框的普通输入不触发整窗刷新，shell 的目录跟随只在真正变化时上报，命令栏菜单、文件面板和会话列表刷新时终端保持稳定。
 - 文本输入框在光标闪烁时使用不透明背景，系统菜单或窗口内菜单打开时数据刷新不会把菜单关掉。
-- 包含界面迁移后的交互修复：拖动分屏把手、连接管理器的多选和拖动、命令栏的分屏菜单和键盘焦点、快捷键页以及文件面板操作都和原来一样可用。
+
+### 修复
+
+- 界面迁移后的交互恢复可用：拖动分屏把手、连接管理器的多选和拖动、命令栏的分屏菜单和键盘焦点、快捷键页以及文件面板操作都和原来一样。
+
+---
+
+# XTerm 0.7.8: MyGo 1.0 retained UI and fewer full remakes
+
+### Improved
+
+- The interface runs on MyGo 1.0's retained UI and redraws only what changed: server stats, process/network panels, file lists and other live data refresh through their own data views instead of rebuilding the whole window, so the terminal no longer flashes every couple of seconds.
+- Running commands, typing in the command input box, or connecting no longer remakes the terminal view: the command input handles plain typing quietly, the shell's folder follower reports only actual changes, and the command bar's menu, file panel and session list update without blanking the terminal.
+- Text fields use an opaque surface while their caret blinks, and open system or drawn menus keep open while live data refreshes.
+
+### Fixed
+
+- Interaction fixes from the UI migration are included: dragging panes by their grip, multi-selection and dragging in the connection manager, the command bar's Split menu and keyboard focus, the shortcuts page, and file-panel interactions all work as before.
 
 ## 0.7.7
 
-### English
+# XTerm 0.7.7：仅 SFTP 连接、SQLite 查询加速与连接参数
 
-- A host can be opened as SFTP alone: it connects over SSH with the same login, proxy and jump hosts, and its tab is the file panel, with no terminal, monitor, split or tunnels; downloads, uploads, the editor and cross-session copies treat it as any connection's files.
-- The SQLite console opens and queries large files much faster: the embedded SQLite is a newer release, a connection gets a 64 MB page cache and keeps temporary tables and sorts in memory, and a table's columns are read when it expands instead of re-reading the whole schema.
-- SQLite connections take their optional parameters: URI parameters such as `mode=ro` and `_pragma=...` reach the file, a `file:` URI works as the database name, and a path holding `%`, `?` or `#` opens the file it names.
-
-### 简体中文
+### 新增
 
 - 主机可以只当 SFTP 用：同一个 SSH 登录、代理和跳板机，标签页里只有文件面板，没有终端、监控、分屏和隧道；下载、上传、编辑器和跨会话复制都把它当作普通连接的文件。
+
+### 优化
+
 - SQLite 控制台打开和查询大文件快得多：内置 SQLite 升级到新版本，连接使用 64 MB 页缓存，临时表和排序放在内存里；展开表时才读这张表的字段，不再重读整个库的表结构。
+
+### 修复
+
 - SQLite 连接的“参数”现在真正生效：`mode=ro`、`_pragma=...` 这类 URI 参数会传给文件，“数据库”可以直接填 `file:` URI，路径里带 `%`、`?`、`#` 也能打开到正确的文件。
+
+---
+
+# XTerm 0.7.7: SFTP-only hosts, faster SQLite console and connection parameters
+
+### New
+
+- A host can be opened as SFTP alone: it connects over SSH with the same login, proxy and jump hosts, and its tab is the file panel, with no terminal, monitor, split or tunnels; downloads, uploads, the editor and cross-session copies treat it as any connection's files.
+
+### Improved
+
+- The SQLite console opens and queries large files much faster: the embedded SQLite is a newer release, a connection gets a 64 MB page cache and keeps temporary tables and sorts in memory, and a table's columns are read when it expands instead of re-reading the whole schema.
+
+### Fixed
+
+- SQLite connections take their optional parameters: URI parameters such as `mode=ro` and `_pragma=...` reach the file, a `file:` URI works as the database name, and a path holding `%`, `?` or `#` opens the file it names.
 
 ## 0.7.6
 
-### English
+# XTerm 0.7.6：存储新增 WebDAV、FTP、SMB、NFS 协议
 
-- Object storages gain four file protocols beside the clouds: WebDAV over HTTP/HTTPS with basic auth, plain FTP, SMB 2/3 with a share and an optional domain in the user name, and NFSv3 by export with this computer's AUTH_SYS. They list a level, download, upload, make and remove folders, probe the server and close their connection with the session.
-- A WebDAV server whose HTTPS certificate this computer does not trust, as a NAS's own, can be accepted for that host.
-- The NFS mount service is found through the portmapper itself, so a server address typed with or without a port mounts.
-
-### 简体中文
+### 新增
 
 - 存储新增四种文件协议：WebDAV（HTTP/HTTPS，Basic 认证）、FTP、SMB 2/3（填共享名，用户名可带域）和 NFSv3（填导出路径，用本机 AUTH_SYS）。它们都能列目录、下载、上传、新建和删除文件夹、探测服务器，并在关闭会话时释放连接。
 - WebDAV 的 HTTPS 证书不受本机信任时（比如 NAS 自带的），可以为这台主机放行。
+
+### 优化
+
 - NFS 的挂载服务由 portmapper 自己找，服务器地址带不带端口都能挂上。
+
+---
+
+# XTerm 0.7.6: WebDAV, FTP, SMB and NFS storage protocols
+
+### New
+
+- Object storages gain four file protocols beside the clouds: WebDAV over HTTP/HTTPS with basic auth, plain FTP, SMB 2/3 with a share and an optional domain in the user name, and NFSv3 by export with this computer's AUTH_SYS. They list a level, download, upload, make and remove folders, probe the server and close their connection with the session.
+- A WebDAV server whose HTTPS certificate this computer does not trust, as a NAS's own, can be accepted for that host.
+
+### Improved
+
+- The NFS mount service is found through the portmapper itself, so a server address typed with or without a port mounts.
 
 ## 0.7.5
 
-### English
+# XTerm 0.7.5：断点续传、SSH Agent 转发与跨会话复制
 
-- A canceled, broken or failed transfer keeps the part it copied: Retry goes on from the breakpoint and skips the files that finished, and only a file whose source changed, or whose part at the destination no longer matches, is copied again from the start.
-- A host can forward this computer's SSH agent to the server (ssh -A), so the programs there, git and ssh among them, sign with the keys in the agent. The editor's Advanced group has the switch; a server that refuses it, or a computer without an agent, is reported and the session goes on.
-- The file panel's menu copies files and folders to another connected session's folder: the data goes from one server to the other through this computer, with the transfer queue's progress, cancel and retry, a question before replacing what is there, and no local copy at either end.
+### 新增
 
-### 简体中文
-
-- 取消、断线或出错的传输会保留已传的部分：“重试”从断点继续，传完的文件跳过；只有源文件变了、或者目标位置剩下的部分对不上时，这个文件才从头传。
 - 主机可以转发本机的 SSH Agent（`ssh -A`）：服务器上的 `git`、`ssh` 等程序用 agent 里的密钥签名。连接编辑器的“高级”里有开关；服务器拒绝或本机没有 agent 时提示原因，会话照常继续。
 - 文件面板的右键菜单可以把文件或文件夹复制到另一个已连接的会话：数据从源服务器经本机到目标服务器，有进度、取消和重试，目标有同名项目时先询问，两边都不留临时文件。
 
+### 优化
+
+- 取消、断线或出错的传输会保留已传的部分：“重试”从断点继续，传完的文件跳过；只有源文件变了、或者目标位置剩下的部分对不上时，这个文件才从头传。
+
+---
+
+# XTerm 0.7.5: Resumable transfers, SSH agent forwarding and cross-session copies
+
+### New
+
+- A host can forward this computer's SSH agent to the server (ssh -A), so the programs there, git and ssh among them, sign with the keys in the agent. The editor's Advanced group has the switch; a server that refuses it, or a computer without an agent, is reported and the session goes on.
+- The file panel's menu copies files and folders to another connected session's folder: the data goes from one server to the other through this computer, with the transfer queue's progress, cancel and retry, a question before replacing what is there, and no local copy at either end.
+
+### Improved
+
+- A canceled, broken or failed transfer keeps the part it copied: Retry goes on from the breakpoint and skips the files that finished, and only a file whose source changed, or whose part at the destination no longer matches, is copied again from the start.
+
 ## 0.7.4
 
-### English
+# XTerm 0.7.4：对象存储大对象上传与资产统计修正
 
-- Object storages take large objects: above 64 MiB a file goes up in parts of 8 MiB (S3 multipart upload, Azure block upload), with larger parts for larger objects, and a failure aborts the upload instead of leaving a half-written object behind.
-- Uploading and downloading in an object storage are no longer cut off after 20 seconds: a transfer may take up to six hours, its stop button cancels the request, and only listing, probing and deleting keep the 20-second limit.
-- The assets window counts what it shows: the protocol ring lists every way a host is reached (SSH, Telnet, serial, ADB, RDP, VNC, Redis, databases, storages, WSL), the recordings are the transcripts of the chosen range, connecting sessions have a slice of their own, and a host's health is the result of its last attempt — it worked, it failed, or it was never tried.
-- The assets window keeps its cards inside the window: a long protocol legend is split in two columns, and the window scrolls rather than squeezing a card until the activity grid spills over its border.
-
-### 简体中文
+### 优化
 
 - 对象存储支持大对象：超过 64 MiB 的文件分片上传（S3 协议分片、Azure 分块，每片 8 MiB，对象更大时自动变大），中途失败会中止上传，不留下半截对象。
 - 对象存储的上传和下载不再被 20 秒截断：一次传输最长 6 小时，传输行上的停止按钮会真正取消请求；列表、探测和删除仍然保持 20 秒超时。
+
+### 修复
+
 - 资产窗口的数字按真实数据统计：协议分布列出主机的每种接入方式（SSH、Telnet、串口、ADB、RDP、VNC、Redis、数据库、存储、WSL），录像按所选区间统计录制文件，正在连接的会话单独一档，健康状态按最近一次尝试的结果（成功、失败、从未尝试）判断。
 - 资产窗口的卡片不再超出边框：协议图例过长时分成两列，窗口装不下时改为滚动，活跃度网格不会再压出卡片。
 
+---
+
+# XTerm 0.7.4: Large object uploads and corrected asset stats
+
+### Improved
+
+- Object storages take large objects: above 64 MiB a file goes up in parts of 8 MiB (S3 multipart upload, Azure block upload), with larger parts for larger objects, and a failure aborts the upload instead of leaving a half-written object behind.
+- Uploading and downloading in an object storage are no longer cut off after 20 seconds: a transfer may take up to six hours, its stop button cancels the request, and only listing, probing and deleting keep the 20-second limit.
+
+### Fixed
+
+- The assets window counts what it shows: the protocol ring lists every way a host is reached (SSH, Telnet, serial, ADB, RDP, VNC, Redis, databases, storages, WSL), the recordings are the transcripts of the chosen range, connecting sessions have a slice of their own, and a host's health is the result of its last attempt — it worked, it failed, or it was never tried.
+- The assets window keeps its cards inside the window: a long protocol legend is split in two columns, and the window scrolls rather than squeezing a card until the activity grid spills over its border.
+
 ## 0.7.3
 
-### English
+# XTerm 0.7.3：笔记页支持任意类型文档
 
-- The Notes page takes documents of any kind: the tree lists every file in notes/, "Upload document" in the menu copies a file from disk into the folder, and files dragged from another application land in the folder they are dropped on, or in the notes folder when dropped on empty space.
-- A document that is not Markdown or text says preview and editing are not supported instead of opening an editor; it can still be renamed, exported or deleted.
-
-### 简体中文
+### 新增
 
 - 笔记页接受任意类型的文档：树里列出 notes/ 下的所有文件，右键“上传文档…”把磁盘上的文件复制进当前文件夹，从资源管理器拖进来的文件放进拖到的文件夹，拖到空白处则放进笔记根目录。
+
+### 优化
+
 - 不是 Markdown 或纯文本的文件打开时提示“暂不支持预览和编辑”，不再进入编辑器；仍可以重命名、导出或删除。
+
+---
+
+# XTerm 0.7.3: Notes page accepts any document type
+
+### New
+
+- The Notes page takes documents of any kind: the tree lists every file in notes/, "Upload document" in the menu copies a file from disk into the folder, and files dragged from another application land in the folder they are dropped on, or in the notes folder when dropped on empty space.
+
+### Improved
+
+- A document that is not Markdown or text says preview and editing are not supported instead of opening an editor; it can still be renamed, exported or deleted.
 
 ## 0.7.2
 
-### English
+# XTerm 0.7.2：升级 Apache Thrift 修复依赖安全警报
 
-- Apache Thrift is updated to 0.24.0, fixing the two Dependabot alerts in the Hive driver's dependency: an infinite loop and an integer overflow.
-
-### 简体中文
+### 修复
 
 - 升级 Apache Thrift 到 0.24.0，修复 Hive 驱动依赖的两个 Dependabot 安全警报：无限循环和整数溢出。
 
+---
+
+# XTerm 0.7.2: Apache Thrift update fixing dependency alerts
+
+### Fixed
+
+- Apache Thrift is updated to 0.24.0, fixing the two Dependabot alerts in the Hive driver's dependency: an infinite loop and an integer overflow.
+
 ## 0.7.1
 
-### English
+# XTerm 0.7.1：笔记页、已保存的存储同步、连接多选与 Oracle 监控
 
-- A new Notes page beside System, Sessions and Connections keeps Markdown and text documents in notes/, with folders, new/rename/delete/export, an editor with a draggable Markdown preview, and automatic saving.
-- Notes accept pasted pictures: they are saved to notes/images with a timestamp name and shown in the preview; the notes' AI panel can organize a document and replace or append its text.
-- Sync gains a saved-storage provider that uses an object storage connection already in the app, keeps each note and picture as its own encrypted file under XTerm/notes, and defaults the sync file to XTerm/finallyshell-sync.json.
-- The app's files move from the finallyshell folder to XTerm on first launch; hosts, settings, history, notes and other files are carried over.
-- Connections can be chosen several at a time with Ctrl-click, Shift-click or Ctrl-drag, and moved to a folder together.
-- Exported connections can be imported again as XTerm JSON; hosts without an address no longer count as duplicates of each other.
-- Oracle gets its own icon and system monitor; database table hovers show column comments with SQL highlighting, and result cells and rows can be selected and copied separately.
-- AI options show the connection test's result beside its button, API keys can be shown or hidden, and the notes assistant waits for the key instead of failing.
-
-### 简体中文
+### 新增
 
 - 在“系统 / 会话 / 连接”后面新增“笔记”页：用 notes/ 保存 Markdown 和纯文本文档，支持文件夹、新建/重命名/删除/导出，编辑器和可拖动的 Markdown 预览，以及自动保存。
 - 笔记可以粘贴图片，图片按时间命名保存到 notes/images 并显示在预览里；笔记的 AI 面板可以整理文档，并替换或追加正文。
 - 同步新增“已保存的存储”，使用软件里已有的对象存储连接；每篇笔记和图片单独加密成文件放在 XTerm/notes，同步文件默认 XTerm/finallyshell-sync.json。
-- 第一次启动时把软件文件从 finallyshell 目录迁到 XTerm，主机、设置、历史、笔记等都带过去。
 - 连接支持 Ctrl 点按、Shift 点按和 Ctrl 拖动多选，并整组移动到文件夹。
 - 导出的连接可以再作为 XTerm JSON 导入；没有地址的主机不再互相判重。
 - Oracle 有独立图标和系统监控；数据库表悬停显示字段注释并按 SQL 着色，结果表格的单元格和整行可以分别选择和复制。
 - AI 选项在“测试连接”旁显示成功或失败，API Key 可以显示/隐藏；笔记助手会等待密钥读取完成，不再直接报错。
 
+### 优化
+
+- 第一次启动时把软件文件从 finallyshell 目录迁到 XTerm，主机、设置、历史、笔记等都带过去。
+
+---
+
+# XTerm 0.7.1: Notes page, saved-storage sync, multi-select connections and Oracle monitor
+
+### New
+
+- A new Notes page beside System, Sessions and Connections keeps Markdown and text documents in notes/, with folders, new/rename/delete/export, an editor with a draggable Markdown preview, and automatic saving.
+- Notes accept pasted pictures: they are saved to notes/images with a timestamp name and shown in the preview; the notes' AI panel can organize a document and replace or append its text.
+- Sync gains a saved-storage provider that uses an object storage connection already in the app, keeps each note and picture as its own encrypted file under XTerm/notes, and defaults the sync file to XTerm/finallyshell-sync.json.
+- Connections can be chosen several at a time with Ctrl-click, Shift-click or Ctrl-drag, and moved to a folder together.
+- Exported connections can be imported again as XTerm JSON; hosts without an address no longer count as duplicates of each other.
+- Oracle gets its own icon and system monitor; database table hovers show column comments with SQL highlighting, and result cells and rows can be selected and copied separately.
+- AI options show the connection test's result beside its button, API keys can be shown or hidden, and the notes assistant waits for the key instead of failing.
+
+### Improved
+
+- The app's files move from the finallyshell folder to XTerm on first launch; hosts, settings, history, notes and other files are carried over.
+
 ## 0.7.0
 
-### English
+# XTerm 0.7.0：多个数据库引擎、数据库控制台重做与系统监控
 
-- Database connections now cover TiDB, OceanBase, SQL Server, Oracle, SQLite, Presto, Hive and MongoDB alongside MySQL and PostgreSQL, each with its own icon and optional driver parameters; Presto opens a catalog, its schemas and their tables, and MongoDB gets a document console.
-- The database console is rebuilt around a collapsible, searchable schema tree, query tabs saved per host, SQL highlighting and completion, row limits, CSV export, execution plans and an AI panel.
-- Every database engine has a system monitor, refreshed every five seconds: gauges and sparklines for sessions, cache, queries, transactions, storage and replication, with Oracle, MongoDB, Presto and Hive reading their own system views.
-- Hovering a table in the SQL editor shows its definition with column comments and index statements, colored like the SQL editor.
-- A result grid click selects one cell, its row number selects the row, and the context menu copies either.
-- The connection editor returns to the main window after saving, instead of leaving the app behind other programs.
-- pgx, klauspost/compress and cloudflare/circl are updated for the Dependabot advisories.
-
-### 简体中文
+### 新增
 
 - 数据库连接新增 TiDB、OceanBase、SQL Server、Oracle、SQLite、Presto、Hive 和 MongoDB，各自有图标，连接页可以选填驱动参数；Presto 按 catalog、schema、表展开，MongoDB 使用文档控制台。
 - 数据库控制台重做：可折叠可搜索的数据源树、按主机保存的查询标签、SQL 高亮与补全、行数限制、CSV 导出、执行计划和 AI 面板。
 - 所有数据库引擎都有系统监控，每 5 秒刷新：连接、缓存、查询、事务、存储和复制的圆环与曲线；Oracle、MongoDB、Presto 和 Hive 读取各自的系统视图。
+
+### 优化
+
 - 在 SQL 编辑器里悬停表名，会显示带字段注释和索引语句的建表定义，并按 SQL 语法着色。
 - 结果表格点击单元格只选中该格，点击行号选中整行，右键可以复制单元格或整行。
+
+### 修复
+
 - 连接编辑器保存后会把主窗口带回前台，不再让程序落到其他窗口后面。
 - 升级 pgx、klauspost/compress 和 cloudflare/circl，修复 Dependabot 安全警报。
+
+---
+
+# XTerm 0.7.0: More database engines, rebuilt console and system monitors
+
+### New
+
+- Database connections now cover TiDB, OceanBase, SQL Server, Oracle, SQLite, Presto, Hive and MongoDB alongside MySQL and PostgreSQL, each with its own icon and optional driver parameters; Presto opens a catalog, its schemas and their tables, and MongoDB gets a document console.
+- The database console is rebuilt around a collapsible, searchable schema tree, query tabs saved per host, SQL highlighting and completion, row limits, CSV export, execution plans and an AI panel.
+- Every database engine has a system monitor, refreshed every five seconds: gauges and sparklines for sessions, cache, queries, transactions, storage and replication, with Oracle, MongoDB, Presto and Hive reading their own system views.
+
+### Improved
+
+- Hovering a table in the SQL editor shows its definition with column comments and index statements, colored like the SQL editor.
+- A result grid click selects one cell, its row number selects the row, and the context menu copies either.
+
+### Fixed
+
+- The connection editor returns to the main window after saving, instead of leaving the app behind other programs.
+- pgx, klauspost/compress and cloudflare/circl are updated for the Dependabot advisories.
 
 ## 0.6.1
 

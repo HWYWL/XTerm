@@ -4,6 +4,7 @@
 //
 //	go run ./tools/release version          # the next version, or nothing
 //	go run ./tools/release notes [version]  # its notes, from CHANGELOG.md
+//	go run ./tools/release title [version]  # the release's title, from the notes' Chinese title
 //	go run ./tools/release draft            # the commits since the last release
 //	go run ./tools/release preview-version  # the version of a preview of HEAD
 //	go run ./tools/release licenses         # THIRD_PARTY_LICENSES.txt
@@ -43,6 +44,8 @@ func main() {
 		err = printVersion()
 	case args[0] == "notes" && len(args) <= 2:
 		err = printNotes(args[1:])
+	case args[0] == "title" && len(args) <= 2:
+		err = printTitle(args[1:])
 	case args[0] == "draft" && len(args) == 1:
 		err = printDraft()
 	case args[0] == "preview-version" && len(args) == 1:
@@ -59,7 +62,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: go run ./tools/release version | notes [version] | draft | preview-version | licenses")
+	fmt.Fprintln(os.Stderr, "usage: go run ./tools/release version | notes [version] | title [version] | draft | preview-version | licenses")
 	os.Exit(2)
 }
 
@@ -117,27 +120,48 @@ func printVersion() error {
 	return nil
 }
 
-// printNotes prints the section of the version given, or else the newest.
-func printNotes(args []string) error {
+// sectionFor is the section of the version given, or else the newest,
+// checked.
+func sectionFor(args []string) (Section, error) {
 	sections, err := readChangelog()
 	if err != nil {
-		return err
+		return Section{}, err
 	}
 	s := sections[0]
 	if len(args) == 1 {
 		v, err := ParseVersion(args[0])
 		if err != nil {
-			return err
+			return Section{}, err
 		}
 		var ok bool
 		if s, ok = Find(sections, v); !ok {
-			return fmt.Errorf("%s has no section for %s: add a \"## %s\" section", changelog, v, v)
+			return Section{}, fmt.Errorf("%s has no section for %s: add a \"## %s\" section", changelog, v, v)
 		}
 	}
 	if err := Check(changelog, s); err != nil {
+		return Section{}, err
+	}
+	return s, nil
+}
+
+// printNotes prints the section of the version given, or else the newest.
+func printNotes(args []string) error {
+	s, err := sectionFor(args)
+	if err != nil {
 		return err
 	}
-	fmt.Println(s.Notes)
+	fmt.Println(ReleaseBody(s))
+	return nil
+}
+
+// printTitle prints the GitHub release title of the version given, or
+// else the newest.
+func printTitle(args []string) error {
+	s, err := sectionFor(args)
+	if err != nil {
+		return err
+	}
+	fmt.Println(Title(s))
 	return nil
 }
 

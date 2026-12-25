@@ -171,5 +171,6 @@ jobs:
             fi
           done
           (cd upload && sha256sum * > SHA256SUMS)
+          title="$(go run ./tools/release title "$version")"
           gh release create "v$version" upload/* \
-            --target "$GITHUB_SHA" --title "v$version" --notes-file release-notes.md
+            --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md

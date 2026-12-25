@@ -13,8 +13,54 @@ type Section struct {
 	Notes   string // the lines, trimmed: the release notes
 }
 
-// The two parts of every release's notes, as "### " headings.
+// The two parts of every release's notes, as "### " headings in a legacy
+// section.
 var languages = []string{"English", "简体中文"}
+
+// The categories of a section in the titled format: a Chinese title
+// "# XTerm <version>：<summary>", its "### 新增", "### 优化" and
+// "### 修复" parts, and an English title "# XTerm <version>: <summary>"
+// with its "### New", "### Improved" and "### Fixed" parts.
+var (
+	zhCategories = []string{"新增", "优化", "修复"}
+	enCategories = []string{"New", "Improved", "Fixed"}
+)
+
+// ReleaseBody is the Markdown of the GitHub release for the section: its
+// category headings, "### 新增" and the like, become "## 新增", as the
+// release page shows them. A legacy section is returned as it is.
+func ReleaseBody(s Section) string {
+	lines := strings.Split(s.Notes, "\n")
+	for i, line := range lines {
+		for _, c := range zhCategories {
+			if line == "### "+c {
+				lines[i] = "## " + c
+			}
+		}
+		for _, c := range enCategories {
+			if line == "### "+c {
+				lines[i] = "## " + c
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Title is the GitHub release's title for the section: "v<version>
+// <summary>" from its Chinese title "# XTerm <version>：<summary>", or
+// "v<version>" for a legacy section.
+func Title(s Section) string {
+	base := "v" + s.Version.String()
+	prefix := "# XTerm " + s.Version.String() + "："
+	for _, line := range strings.Split(s.Notes, "\n") {
+		if rest, ok := strings.CutPrefix(line, prefix); ok {
+			if summary := strings.TrimSpace(rest); summary != "" {
+				return base + " " + summary
+			}
+		}
+	}
+	return base
+}
 
 // ParseChangelog reads a changelog's sections, newest first. Its sections
 // are found the way mygo build finds the one it puts in the update
@@ -73,8 +119,16 @@ func Find(sections []Section, v Version) (Section, bool) {
 }
 
 // Check fails unless the section has its notes in both languages: a
+// titled section with "# XTerm <version>：<summary>" and its 新增/优化/修复
+// categories, then "# XTerm <version>: <summary>" and its New/Improved/Fixed
+// categories, each category non-empty, or a legacy section with a
 // "### English" and a "### 简体中文" part, each once and not empty.
 func Check(name string, s Section) error {
+	for _, line := range strings.Split(s.Notes, "\n") {
+		if strings.HasPrefix(line, "# ") {
+			return checkTitled(name, s)
+		}
+	}
 	parts := map[string]int{} // heading: lines of text under it
 	seen := map[string]bool{}
 	var part string
@@ -97,6 +151,92 @@ func Check(name string, s Section) error {
 			return fmt.Errorf("%s: %s has no \"### %s\" part: every release's notes are in English and Simplified Chinese", name, s.Version, lang)
 		case parts[lang] == 0:
 			return fmt.Errorf("%s: the \"### %s\" part of %s is empty", name, lang, s.Version)
+		}
+	}
+	return nil
+}
+
+// checkTitled checks a section in the titled format: two titles, the
+// Chinese one first, and in each language at least one category with its
+// items.
+func checkTitled(name string, s Section) error {
+	v := s.Version.String()
+	zhTitle := "# XTerm " + v + "："
+	enTitle := "# XTerm " + v + ": "
+	type block struct {
+		title, part string
+		categories  []string
+		lang        string
+	}
+	blocks := []block{
+		{zhTitle, "Chinese title", zhCategories, "简体中文"},
+		{enTitle, "English title", enCategories, "English"},
+	}
+	lines := strings.Split(s.Notes, "\n")
+	h1 := 0
+	for _, line := range lines {
+		if strings.HasPrefix(line, "# ") {
+			h1++
+		}
+	}
+	if h1 != 2 {
+		return fmt.Errorf("%s: %s has %d \"# \" titles, want two: %q then %q", name, v, h1, zhTitle+"<summary>", enTitle+"<summary>")
+	}
+	counts := map[string]int{}
+	seen := map[string]bool{}
+	blockIndex, curCat := -1, ""
+	var cur block
+	for _, line := range lines {
+		if strings.HasPrefix(line, "# ") {
+			blockIndex++
+			cur = blocks[blockIndex]
+			curCat = ""
+			if !strings.HasPrefix(line, cur.title) || strings.TrimSpace(strings.TrimPrefix(line, cur.title)) == "" {
+				return fmt.Errorf("%s: %s's %s is %q, want %q followed by a summary", name, v, cur.part, line, cur.title)
+			}
+			continue
+		}
+		if blockIndex < 0 {
+			continue
+		}
+		if rest, ok := strings.CutPrefix(line, "### "); ok {
+			h := strings.TrimSpace(rest)
+			known := false
+			for _, c := range cur.categories {
+				if h == c {
+					known = true
+					break
+				}
+			}
+			if !known {
+				return fmt.Errorf("%s: %s's %s has a \"### %s\" category, want one of %q", name, v, cur.part, h, cur.categories)
+			}
+			if seen[cur.lang+h] {
+				return fmt.Errorf("%s: %s has two \"### %s\" categories", name, v, h)
+			}
+			seen[cur.lang+h] = true
+			curCat = cur.lang + h
+			continue
+		}
+		if curCat != "" && strings.TrimSpace(line) != "" && strings.TrimSpace(line) != "---" {
+			counts[curCat]++
+		}
+	}
+	for _, b := range blocks {
+		found, total := false, 0
+		for _, c := range b.categories {
+			key := b.lang + c
+			if !seen[key] {
+				continue
+			}
+			found = true
+			if counts[key] == 0 {
+				return fmt.Errorf("%s: the \"### %s\" category of %s is empty", name, c, v)
+			}
+			total += counts[key]
+		}
+		if !found || total == 0 {
+			return fmt.Errorf("%s: %s has no %s categories with notes, want one of %q", name, v, b.lang, b.categories)
 		}
 	}
 	return nil

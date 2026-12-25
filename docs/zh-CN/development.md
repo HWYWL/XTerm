@@ -99,22 +99,41 @@ sh site/build.sh && python3 -m http.server -d _site
    ```markdown
    ## 0.2.2
 
-   ### English
+   # XTerm 0.2.2：这一版的主题
+
+   ### 新增
 
    - …
 
-   ### 简体中文
+   ### 优化
 
    - …
+
+   ### 修复
+
+   - …
+
+   ### New
+
+   - …
+
+   ### Improved
+
+   - …
+
+   ### Fixed
+
+   - …
+
    ```
 
-   标题是版本号，格式是 `MAJOR.MINOR.PATCH`，要比上一个 `v*` tag 高，由所有者决定。两部分都要有：每次发布的说明都有英文和简体中文。写用户看得到、用得到的变化，不要照搬提交标题；`go run ./tools/release draft` 会列出上一个 tag 之后的 `feat`、`fix`、`perf` 和破坏性改动的提交，可以从这里开始写。每条写在一行里，免得换行在中文里多出空格。tools/release 的 `TestChangelogFile` 在每个 PR 里检查这个文件：标题都是版本号、新的在前，最新的一节两种语言都有。这个文件从 0.0.1 开始，更早版本的说明在它们的 GitHub Release 上。
+   `## <版本>` 的标题是版本号，格式是 `MAJOR.MINOR.PATCH`，要比上一个 `v*` tag 高，由所有者决定。下面先写中文块，以 `# XTerm <版本>：<主题>` 开头，主题是这一版的摘要，GitHub Release 的标题就是 `v<版本> <主题>`（`go run ./tools/release title` 从这里读）；再写英文块，以 `# XTerm <版本>: <主题>` 开头，两块之间用 `---` 隔开。分类标题写 `### 新增`、`### 优化`、`### 修复` 和 `### New`、`### Improved`、`### Fixed`，只写有内容的分类，每个分类下至少一条；不能用 `##`，那是下一个版本的小节。中文和英文两部分都要有：每次发布的说明都有英文和简体中文。写用户看得到、用得到的变化，不要照搬提交标题；`go run ./tools/release draft` 会列出上一个 tag 之后的 `feat`、`fix`、`perf` 和破坏性改动的提交，可以从这里开始写。每条写在一行里，免得换行在中文里多出空格。GitHub 上的 Release 正文把分类标题显示成 `## 新增` 这样的二级标题（`go run ./tools/release notes` 输出）；更新窗口的说明来自同一节，由 `mygo build` 放进更新清单。tools/release 的 `TestChangelogFile` 在每个 PR 里检查这个文件：标题都是版本号、新的在前，最新的一节两种语言都有；旧版本用 `### English`/`### 简体中文` 的写法仍然接受。这个文件从 0.0.1 开始，更早版本的说明在它们的 GitHub Release 上。
 2. 合并到 `main` 后，修改了 `mygo.json` 或 `CHANGELOG.md` 的提交会触发 `.github/workflows/release.yml`：
 
 1. 算版本号（`go run ./tools/release version`）：`CHANGELOG.md` 最新的一节，比上一个 `v*` tag 新的时候就是要发布的版本。这个版本已经打过 tag 时没有要发布的，workflow 到这里结束。这一节比上一个 tag 旧、有标题不是版本号、或者缺英文或中文部分时失败，这时什么都还没编译。
 2. 跑和 PR 一样的检查（`.github/workflows/ci.yml`：`go vet`、`go test -race`）。
 3. 编译 Windows amd64/arm64、Linux amd64/arm64 和 macOS arm64/amd64，并为两个 Windows 架构各生成一个免安装 portable zip：Windows 安装程序和 portable zip 在 Ubuntu runner 上生成（NSIS、zip），Linux 交叉编译，macOS 在 macOS runner 上做 ad hoc 签名并生成 dmg。每个平台都会生成自己的 `update-*.json`，缺少签名密钥时构建直接失败，避免发布后更新检查 404。编译时设置 `MYGO_UPDATER_PRIVATE_KEY`，写出更新包、增量更新和 `update-*.json` 清单；版本号只在 runner 里写进 `mygo.json`，main 上的不改。
-4. 打 tag `v<版本>`，发布 GitHub Release，附上安装包、更新文件、`SHA256SUMS`、许可证和安装说明。发布说明来自 `CHANGELOG.md` 的这一节。
+4. 打 tag `v<版本>`，发布 GitHub Release（标题是 `tools/release title` 给的 `v<版本> <主题>`），附上安装包、更新文件、`SHA256SUMS`、许可证和安装说明。发布说明来自 `CHANGELOG.md` 的这一节。
 
 也可以在 Actions 里手动运行 `release` workflow。`production` 分支不再参与发布，发布以 main 上的版本提交为准。
 
@@ -151,7 +170,7 @@ updates.go           更新窗口（MyGo 的 updater 插件，原生 UI）、“
 keychain.go          系统凭据存储（mygo.Secrets）：Platform 的 SecretGet/Set/Delete
 locales/             界面文案：en.json、zh-Hans.json；catalog_gen.go 由 mygo 生成，不要手改
 tools/natives/       CI 跑测试前先下载 libghostty-vt，最多重试五分钟（见“测试”）
-tools/release/       发布用的工具：从 CHANGELOG.md 读出下一个版本号和更新说明，按提交列出草稿，算出预览版的版本号，收集第三方许可证（notices/ 是以二进制打包的库的许可证）
+tools/release/       发布用的工具：从 CHANGELOG.md 读出下一个版本号、更新说明和 Release 标题，按提交列出草稿，算出预览版的版本号，收集第三方许可证（notices/ 是以二进制打包的库的许可证）
 tools/screenshots/   从 internal/app 的测试重新生成 docs/screenshots/ 里的 README 截图
 internal/
   config/            主机和文件夹（hosts.json）、设置的读写，背景图片的副本，配置目录；proxy.go 是代理设置和跳板机链（找循环）；tunnels.go 是隧道设置；keys.go 是退格键和删除键发送什么；sync.go 是“同步”页的设置、哪些设置要同步、sync-state.json 和同步前 hosts.json 的副本；history.go 是命令输入框的历史文件，以及读取 bash 和 zsh 的历史文件；quickcommands.go 是“命令”页的 quickcommands.json；cmdeditor.go 是命令编辑器的 commandeditor.txt；assetstats.go 是资产窗口按天保存的 asset_stats.json；dangerrules.go 是危险规则 danger_rules.json 的读写（每条的正则、名称、高危或提示、开关；旧文件只留正则时按正则补回 ID）；knownhosts.go 读 known_hosts 并删掉其中的行；localshell.go 把本地终端程序（localShell）分成参数；database.go 是数据库引擎的协议、方言和默认端口；database_queries.go 是按主机保存的查询标签

@@ -191,6 +191,58 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+// titled is a section in the format of the latest releases: a Chinese
+// title and categories, then the English ones.
+const titled = "# XTerm 0.2.1：修复连接和笔记\n\n### 新增\n\n- 笔记页。\n\n### 修复\n\n- 双击连接。\n\n---\n\n# XTerm 0.2.1: fix connections and notes\n\n### New\n\n- Notes page.\n\n### Fixed\n\n- Double click connects."
+
+func TestCheckTitled(t *testing.T) {
+	v := Version{0, 2, 1}
+	if err := Check("CHANGELOG.md", Section{Version: v, Notes: titled}); err != nil {
+		t.Errorf("Check of a titled section: %v", err)
+	}
+	// Only the categories used need to be there.
+	if err := Check("CHANGELOG.md", Section{Version: v, Notes: "# XTerm 0.2.1：修复\n\n### 修复\n\n- a\n\n# XTerm 0.2.1: fixes\n\n### Fixed\n\n- a"}); err != nil {
+		t.Errorf("Check of one category: %v", err)
+	}
+	for _, tc := range []struct{ notes, err string }{
+		{"# XTerm 0.2.1：x\n\n### 修复\n\n- a", `0.2.1 has 1 "# " titles`},
+		{"# XTerm 0.2.1：x\n\n### 修复\n\n- a\n\n# XTerm 0.2.0: x\n\n### Fixed\n\n- a", `English title is "# XTerm 0.2.0: x"`},
+		{"# XTerm 0.2.1：\n\n### 修复\n\n- a\n\n# XTerm 0.2.1: x\n\n### Fixed\n\n- a", `Chinese title is "# XTerm 0.2.1："`},
+		{"# XTerm 0.2.1：x\n\n### 坏\n\n- a\n\n# XTerm 0.2.1: x\n\n### Fixed\n\n- a", `has a "### 坏" category`},
+		{"# XTerm 0.2.1：x\n\n### 修复\n\n- a\n\n# XTerm 0.2.1: x\n\n### Fixed\n\n- a\n\n### Fixed\n\n- b", `two "### Fixed" categories`},
+		{"# XTerm 0.2.1：x\n\n### 修复\n\n\n# XTerm 0.2.1: x\n\n### Fixed\n\n- a", `the "### 修复" category of 0.2.1 is empty`},
+		{"# XTerm 0.2.1：x\n\n### 修复\n\n- a\n\n# XTerm 0.2.1: x", `0.2.1 has no English categories`},
+		{"# XTerm 0.2.1：x\n\n### 优化\n\n- a\n\n# XTerm 0.2.1: x\n\n### Update\n\n- a", `has a "### Update" category`},
+	} {
+		if err := Check("CHANGELOG.md", Section{Version: v, Notes: tc.notes}); err == nil || !strings.Contains(err.Error(), tc.err) {
+			t.Errorf("Check(%q) = %v, want an error with %q", tc.notes, err, tc.err)
+		}
+	}
+}
+
+func TestReleaseBodyAndTitle(t *testing.T) {
+	s := Section{Version: Version{0, 2, 1}, Notes: titled}
+	body := ReleaseBody(s)
+	for _, want := range []string{"\n## 新增\n", "\n## 修复\n", "\n## New\n", "\n## Fixed\n"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("ReleaseBody does not have %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "### 新增") || strings.Contains(body, "### Fixed") {
+		t.Errorf("ReleaseBody kept a third-level category:\n%s", body)
+	}
+	if got, want := Title(s), "v0.2.1 修复连接和笔记"; got != want {
+		t.Errorf("Title = %q, want %q", got, want)
+	}
+	legacy := Section{Version: Version{0, 6, 1}, Notes: bilingual}
+	if got, want := Title(legacy), "v0.6.1"; got != want {
+		t.Errorf("legacy Title = %q, want %q", got, want)
+	}
+	if got := ReleaseBody(legacy); got != bilingual {
+		t.Errorf("legacy ReleaseBody changed the notes")
+	}
+}
+
 func TestRelease(t *testing.T) {
 	changelog := func(versions ...string) []Section {
 		var text strings.Builder

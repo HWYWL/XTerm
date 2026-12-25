@@ -686,6 +686,18 @@ func (a *App) managerTable(later *[]func()) {
 			attrs = append(attrs, style.Background(theme.Accent.Alpha(0.14)))
 		}
 		cell := ui.Row().Style(attrs...)
+		// As the Connections page's rows: a double click on a row not
+		// chosen yet makes the tree again after its first click, which
+		// MyGo's count of clicks in a row takes as a fresh first click.
+		cell.ObserveInput(func(ev ui.InputEvent) {
+			if ev.Kind != ui.InputPointerDown || ev.Button != 0 || ev.Clicks < 2 {
+				return
+			}
+			if i := m.rowOfItem(it); i >= 0 {
+				m.row = i
+				m.tree.List.Submit()
+			}
+		})
 		cell.DragFrom(func() any { return m.chosenItems(it) })
 		cell.ContextMenu(func(menu *ui.Menu) {
 			if i := m.rowOfItem(it); i >= 0 {

@@ -403,16 +403,35 @@ func (a *App) connTreeRow(m *managerState, it managerItem, r OutlineRow, drop fu
 				ui.Icon(icons.Get(icon)).Style(style.FontSize(13), style.TextColor(muted))
 			})
 		}
-		if f != nil {
-			ui.Icon(icons.Get("folder")).Style(style.FontSize(15), style.TextColor(folderColor))
-			ui.Text(f.Name).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
-			return
-		}
-		a.hostIcon(h, 14, color)
-		ui.Text(h.Title()).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
-		if dot, ok := a.sessionDot(h); ok {
-			widgets.StatusDot(dot)
-		}
+		// The content, the arrow aside: a press on the arrow opens or
+		// closes the row, not chooses it.
+		content := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(5), style.Align(style.Center))
+		// A click on the row chooses it and makes the tree again, giving
+		// the row a new node; MyGo counts a double click's second press on
+		// the node of the first, so on a row not chosen yet it would see a
+		// first click. The window's own count still says two, so take that
+		// press as Enter does.
+		content.ObserveInput(func(ev ui.InputEvent) {
+			if ev.Kind != ui.InputPointerDown || ev.Button != 0 || ev.Clicks < 2 {
+				return
+			}
+			if i := m.rowOfItem(it); i >= 0 {
+				m.row = i
+				m.tree.List.Submit()
+			}
+		})
+		content.Children(func() {
+			if f != nil {
+				ui.Icon(icons.Get("folder")).Style(style.FontSize(15), style.TextColor(folderColor))
+				ui.Text(f.Name).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
+				return
+			}
+			a.hostIcon(h, 14, color)
+			ui.Text(h.Title()).Style(style.SingleLine(true), style.MinWidth(0), style.TextColor(color))
+			if dot, ok := a.sessionDot(h); ok {
+				widgets.StatusDot(dot)
+			}
+		})
 	})
 }
 

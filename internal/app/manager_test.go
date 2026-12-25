@@ -717,6 +717,35 @@ func TestConnectFromManager(t *testing.T) {
 	})
 }
 
+// A double click on a manager row not chosen yet connects too: the first
+// click chooses the row and makes the table again, giving the row a new
+// node, which MyGo's own count of clicks in a row takes as a first click.
+func TestConnectFromManagerDirectDoubleClick(t *testing.T) {
+	a, p := testApp(t)
+	t.Cleanup(a.CloseAll)
+	managerHosts(a)
+	h := a.hosts.Host("web-2")
+	h.Addr, h.Port, h.User, h.Auth, h.NoMonitor = "127.0.0.1", 1, "u", config.AuthPassword, true
+	a.passwords[h.ID] = "secret"
+	a.NewTab()
+	tab := a.sessions[0]
+	mainWin := ui.NewTester(a.View, float32(1280), float32(820))
+	p.tt = mainWin
+	a.openManager()
+	tt := p.show(t, WindowManager)
+	frame(tt)
+	x, y := rowCenter(t, tt, "web-2")
+	pos := ui.Point{X: x, Y: y}
+	// The two presses of one double click, as the system sends them.
+	tt.ClickCount(pos, 1)
+	tt.Frame()
+	tt.ClickCount(pos, 2)
+	tt.Frame()
+	if tab.Host != h || a.windowOpen(WindowManager) {
+		t.Fatalf("manager %v, tab host %v", a.windowOpen(WindowManager), tab.Host)
+	}
+}
+
 // The manager and the Proxy page agree on jump hosts: a copy keeps its
 // proxy and its password, and deleting a jump host in use says which
 // hosts it leaves without a way in.

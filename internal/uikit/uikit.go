@@ -83,22 +83,82 @@ func menuShowing(c *ui.Context) bool {
 	}
 	// The engine knows of a native menu too, in a field no public
 	// method asks about.
+	f, ok := engineField(c, "menuOpen")
+	return ok && f.Kind() == reflect.Interface && !f.IsNil()
+}
+
+// engineField returns the field name of the engine behind c, which the
+// engine keeps to itself: for what no public method asks about.
+func engineField(c *ui.Context, name string) (reflect.Value, bool) {
 	v := reflect.ValueOf(c).Elem()
 	f := v.FieldByName("e")
 	if !f.IsValid() || !f.CanAddr() {
-		return false
+		return reflect.Value{}, false
 	}
 	ef := reflect.NewAt(f.Type(), unsafe.Pointer(f.UnsafeAddr())).Elem()
 	if ef.IsNil() {
-		return false
+		return reflect.Value{}, false
 	}
 	ev := ef.Elem()
-	m := ev.FieldByName("menuOpen")
+	if ev.Kind() != reflect.Struct {
+		return reflect.Value{}, false
+	}
+	m := ev.FieldByName(name)
 	if !m.IsValid() || !m.CanAddr() {
+		return reflect.Value{}, false
+	}
+	return reflect.NewAt(m.Type(), unsafe.Pointer(m.UnsafeAddr())).Elem(), true
+}
+
+// pointerHeld reports whether the engine still holds a pointer press: on
+// an element, by a drag going on, on a scroll bar's thumb, or for the
+// release a menu waits for. A system menu takes the release of the press
+// that opened it, which the window then never sees: that press is over.
+// ok is false when the engine's fields cannot be read.
+func pointerHeld(c *ui.Context) (held, ok bool) {
+	p, ok := engineField(c, "pressed")
+	if !ok || p.Kind() != reflect.Uint32 && p.Kind() != reflect.Uintptr {
+		return false, false
+	}
+	if p.Uint() != 0 {
+		return true, true
+	}
+	// The engine keeps its drag gesture there, the dragger of the window's
+	// drag sources, made once and kept: it drags while its active drag is.
+	if g, ok := engineField(c, "gesture"); ok && g.Kind() == reflect.Interface && !g.IsNil() {
+		gv := g.Elem()
+		if gv.Kind() == reflect.Pointer && !gv.IsNil() {
+			gv = gv.Elem()
+		}
+		if gv.Kind() == reflect.Struct {
+			if a := gv.FieldByName("active"); a.IsValid() && !a.IsZero() {
+				return true, true
+			}
+		}
+	}
+	if bd, ok := engineField(c, "barDrag"); ok && bd.Kind() == reflect.Struct {
+		if id := bd.FieldByName("id"); id.IsValid() && id.Uint() != 0 {
+			return true, true
+		}
+	}
+	if mr, ok := engineField(c, "menuRelease"); ok && mr.Kind() == reflect.Func && !mr.IsNil() {
+		return true, true
+	}
+	return false, true
+}
+
+// held reports whether the pointer still holds something an update waits
+// for: a press the window saw down and the engine still holds.
+func (st *windowTouch) held(c *ui.Context) bool {
+	if !st.down {
 		return false
 	}
-	mv := reflect.NewAt(m.Type(), unsafe.Pointer(m.UnsafeAddr())).Elem()
-	return mv.Kind() == reflect.Interface && !mv.IsNil()
+	held, ok := pointerHeld(c)
+	if !ok || held {
+		return true
+	}
+	st.down = false
+	return false
 }
 
 // HoldUpdate runs update now, or once the pointer lets go and no drawn
@@ -106,7 +166,7 @@ func menuShowing(c *ui.Context) bool {
 func HoldUpdate(c *ui.Context, update func()) {
 	st := windowTouchOf(c)
 	st.update = update
-	if st.down || menuShowing(c) {
+	if st.held(c) || menuShowing(c) {
 		st.pending = true
 		return
 	}
@@ -118,7 +178,7 @@ func HoldUpdate(c *ui.Context, update func()) {
 func HoldDataUpdate(c *ui.Context, update func()) {
 	st := windowTouchOf(c)
 	st.dataUpdate = update
-	if st.down || menuShowing(c) {
+	if st.held(c) || menuShowing(c) {
 		st.dataPending = true
 		return
 	}
@@ -136,7 +196,7 @@ func FlushUpdate(c *ui.Context) {
 	st.scheduled = true
 	c.Post(func() {
 		st.scheduled = false
-		if st.down || menuShowing(c) {
+		if st.held(c) || menuShowing(c) {
 			return
 		}
 		whole := st.pending

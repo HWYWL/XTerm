@@ -214,6 +214,72 @@ func TestConnectFromPage(t *testing.T) {
 	}
 }
 
+// A double click on a row not chosen yet connects to it: the first click
+// chooses the row and makes the tree again, giving the row a new node,
+// which MyGo's own count of clicks in a row takes as a fresh first click.
+func TestConnectFromPageDirectDoubleClick(t *testing.T) {
+	srv := startFakeSSH(t)
+	a, _, tt := connPageApp(t, "en")
+	t.Cleanup(a.CloseAll)
+	h := a.hosts.Host("web-2")
+	h.Addr, h.Port, h.User, h.Auth, h.NoMonitor = srv.host, srv.port, "u", config.AuthPassword, true
+	a.passwords["web-2"] = "secret"
+	a.NewTab()
+	tab := a.sessions[0]
+	frame(tt)
+	x, y := connRow(t, tt, "web-2")
+	p := ui.Point{X: x, Y: y}
+	// The two presses of one double click, as the system sends them.
+	tt.ClickCount(p, 1)
+	tt.Frame()
+	tt.ClickCount(p, 2)
+	tt.Frame()
+	if tab.Host != h {
+		t.Fatalf("not connected; rows %q", connShown(a))
+	}
+}
+
+// A chosen row keeps the accent when the tree loses the focus, as it
+// does when a session opens: the row's text is the accent's text color,
+// which would vanish on the gray MyGo gives chosen rows without focus.
+func TestChosenConnectionRowWithoutFocus(t *testing.T) {
+	_, _, tt := connPageApp(t, "en")
+	if err := tt.Click("web-1"); err != nil {
+		t.Fatal(err)
+	}
+	frame(tt)
+	if err := tt.Click(locales.SearchConnections()); err != nil { // the focus leaves the tree
+		t.Fatal(err)
+	}
+	frame(tt)
+	r, ok := tt.AccessByRole(ui.RoleTreeItem, "web-1")
+	if !ok {
+		t.Fatal("no row")
+	}
+	img := tt.Image()
+	scale := float32(img.Bounds().Dx()) / 1280
+	px := img.RGBAAt(int((r.Bounds.X+r.Bounds.W-12)*scale), int((r.Bounds.Y+r.Bounds.H/2)*scale))
+	if want := theme.Accent; px.R != want.R || px.G != want.G || px.B != want.B {
+		t.Errorf("the chosen row paints %v, not the accent %v", px, want)
+	}
+}
+
+// Delete in a row's menu asks at once, though the system menu takes the
+// release of the press that opened it, which the window never sees.
+func TestConnectionDeleteAsksWithoutRelease(t *testing.T) {
+	_, _, tt := connPageApp(t, "en")
+	x, y := connRow(t, tt, "web-1")
+	tt.PressButton(ui.Point{X: x, Y: y}, 1, 1) // the press; its release the menu takes
+	if err := chooseMenuItem(tt, locales.Delete()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText(locales.DeleteHostTitle("web-1")) {
+		t.Fatalf("no question; texts %q", tt.Texts())
+	}
+}
+
 // The search filters the tree as the manager's does, opening the folders
 // holding what it finds, and Enter connects the first; cleared, the
 // folders are as they were.

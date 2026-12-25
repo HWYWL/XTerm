@@ -937,6 +937,14 @@ type ListState struct {
 
 func (s *ListState) Changed() bool   { return s.changed }
 func (s *ListState) Submitted() bool { return s.submitted }
+
+// Submit activates the row chosen in the next frame, as Enter or a
+// double click does (Submitted).
+func (s *ListState) Submit() {
+	s.submitted = true
+	touch()
+}
+
 func (s *ListState) Choose(row int) {
 	s.chooseRow, s.hasChoose = row, true
 	touch()
@@ -1347,6 +1355,11 @@ func listView(state *ListState, n int, row func(int)) ui.Element {
 	l := ui.List[int, any](items, func(i int) any { return listKey(state, i) }, func(i int, _ ui.ListRow) {
 		row(i)
 	})
+	// The app's rows color their chosen text with the accent's text,
+	// as the old UI did: keep the accent without the focus too, so that
+	// the text stays on the accent rather than on the gray the chosen
+	// rows take while the list has no focus.
+	l.KeepAccent()
 	watchListSelection(state, sig, set, n)
 	finishList(state, n, sig, set, l)
 	applyChoicePivot(l, state, n, func(i int) any { return listKey(state, i) })
@@ -1368,6 +1381,7 @@ func tableView(state *ListState, columns []ui.TableColumn, n int, cell func(row,
 	t := ui.Table[int, any](items, func(i int) any { return listKey(state, i) }, columns, func(i int, col int) {
 		cell(i, col)
 	})
+	t.Rows.KeepAccent()
 	watchListSelection(state, sig, set, n)
 	finishList(state, n, sig, set, t.Rows)
 	if state.CellMenu != nil {
@@ -1530,6 +1544,7 @@ func outlineView[K comparable](state *OutlineState[K], roots []K, children func(
 	t := ui.Tree[K, any](roots, func(k K) any { return any(k) }, children, func(k K, _ ui.TreeRow) {
 		row(k)
 	}).Expanded(open)
+	t.KeepAccent()
 	if state.Indent > 0 {
 		t.Indent(state.Indent)
 	}
@@ -1610,6 +1625,7 @@ func outlineTableView[K comparable](state *OutlineState[K], columns []ui.TableCo
 		touch()
 	})
 	t := ui.OutlineTable[K, any](roots, func(k K) any { return any(k) }, children, columns, cell).Expanded(open)
+	keepAccentOutline(t)
 	if state.List.Sort != nil {
 		sortSig := ui.NewSignal(*state.List.Sort)
 		t.Sort(sortSig)
@@ -1662,4 +1678,22 @@ func ensureScroll(s *ui.ScrollState) *ui.ScrollState {
 		return ui.NewScrollState()
 	}
 	return s
+}
+
+// keepAccentOutline shows the chosen rows of an outline table in the
+// accent without the focus too, as listView, tableView and outlineView do:
+// the app's chosen rows color their text with the accent's text.
+func keepAccentOutline[T any, K comparable](o *ui.OutlineTableElement[T, K]) {
+	v := reflect.ValueOf(o).Elem()
+	table, ok := fieldOf(v, "table")
+	if !ok || table.Kind() != reflect.Pointer || table.IsNil() {
+		return
+	}
+	rows, ok := fieldOf(table.Elem(), "Rows")
+	if !ok || rows.IsNil() {
+		return
+	}
+	if m := rows.MethodByName("KeepAccent"); m.IsValid() {
+		m.Call(nil)
+	}
 }

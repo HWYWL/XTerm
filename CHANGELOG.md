@@ -9,6 +9,22 @@ Each version's notes, newest first, in English and Simplified Chinese. A
 release's notes on GitHub and in the app's update window are its section
 here; see [发布](docs/zh-CN/development.md#发布).
 
+## 0.7.9
+
+### English
+
+- Double-clicking a connection connects at once even when its row is not chosen yet, on the Connections page and in the connection manager.
+- A chosen connection row stays readable when the tree loses the focus, as it does after connecting: it keeps the accent instead of showing white text on a near-white background.
+- Choosing Delete from a row's context menu opens the confirmation dialog at once, instead of waiting for another click when the system menu takes the release of the press that opened it.
+- A refused connection says the port has no service or the service is not running, for every protocol instead of naming SSH.
+
+### 简体中文
+
+- 在“连接”页和连接管理器里，直接双击还没选中的连接也会马上连接，不用先点一下选中。
+- 选中的连接行在树失去焦点后（比如刚连上、焦点移到终端）仍然清晰可读：保持强调色，不再变成浅底白字。
+- 从行右键菜单选“删除”会立即弹出确认框，不再需要再点一下其他地方才出现（系统菜单会接管打开它的那次按下的松开）。
+- 连接被拒绝时提示端口没有开放服务或服务未启动，适用于所有协议，不再写成没有开放 SSH 服务。
+
 ## 0.7.8
 
 ### English

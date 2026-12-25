@@ -2,7 +2,7 @@
   "name": "XTerm",
   "identifier": "dev.xterm.app",
   "icon": "resources/icon.png",
-  "version": "0.7.8",
+  "version": "0.7.9",
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },
   "updates": {

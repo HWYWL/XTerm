@@ -1072,7 +1072,7 @@
   "enterPassphrase": "输入私钥密码",
   "errNoAuth": "没有可用的认证方式",
   "errAuthFailed": "认证失败：用户名、密码或私钥不正确",
-  "errRefused": "连接被拒绝：端口没有开放 SSH 服务",
+  "errRefused": "连接被拒绝：端口没有开放服务，或服务未启动",
   "errTimeout": "连接超时：请检查地址、端口和网络",
   "errNoSuchHost": "找不到主机：域名无法解析",
   "errOpenShell": "打开终端失败：{error}",

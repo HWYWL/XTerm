@@ -12910,13 +12910,13 @@ func (msgs Messages) ErrAuthFailed() string {
 	return Catalog.Format(msgs.locale, "errAuthFailed", nil)
 }
 
-// ErrRefused says "Connection refused: no SSH service on that port"
+// ErrRefused says "Connection refused: no service on that port, or the service is not running"
 // in the language the app shows.
 func ErrRefused() string {
 	return Catalog.Say("errRefused", nil)
 }
 
-// ErrRefused says "Connection refused: no SSH service on that port"
+// ErrRefused says "Connection refused: no service on that port, or the service is not running"
 // in the language of msgs.
 func (msgs Messages) ErrRefused() string {
 	return Catalog.Format(msgs.locale, "errRefused", nil)

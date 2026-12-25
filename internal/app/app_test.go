@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"image/png"
 	"io"
@@ -389,6 +390,20 @@ func TestErrorsInBothLanguages(t *testing.T) {
 	zh := describeError(err)
 	if !strings.Contains(en, "shell") || !strings.Contains(zh, "终端") {
 		t.Errorf("en %q zh %q", en, zh)
+	}
+}
+
+// A refused port says no service is there, not that it is SSH: ADB,
+// Redis, databases and the other protocols show it too.
+func TestRefusedMessageIsProtocolNeutral(t *testing.T) {
+	_, p := testApp(t)
+	err := errors.New("dial tcp 127.0.0.1:6379: connect: connection refused")
+	for _, lang := range []string{"en", "zh-Hans"} {
+		p.SetLocale(lang)
+		msg := describeError(err)
+		if msg != locales.ErrRefused() || strings.Contains(strings.ToLower(msg), "ssh") {
+			t.Errorf("%s: %q", lang, msg)
+		}
 	}
 }
 

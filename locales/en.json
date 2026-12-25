@@ -1260,7 +1260,7 @@
   "enterPassphrase": "Enter the key's passphrase",
   "errNoAuth": "No way to log in: enter a password or a key",
   "errAuthFailed": "Authentication failed: wrong user, password or key",
-  "errRefused": "Connection refused: no SSH service on that port",
+  "errRefused": "Connection refused: no service on that port, or the service is not running",
   "errTimeout": "Connection timed out: check the address, port and network",
   "errNoSuchHost": "Host not found: the name does not resolve",
   "errOpenShell": "Could not open a shell: {error}",
